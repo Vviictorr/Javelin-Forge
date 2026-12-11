@@ -21,9 +21,14 @@ de temporada de cada mes.
    deja la barrita en verde; pasarte arriesga falta de línea), **apunta**
    (arrastra en la escena 3D para mover la trayectoria, ideal 36–40° sin
    desvío lateral, y suelta para fijar) y **suelta** (desliza hacia arriba
-   rápido y recto). La cámara sigue a la jabalina en vuelo. Mira el viento
-   y que la jabalina no caiga de cola. Con teclado: Espacio toca/fija/
-   suelta y las flechas apuntan.
+   rápido y recto). La cámara sigue a la jabalina en vuelo, la marca roja
+   del campo es la que tienes que batir y la verde, tu mejor tiro. Mira
+   el viento y que la jabalina no caiga de cola. Con teclado: Espacio
+   toca/fija/suelta y las flechas apuntan. Al acabar verás el **resultado**
+   con la tabla de tiros y tus recompensas, y desde ahí puedes **jugar
+   otra partida**, ver la repetición a cámara lenta o **volver a Inicio**:
+   «Abandonar» solo sirve para salir a mitad de partido (y pregunta
+   antes).
 3. **Elige estadio**: 7 zonas que se desbloquean por liga o por récord —
    pista de tierra del barrio, municipal, universitaria, costa (viento
    fuerte, premio +20 %), nacional, nocturno y olímpico (premio +30 %).
@@ -56,7 +61,10 @@ de temporada de cada mes.
    siempre ves tus próximos objetivos: liga, estadio, conjunto y pase.
 8. **Piedad en los sobres**: épica garantizada tras 18 sobres sin ella,
    legendaria tras 60 y mítica tras 120 (una vez desbloqueadas esas
-   rarezas en tu estadio). Sin sequías eternas.
+   rarezas en tu estadio). En Sobres ves los tres contadores y cuánto
+   falta para cada garantía. Sin sequías eternas. En Inicio, bajo el
+   botón ¡JUGAR!, la barra de liga te dice cuántos trofeos te faltan
+   para la siguiente.
 
 Sin dinero real, nunca: todo se gana jugando.
 

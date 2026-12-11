@@ -1,4 +1,4 @@
-/* Javelin Forge v2.7 · lógica pura del juego (sin DOM).
+/* Javelin Forge v2.8 · lógica pura del juego (sin DOM).
    Se carga como script clásico en el navegador (window.JF) y en Node para
    las pruebas (module.exports). Sin dependencias: funciona en GitHub Pages,
    en el ZIP file:// y sin conexión. */
@@ -501,6 +501,158 @@
     if (distance >= 45) return 'Bien';
     if (distance >= 35) return 'Correcto';
     return 'A seguir entrenando';
+  }
+  function fmtDist(n) {
+    return (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).replace('.', ',') + ' m';
+  }
+
+  /* ---------------- Fin de partido y salida (v2.8) ----------------
+     El resultado vive DENTRO de la pantalla del partido (que es el
+     elemento a pantalla completa): un modal fuera quedaba tapado por el
+     partido (z-index) y ni se renderizaba en pantalla completa real, así
+     que la única salida visible era «Abandonar». Este flujo puro decide
+     qué se puede hacer en cada momento y la interfaz lo obedece:
+     - jugando: se puede abandonar (con confirmación);
+     - resultado: Jugar otra partida / Volver a Inicio / Repetición,
+       nunca Abandonar, y ni Escape ni tocar fuera lo cierran;
+     - repetición: al acabar se vuelve al resultado, no a Inicio. */
+  function matchFlowNext(flow, event) {
+    var f = flow || 'playing';
+    if (f === 'playing') {
+      if (event === 'finish') return 'result';
+      if (event === 'quit' || event === 'escape') return 'confirm-quit';
+      return 'playing';
+    }
+    if (f === 'confirm-quit') {
+      if (event === 'confirm-quit') return 'home';
+      if (event === 'finish') return 'result'; /* acabó mientras dudabas */
+      return 'playing'; /* cancelar, escape o cualquier otra cosa: a jugar */
+    }
+    if (f === 'result') {
+      if (event === 'again') return 'playing';
+      if (event === 'home') return 'home';
+      if (event === 'replay') return 'replay';
+      return 'result'; /* quit/escape/close no atrapan ni cierran nada */
+    }
+    if (f === 'replay') {
+      if (event === 'replay-done' || event === 'escape' || event === 'close') return 'result';
+      if (event === 'again') return 'playing';
+      if (event === 'home') return 'home';
+      return 'replay';
+    }
+    return f; /* 'home' es terminal hasta el siguiente partido */
+  }
+  function canQuitMatch(flow) { return flow === 'playing'; }
+  function matchResultActions(hasBestThrow) {
+    var actions = ['again', 'home'];
+    if (hasBestThrow) actions.push('replay');
+    return actions;
+  }
+  /* Resumen del partido para la pantalla de resultado: mejor tiro de cada
+     uno, ganador (en diana manda la cercanía al objetivo) y la tabla de
+     tiros por ronda. Acepta objetos {distance, foul} o números. */
+  function matchSummary(youThrows, rivalThrows, modeId, target) {
+    function norm(list) {
+      return (Array.isArray(list) ? list : []).map(function (t) {
+        if (typeof t === 'number') return { distance: Math.max(0, t), foul: t > 0 ? null : 'linea' };
+        return { distance: t && !t.foul && isFinite(t.distance) ? Math.max(0, t.distance) : 0,
+                 foul: t ? (t.foul || null) : 'linea' };
+      });
+    }
+    var you = norm(youThrows), them = norm(rivalThrows);
+    function side(list) {
+      var best = 0, bestIndex = -1, score = null;
+      list.forEach(function (t, i) {
+        if (!t.foul && t.distance > best) { best = t.distance; bestIndex = i; }
+        if (modeId === 'diana') {
+          var s = dianaScore(t.foul ? 0 : t.distance, target);
+          if (score === null || s > score) score = s;
+        }
+      });
+      if (modeId !== 'diana') score = best;
+      if (score === null) score = modeId === 'diana' ? -999 : 0;
+      return { throws: list, best: best, bestIndex: bestIndex, score: score };
+    }
+    var y = side(you), r = side(them);
+    var outcome = y.score > r.score ? 'win' : y.score === r.score ? 'draw' : 'loss';
+    var rounds = [];
+    for (var i = 0; i < Math.max(you.length, them.length); i++) {
+      rounds.push({ round: i + 1, you: you[i] || null, rival: them[i] || null,
+        youBest: i === y.bestIndex, rivalBest: i === r.bestIndex });
+    }
+    return { you: y, rival: r, outcome: outcome,
+      margin: Math.round(Math.abs(y.score - r.score) * 100) / 100, rounds: rounds };
+  }
+  /* Comentario en vivo de un tiro tuyo, en español natural: qué ha pasado
+     y cómo queda el partido. La interfaz solo lo pinta. */
+  function throwCommentary(input) {
+    var o = input || {};
+    if (o.foul === 'linea') return { tone: 'foul', headline: '¡Falta de línea!',
+      detail: 'Has pisado el arco. Ese tiro no cuenta.' };
+    if (o.foul) return { tone: 'foul', headline: '¡Falta!',
+      detail: 'La jabalina ha caído de cola. Ese tiro no cuenta.' };
+    var d = Number(o.distance) || 0;
+    var headline = throwGrade(d) + ' ' + fmtDist(d);
+    var detail = '';
+    if (o.isRecord) detail = '¡Nuevo récord personal!';
+    else if (o.modeId === 'diana' && isFinite(o.target)) {
+      var diff = d - o.target;
+      detail = Math.abs(diff) < 0.05 ? '¡Clavado en el objetivo!'
+        : diff > 0 ? 'Te has pasado del objetivo por ' + fmtDist(diff) + ' (penaliza doble).'
+        : 'A ' + fmtDist(-diff) + ' del objetivo.';
+    } else if (isFinite(o.rivalBest) && o.rivalBest > 0) {
+      if (d > o.rivalBest) detail = 'Te pones por delante por ' + fmtDist(d - o.rivalBest) + '.';
+      else if (d === o.rivalBest) detail = 'Empatado con tu rival a ' + fmtDist(d) + '.';
+      else detail = 'A ' + fmtDist(o.rivalBest - d) + ' de la marca de tu rival.';
+    } else if (isFinite(o.bestBefore) && o.bestBefore > 0 && d <= o.bestBefore) {
+      detail = 'Tu mejor tiro sigue siendo ' + fmtDist(o.bestBefore) + '.';
+    }
+    return { tone: d >= 65 ? 'big' : 'ok', headline: headline, detail: detail };
+  }
+  /* Progreso dentro de la liga actual (o hacia el siguiente prestigio en
+     el Olimpo) para barras de Inicio y del resultado. */
+  function leagueProgress(trophies) {
+    var t = Math.max(0, Number(trophies) || 0);
+    var div = divisionForTrophies(t);
+    if (div < DIVISIONS.length - 1) {
+      var base = trophiesForDivision(div), next = trophiesForDivision(div + 1);
+      return { division: div, divisionName: DIVISIONS[div].name,
+        nextName: DIVISIONS[div + 1].name, into: t - base, need: next - base,
+        remaining: Math.max(0, next - t),
+        pct: Math.max(0, Math.min(100, Math.round((t - base) / (next - base) * 100))),
+        prestige: 0 };
+    }
+    var prestige = prestigeForTrophies(t);
+    var pBase = nextPrestigeAt(t) - PRESTIGE_STEP;
+    return { division: div, divisionName: DIVISIONS[div].name,
+      nextName: 'Prestigio ' + (prestige + 1), into: t - pBase, need: PRESTIGE_STEP,
+      remaining: Math.max(0, nextPrestigeAt(t) - t),
+      pct: Math.max(0, Math.min(100, Math.round((t - pBase) / PRESTIGE_STEP * 100))),
+      prestige: prestige };
+  }
+  /* Piedad de los sobres a la vista: cuánto falta para la épica, la
+     legendaria y la mítica garantizadas, y si tu estadio ya las desbloquea
+     (si no, la garantía espera y no se regalan cartas futuras). */
+  function pityProgress(state) {
+    var arena = currentArena(state);
+    function firstVenue(rarity) {
+      var venues = CARDS.filter(function (c) {
+        return c.rarity === rarity && c.inPacks !== false;
+      }).map(function (c) { return c.unlockVenue || 0; });
+      return venues.length ? Math.min.apply(null, venues) : 0;
+    }
+    return [
+      { rarity: 2, name: 'Épica', count: (state && state.pityEpic) || 0, goal: PITY_EPIC },
+      { rarity: 3, name: 'Legendaria', count: (state && state.pityLegendary) || 0, goal: PITY_LEGENDARY },
+      { rarity: 4, name: 'Mítica', count: (state && state.pityMythic) || 0, goal: PITY_MYTHIC }
+    ].map(function (p) {
+      var unlockVenue = firstVenue(p.rarity);
+      return { rarity: p.rarity, name: p.name, count: Math.min(p.count, p.goal),
+        goal: p.goal, remaining: Math.max(0, p.goal - p.count),
+        pct: Math.max(0, Math.min(100, Math.round(p.count / p.goal * 100))),
+        unlocked: arena >= unlockVenue, unlockVenue: unlockVenue,
+        guaranteedNext: p.count >= p.goal - 1 && arena >= unlockVenue };
+    });
   }
 
   /* ---------------- Sobres ---------------- */
@@ -1616,7 +1768,7 @@
 
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '2.7', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '2.8', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;
@@ -1637,6 +1789,10 @@
     SAVE_KEY: SAVE_KEY, defaultState: defaultState, sanitizeState: sanitizeState,
     teamStats: teamStats, equippedRarity: equippedRarity,
     simulateThrow: simulateThrow, throwGrade: throwGrade, clamp01: clamp01,
+    matchFlowNext: matchFlowNext, canQuitMatch: canQuitMatch,
+    matchResultActions: matchResultActions, matchSummary: matchSummary,
+    throwCommentary: throwCommentary, leagueProgress: leagueProgress,
+    pityProgress: pityProgress,
     PACKS: PACKS, rollRarity: rollRarity, openPack: openPack, applyCards: applyCards,
     PITY_EPIC: PITY_EPIC, PITY_LEGENDARY: PITY_LEGENDARY, PITY_MYTHIC: PITY_MYTHIC, openPackWithPity: openPackWithPity,
     RIVAL_STYLES: RIVAL_STYLES, MODES: MODES, modeById: modeById,

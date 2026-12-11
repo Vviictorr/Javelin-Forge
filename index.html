@@ -238,7 +238,7 @@
         <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
       </div>
       <p class="muted small" id="install-hint"></p>
-      <p class="version">Javelin Forge v2.8 · 11 dic 2026</p>
+      <p class="version">Javelin Forge v2.9 · 12 dic 2026</p>
     </div>
   </section>
 </main>
@@ -259,7 +259,7 @@
     <div class="score-box"><small id="score-rival-name">Rival</small><b id="score-rival">—</b><span id="throws-rival" class="throws"></span></div>
   </div>
   <div id="vs-splash" class="vs-splash hidden" aria-hidden="true">
-    <div class="vs-side vs-you-side"><span class="vs-name" id="vs-you">TÚ</span></div>
+    <div class="vs-side vs-you-side"><canvas id="vs-athlete" width="220" height="220" aria-hidden="true"></canvas><span class="vs-name" id="vs-you">TÚ</span></div>
     <div class="vs-badge">VS</div>
     <div class="vs-side vs-rival-side"><span class="vs-name" id="vs-rival">Rival</span></div>
     <div class="vs-venue" id="vs-venue"></div>
@@ -270,6 +270,9 @@
   <button id="fs-btn" class="match-fs-btn" type="button" aria-label="Pantalla completa">⛶</button>
   <div id="match-tutorial" class="match-tutorial hidden" aria-live="polite"></div>
   <div id="match-message" class="match-message" aria-live="polite"></div>
+  <div id="tech-steps" class="tech-steps" aria-label="Fases del lanzamiento">
+    <span data-tech="frente">1 · Frente</span><span data-tech="cruce">2 · Cruzando</span><span data-tech="bloqueo">3 · Bloqueo</span><span data-tech="apunta">4 · Altura</span><span data-tech="suelta">5 · Suelta</span>
+  </div>
   <div class="meter-wrap">
     <div class="meter-label"><span id="meter-title">Potencia</span><b id="meter-value"></b></div>
     <div class="meter" id="meter"><div class="meter-zone" id="meter-zone"></div><div class="meter-fill" id="meter-fill"></div><div class="meter-needle" id="meter-needle"></div></div>

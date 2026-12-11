@@ -1048,3 +1048,29 @@ h1,h2,h3,.section-title,.brand strong,.btn-big,.score-box b,.pass-level-badge{
 }
 #match .score-box small{font-size:.78rem;letter-spacing:.02em}
 #match .match-mid b{font-size:.88rem}
+
+/* v2.9 · técnica realista por fases y personaje equipado */
+.tech-steps{
+  position:absolute;left:50%;transform:translateX(-50%);
+  top:calc(env(safe-area-inset-top,0px) + 92px);z-index:5;
+  display:flex;gap:5px;width:max-content;max-width:96vw;pointer-events:none;
+}
+.tech-steps span{
+  background:rgba(8,14,48,.68);color:#c9d6ff;border:2px solid rgba(255,255,255,.28);
+  border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:900;white-space:nowrap;
+}
+.tech-steps span.active{background:#ffd24a;color:#17204a;border-color:#17204a;transform:scale(1.06)}
+.tech-steps span.done{background:rgba(61,220,151,.88);color:#0b2e1e;border-color:#0b2e1e}
+#match.finished .tech-steps{display:none}
+#vs-athlete{width:min(34vw,190px);height:auto;display:block;margin:0 auto}
+@media (max-width:560px){
+  .tech-steps{top:calc(env(safe-area-inset-top,0px) + 88px);gap:3px}
+  .tech-steps span{font-size:.68rem;padding:3px 7px}
+  #match .match-message{bottom:calc(env(safe-area-inset-bottom,0px) + 216px)}
+}
+@media (max-height:520px){
+  .tech-steps{top:calc(env(safe-area-inset-top,0px) + 76px)}
+  #match .match-message{bottom:calc(env(safe-area-inset-bottom,0px) + 158px)}
+}
+
+.vs-you-side{background:transparent!important;box-shadow:none!important;border:none!important}

@@ -854,3 +854,87 @@ Marca visible y caché `v2.8`. Equilibrio y curva larga v2.6 intactos
   partido debe ver el resultado con «Jugar otra partida» y «Volver a
   Inicio» sin tocar Abandonar (Perfil debe decir v2.8 tras fusionar y
   reabrir la app).
+
+
+## v2.9 · Técnica realista: carrera por fases, viento según altura y personaje equipado
+
+Rama local `mejora-v2.9` desde `origin/main` (v2.8 fusionada y en
+vivo), sin push ni fusión. Marca visible «Javelin Forge v2.9 · 12 dic
+2026» y caché `javelin-forge-v2-9`. Guardado `javelinforge2`
+compatible y copias v2.8 importables; curva larga v2.6 intacta.
+
+Víctor, lanzador de verdad, pidió ponerse técnicos: carrera como en
+la vida real, viento según la altura de lanzamiento y personaje como
+persona real con las mejoras visibles.
+
+### Carrera por fases (como en la pista)
+
+1. **Carrera de frente**: tocar con ritmo, jabalina junto a la oreja.
+2. **Pasos cruzados**: tocar alternando izquierda/derecha (o ← →),
+   cuerpo de lado y jabalina atrás; repetir lado frena. El atleta 3D
+   cruza la pierna por delante del cuerpo.
+3. **Bloqueo**: aguja que barre y hay que tocar en la ventana verde
+   (62–82 %); pronto frenas, tarde casi pisas la línea (riesgo real
+   de falta). Pierna contraria clavada y recta en la animación.
+4. **Altura según viento**: arrastrar en la escena, con el ángulo
+   ideal moviéndose con el viento y la zona verde siguiéndolo.
+5. **Suelta**: deslizar hacia arriba, latigazo final.
+
+Cada fase da calidad 0..1 (`frontRunQuality`, `crossoverQuality`,
+`blockQuality`, `techniqueThrow` en `core.js`): la carrera manda en
+la velocidad, el cruce en conservarla y en el ángulo de ataque
+(punta orientada), el bloqueo en transferir. Técnica buena ≈
+potencia 0,9+; mala, ~0,65. Indicador de fases siempre visible y
+comentario de entrenador tras cada tiro, por fases, con altura
+máxima y balance del viento.
+
+### Física del viento según altura y ángulo
+
+La jabalina ya no es una piedra: su orientación sigue a la
+trayectoria con retraso y nace un ángulo de ataque que genera
+sustentación perpendicular al viento relativo, además del arrastre.
+Con viento en contra el aire relativo es mayor: lanzando alto
+(~43°) y con la punta bien puesta, el viento la sube y la sostiene;
+plano o con la punta caída, frena y hunde. Con viento a favor hay
+menos sustentación y rinde la trayectoria baja (~34°). Consejo
+técnico en pantalla según el viento, trayectoria prevista con el
+efecto incluido y, tras el tiro, cuánto sumó o restó el viento
+frente al mismo tiro en calma (`windDelta`, gemelo en calma).
+Compensado para que en calma las marcas sean las de la v2.8: buen
+tiro inicial ~43,6 m y techo mítico perfecto en calma ~97,7 m, bajo
+el récord real de 98,48 m; con viento en contra y técnica perfecta
+puede acercarse o pasarlo, como en la vida real.
+
+### Personaje como persona real, mejoras visibles
+
+Atleta 3D y 2D con proporciones y articulaciones creíbles (cabeza
+con pelo y cinta, torso, codos, rodillas), camiseta del conjunto
+equipado, zapatillas y botas con el color de su carta, guante en la
+mano de lanzar y jabalina por partes (punta, asta, encordado y cola
+con su color). Visible en Inicio, pantalla VS (con el nombre de tus
+zapatillas), partido y vuelo (orientación real de la jabalina según
+su pitch). Equipar o mejorar se nota en el personaje.
+
+### Pruebas v2.9
+
+- Lógica pura en Node: **18/18** (técnica buena > mala, cruce
+  alternando > repitiendo, bloqueo verde > tarde/pronto y su riesgo
+  de línea, ataque, en contra alto gana a plano y punta puesta gana
+  a caída, ideal en contra > a favor, calma inicial 43–45 m, techo
+  en calma bajo 98,48 m, entrenador, equipamiento visible, copia
+  v2.8 importa y export v2.9, Barro ganable sin regalar).
+- `node --check` en core/game/sw; servidor local 200 en los 8
+  archivos.
+- Chromium real móvil 390×844: partido completo de 3 tiros con las
+  5 fases (frente con ritmo, cruce alternando al 100 %, bloqueo en
+  verde, altura con consejo de viento, suelta deslizando), resultado
+  visible y sin errores JS. Capturas revisadas en
+  `~/workspace/javelin-forge-capturas-v2-9/` (inicio, VS con
+  personaje equipado, frente/cruzando, bloqueo, altura según viento,
+  vuelo y resultado); de la revisión salieron el indicador de fases
+  arriba sin solapar el medidor, cámara más cercana para ver al
+  atleta y mensaje más corto.
+- **No probado**: tacto/vibración/pantalla completa en el móvil real
+  de Víctor. Pendiente su juicio de lanzador: si la carrera cruzando
+  y el viento según altura se sienten como en la pista (Perfil debe
+  decir v2.9 tras fusionar y reabrir).

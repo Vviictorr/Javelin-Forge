@@ -1,4 +1,4 @@
-/* Javelin Forge v2.8 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v2.9 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -412,65 +412,113 @@
     return groundY;
   }
   function rarityColor(r) { return JF.RARITIES[Math.max(0, Math.min(4, Math.round(r)))].color; }
+  /* Jabalina por partes (v2.9): punta, asta, encordado y cola se tiñen
+     con la carta equipada en cada parte, para que las mejoras se vean. */
   function drawJavelin(ctx, x, y, angleRad, len, rarity) {
+    var look = JF.athleteLook(state);
     ctx.save(); ctx.translate(x, y); ctx.rotate(-angleRad);
-    var grad = ctx.createLinearGradient(-len / 2, 0, len / 2, 0);
-    grad.addColorStop(0, '#8a93a8'); grad.addColorStop(0.55, rarityColor(rarity)); grad.addColorStop(1, '#eef2ff');
-    ctx.strokeStyle = grad; ctx.lineWidth = Math.max(3, len * 0.045); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-len / 2, 0); ctx.lineTo(len / 2, 0); ctx.stroke();
-    /* encordado */
-    ctx.strokeStyle = '#20264a'; ctx.lineWidth = Math.max(4, len * 0.07);
-    ctx.beginPath(); ctx.moveTo(-len * 0.06, 0); ctx.lineTo(len * 0.08, 0); ctx.stroke();
-    /* punta */
-    ctx.fillStyle = '#ffffff';
+    ctx.lineCap = 'round';
+    function seg(x1, x2, color, w) {
+      ctx.strokeStyle = color; ctx.lineWidth = Math.max(2.5, len * w);
+      ctx.beginPath(); ctx.moveTo(x1, 0); ctx.lineTo(x2, 0); ctx.stroke();
+    }
+    seg(-len / 2, -len * 0.34, look.cola.color, 0.05);            /* cola */
+    seg(-len * 0.34, -len * 0.07, look.asta.color, 0.045);        /* asta trasera */
+    seg(-len * 0.07, len * 0.09, '#5a3a1e', 0.075);               /* encordado */
+    seg(-len * 0.07, len * 0.09, look.encordado.color, 0.04);
+    seg(len * 0.09, len / 2, look.asta.color, 0.045);             /* asta delantera */
+    ctx.fillStyle = look.punta.color;                              /* punta */
     ctx.beginPath();
-    ctx.moveTo(len / 2 + len * 0.09, 0); ctx.lineTo(len / 2 - 2, -len * 0.035); ctx.lineTo(len / 2 - 2, len * 0.035);
-    ctx.closePath(); ctx.fill();
+    ctx.moveTo(len / 2 + len * 0.1, 0); ctx.lineTo(len / 2 - 2, -len * 0.04);
+    ctx.lineTo(len / 2 - 2, len * 0.04); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
+  /* Atleta 2D con proporciones de persona y equipamiento visible (v2.9).
+     pose: 'frente' | 'cruce' | 'bloqueo' | 'throw' | 'watch' | 'celebrate'
+     (las antiguas 'run' se tratan como carrera de frente). */
   function drawAthlete(ctx, x, groundY, pose, t) {
-    /* pose: 'run' | 'throw' | 'watch' | 'celebrate' */
-    var h = 92, hipY = groundY - h * 0.52, headY = groundY - h;
-    ctx.strokeStyle = '#17204a'; ctx.lineWidth = 9; ctx.lineCap = 'round';
-    var run = pose === 'run' ? Math.sin(t * 14) : 0;
-    /* piernas */
-    ctx.beginPath();
-    ctx.moveTo(x, hipY);
-    ctx.lineTo(x + (pose === 'run' ? run * 26 : 16), groundY - (pose === 'run' ? Math.max(0, -run) * 16 : 0));
-    ctx.moveTo(x, hipY);
-    ctx.lineTo(x + (pose === 'run' ? -run * 26 : -14), groundY - (pose === 'run' ? Math.max(0, run) * 16 : 0));
-    ctx.stroke();
-    /* zapatillas */
-    ctx.fillStyle = '#f2f2f2';
-    var shoe1x = x + (pose === 'run' ? run * 26 : 16);
-    var shoe1y = groundY - (pose === 'run' ? Math.max(0, -run) * 16 : 0);
-    var shoe2x = x + (pose === 'run' ? -run * 26 : -14);
-    var shoe2y = groundY - (pose === 'run' ? Math.max(0, run) * 16 : 0);
-    ctx.fillRect(shoe1x - 4, shoe1y - 5, 15, 5);
-    ctx.fillRect(shoe2x - 4, shoe2y - 5, 15, 5);
-    ctx.fillStyle = '#c63a2e';
-    ctx.fillRect(shoe1x + 6, shoe1y - 5, 5, 5);
-    ctx.fillRect(shoe2x + 6, shoe2y - 5, 5, 5);
-    /* torso */
-    ctx.strokeStyle = '#c63a2e'; ctx.lineWidth = 13;
-    ctx.beginPath(); ctx.moveTo(x, hipY); ctx.lineTo(x + (pose === 'throw' ? 12 : 4), headY + 18); ctx.stroke();
-    /* cabeza */
-    ctx.fillStyle = '#f2c49b';
-    ctx.beginPath(); ctx.arc(x + (pose === 'throw' ? 14 : 6), headY + 6, 11, 0, Math.PI * 2); ctx.fill();
-    /* brazos */
-    ctx.strokeStyle = '#f2c49b'; ctx.lineWidth = 8;
-    ctx.beginPath();
-    if (pose === 'celebrate') {
-      ctx.moveTo(x + 4, headY + 22); ctx.lineTo(x - 18, headY - 8);
-      ctx.moveTo(x + 4, headY + 22); ctx.lineTo(x + 26, headY - 10);
-    } else if (pose === 'throw') {
-      ctx.moveTo(x + 10, headY + 22); ctx.lineTo(x + 34, headY + 2);
-      ctx.moveTo(x + 10, headY + 22); ctx.lineTo(x - 16, headY + 34);
-    } else {
-      ctx.moveTo(x + 4, headY + 22); ctx.lineTo(x + 26, headY + 6);
-      ctx.moveTo(x + 4, headY + 22); ctx.lineTo(x - 14, headY + 38);
+    if (pose === 'run') pose = 'frente';
+    var look = JF.athleteLook(state);
+    var h = 104, hipY = groundY - h * 0.52, shoulderY = groundY - h * 0.82;
+    var cycle = Math.sin(t * 13), cycle2 = Math.cos(t * 13);
+    var lean = pose === 'frente' ? 10 : pose === 'cruce' ? 2 : pose === 'bloqueo' ? -6 : 8;
+    var hipX = x, shX = x + lean;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    function limb(points, color, w) {
+      ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
+      points.forEach(function (pt, i) { if (i === 0) ctx.moveTo(pt[0], pt[1]); else ctx.lineTo(pt[0], pt[1]); });
+      ctx.stroke();
     }
-    ctx.stroke();
+    function shoe(fx, fy, color, flip) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(fx - 5, fy); ctx.lineTo(fx + (flip ? -13 : 15), fy);
+      ctx.lineTo(fx + (flip ? -13 : 15), fy - 4); ctx.lineTo(fx + 2, fy - 7);
+      ctx.lineTo(fx - 5, fy - 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.fillRect(fx - 5, fy - 2, 20, 2);
+    }
+    var kneeL, footL, kneeR, footR;
+    if (pose === 'frente') {
+      kneeL = [hipX + cycle * 24, hipY + 26 - Math.max(0, cycle) * 12];
+      footL = [hipX + cycle * 36, groundY - Math.max(0, -cycle) * 20];
+      kneeR = [hipX - cycle * 24, hipY + 26 - Math.max(0, -cycle) * 12];
+      footR = [hipX - cycle * 36, groundY - Math.max(0, cycle) * 20];
+    } else if (pose === 'cruce') {
+      /* Pierna derecha cruza por delante, izquierda queda atrás: el
+         paso cruzado de verdad, cuerpo de lado. */
+      var ph = (t * 2.2) % 1;
+      kneeL = [hipX - 14 + ph * 10, hipY + 28];
+      footL = [hipX - 30 + ph * 16, groundY - 4];
+      kneeR = [hipX + 6 + ph * 22, hipY + 24 - Math.sin(ph * Math.PI) * 14];
+      footR = [hipX + 26 + ph * 20, groundY - Math.sin(ph * Math.PI) * 16];
+    } else if (pose === 'bloqueo' || pose === 'throw') {
+      kneeL = [hipX + 22, hipY + 24]; footL = [hipX + 38, groundY];       /* bloqueo recto */
+      kneeR = [hipX - 20, hipY + 30]; footR = [hipX - 34, groundY - 6];   /* arrastre */
+    } else {
+      kneeL = [hipX + 12, hipY + 27]; footL = [hipX + 16, groundY];
+      kneeR = [hipX - 12, hipY + 27]; footR = [hipX - 16, groundY];
+    }
+    var skin = '#c98a5e', skinDark = '#b57a50';
+    limb([[hipX, hipY], kneeR, footR], skinDark, 10);
+    limb([[hipX, hipY], kneeL, footL], skin, 10);
+    shoe(footR[0], footR[1], look.botas.color, false);
+    shoe(footL[0], footL[1], look.zapatillas.color, false);
+    /* pantalón corto y camiseta del conjunto */
+    limb([[hipX - 3, hipY - 8], [hipX + 3, hipY - 8]], '#17204a', 20);
+    limb([[hipX, hipY - 4], [shX, shoulderY]], look.jersey, 17);
+    limb([[hipX, hipY - 4], [shX, shoulderY]], 'rgba(255,255,255,.25)', 5);
+    /* brazos: el de lanzar atrás con la jabalina en cruce/bloqueo */
+    var elbowT, handT, elbowF, handF;
+    if (pose === 'celebrate') {
+      elbowT = [shX + 16, shoulderY - 16]; handT = [shX + 24, shoulderY - 36];
+      elbowF = [shX - 16, shoulderY - 16]; handF = [shX - 24, shoulderY - 34];
+    } else if (pose === 'cruce' || pose === 'bloqueo') {
+      elbowT = [shX - 24, shoulderY - 4]; handT = [shX - 46, shoulderY - 12];
+      elbowF = [shX + 20, shoulderY + 12]; handF = [shX + 34, shoulderY + 2];
+    } else if (pose === 'throw') {
+      elbowT = [shX + 18, shoulderY - 18]; handT = [shX + 36, shoulderY - 30];
+      elbowF = [shX - 14, shoulderY + 16]; handF = [shX - 26, shoulderY + 30];
+    } else { /* frente: braceo, jabalina junto a la oreja */
+      elbowT = [shX + 8 - cycle2 * 8, shoulderY + 16]; handT = [shX + 16 - cycle2 * 10, shoulderY - 8];
+      elbowF = [shX - 6 + cycle2 * 10, shoulderY + 18]; handF = [shX + 4 + cycle2 * 14, shoulderY + 2];
+    }
+    limb([[shX, shoulderY], elbowF, handF], skinDark, 8.5);
+    limb([[shX, shoulderY], elbowT, handT], skin, 8.5);
+    /* guante en la mano de lanzar */
+    ctx.fillStyle = look.guante.color;
+    ctx.beginPath(); ctx.arc(handT[0], handT[1], 6.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(handF[0], handF[1], 5, 0, Math.PI * 2); ctx.fill();
+    /* cabeza con pelo y oreja: persona, no muñeco */
+    var headX = shX + (pose === 'cruce' ? 8 : 5), headY = shoulderY - 17;
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(headX, headY, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2b2118';
+    ctx.beginPath(); ctx.arc(headX - 1, headY - 3, 12, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+    ctx.fillStyle = skinDark;
+    ctx.beginPath(); ctx.arc(headX - 4, headY + 2, 3.4, 0, Math.PI * 2); ctx.fill();
+    return { hand: handT, head: [headX, headY] };
   }
   var heroAnim = null;
   function drawHero() {
@@ -478,7 +526,7 @@
     if (reducedMotion.matches) {
       /* Sin animación: un fotograma fijo del estadio. */
       var gy = drawStadium(ctx, c.width, c.height, -6, 8, 0, 0.25, JF.currentVenue(state));
-      drawAthlete(ctx, 120, gy, 'throw', 0);
+      drawAthlete(ctx, 120, gy, 'bloqueo', 0);
       drawJavelin(ctx, 430, gy - 190, 0.35, 104, JF.equippedRarity(state));
       return;
     }
@@ -486,7 +534,7 @@
       if ($('view-home').classList.contains('hidden')) { heroAnim = null; return; }
       var t = (now % 4200) / 4200; /* ciclo de vuelo de 4,2 s */
       var groundY = drawStadium(ctx, c.width, c.height, -6, 8, now / 1000, t > 0.82 ? 1 : 0.25, JF.currentVenue(state));
-      drawAthlete(ctx, 120, groundY, t < 0.12 ? 'run' : 'throw', now / 1000);
+      drawAthlete(ctx, 120, groundY, t < 0.05 ? 'frente' : t < 0.09 ? 'cruce' : t < 0.12 ? 'bloqueo' : 'throw', now / 1000);
       /* trayectoria punteada */
       ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.setLineDash([8, 9]);
       ctx.beginPath();
@@ -514,7 +562,7 @@
           ctx.fillText(state.record ? fmtM(state.record) : '¡Tu turno!', jx, groundY - 34);
         }
       } else {
-        drawJavelin(ctx, 168, groundY - 104, 0.62, 110, JF.equippedRarity(state));
+        drawJavelin(ctx, 96, groundY - 104, 0.12, 110, JF.equippedRarity(state));
       }
       heroAnim = requestAnimationFrame(frame);
     }
@@ -1595,10 +1643,7 @@
     $('quit-confirm').classList.add('hidden');
     /* La carrera no corre mientras dudabas: se desplaza su reloj. */
     if (match.phase === 'power' && match.runStart && match._confirmAt) {
-      var pausedFor = performance.now() - match._confirmAt;
-      match.runStart += pausedFor;
-      match.runDeadline += pausedFor;
-      match.runTaps = match.runTaps.map(function (t) { return t + pausedFor; });
+      shiftRunClock(performance.now() - match._confirmAt);
     }
     match._confirmAt = 0;
     sfx.click();
@@ -1611,6 +1656,7 @@
       rival: rival, round: 0, you: [], rivalThrows: [], venue: venue,
       phase: 'power', power: 0, angle: 38, stability: 1, aimOffset: 0,
       runTaps: [], runStart: 0, runDeadline: 0, drag: null, swipe: null,
+      tech: null, attack: 5, coachLines: [],
       wind: JF.venueWind(venue, mode.id), charging: false, chargeDir: 1, needle: 0, needleDir: 1,
       animating: false, finished: false, flow: 'playing',
       modeId: mode.id, mode: mode, throwsTotal: mode.throws,
@@ -1651,6 +1697,17 @@
     if (vsInfo) {
       vsInfo.textContent = 'Tu equipo ' + JF.teamStats(state).total + ' · Su jabalina ' +
         JF.RARITIES[match.rival.equipRarity || 0].name + ' · ' + (match.rival.phrase || '');
+    }
+    var vsCanvas = $('vs-athlete');
+    if (vsCanvas) {
+      var vctx = vsCanvas.getContext('2d');
+      vctx.clearRect(0, 0, vsCanvas.width, vsCanvas.height);
+      var vHand = drawAthlete(vctx, 118, 204, 'cruce', 0.35);
+      drawJavelin(vctx, vHand.hand[0] - 18, vHand.hand[1] - 8, 0.14, 150, JF.equippedRarity(state));
+      var lookVs = JF.athleteLook(state);
+      vctx.fillStyle = 'rgba(255,255,255,.92)';
+      vctx.font = '700 13px system-ui'; vctx.textAlign = 'center';
+      vctx.fillText(lookVs.zapatillas.name, 110, 218);
     }
     vs.classList.remove('hidden');
     vs.classList.remove('vs-out');
@@ -1726,6 +1783,69 @@
     el.textContent = text;
     el.classList.remove('hidden');
   }
+  /* Técnica por fases (v2.9): frente -> cruzando -> bloqueo -> altura
+     según viento -> suelta, como un lanzamiento de verdad. Vive dentro
+     de la fase 'power' hasta el bloqueo para no tocar el watchdog. */
+  var TECH_DUR = { frente: 2800, cruce: 2100, bloqueo: 1150 };
+  function shiftRunClock(delta) {
+    if (!match || !delta) return;
+    if (match.runStart) match.runStart += delta;
+    if (match.runDeadline) match.runDeadline += delta;
+    match.runTaps = (match.runTaps || []).map(function (t) { return t + delta; });
+    if (match.tech) {
+      if (match.tech.stageStart) match.tech.stageStart += delta;
+      if (match.tech.deadline) match.tech.deadline += delta;
+      match.tech.frontTaps = match.tech.frontTaps.map(function (t) { return t + delta; });
+      match.tech.crossTaps = match.tech.crossTaps.map(function (t) { return t + delta; });
+    }
+  }
+  function updateTechSteps(active) {
+    var el = $('tech-steps');
+    if (!el) return;
+    var order = ['frente', 'cruce', 'bloqueo', 'apunta', 'suelta'];
+    var ai = order.indexOf(active);
+    Array.prototype.forEach.call(el.querySelectorAll('[data-tech]'), function (sp) {
+      var i = order.indexOf(sp.dataset.tech);
+      sp.classList.toggle('active', i === ai);
+      sp.classList.toggle('done', i < ai);
+    });
+  }
+  function setTechStage(stage) {
+    if (!match || !match.tech) return;
+    var now = performance.now();
+    match.tech.stage = stage;
+    match.tech.stageStart = now;
+    match.tech.deadline = now + (TECH_DUR[stage] || 1500);
+    match.runDeadline = match.tech.deadline;
+    var zone = $('meter-zone'), btn = $('throw-btn');
+    if (stage === 'frente') {
+      $('meter-title').textContent = '1 · Carrera de frente — toca con ritmo';
+      zone.style.left = '62%'; zone.style.width = '28%';
+      btn.textContent = '¡Corre de frente! Toca, toca';
+      tutorialHint('1 · Carrera de frente: toca rápido y con ritmo, jabalina junto a la oreja.');
+    } else if (stage === 'cruce') {
+      $('meter-title').textContent = '2 · Pasos cruzados — alterna izquierda y derecha';
+      zone.style.left = '55%'; zone.style.width = '45%';
+      btn.textContent = '¡Cruza! Izquierda, derecha…';
+      $('match-message').textContent = '¡Ahora cruzando! Cuerpo de lado, jabalina atrás, sin perder velocidad.';
+      tutorialHint('2 · Cruzando: toca alternando lados de la pantalla (o ← →). Repetir lado te frena.');
+      sfx.whistle(false); buzz(20);
+    } else if (stage === 'bloqueo') {
+      $('meter-title').textContent = '3 · Bloqueo — toca en la ventana verde';
+      zone.style.left = '62%'; zone.style.width = '20%';
+      btn.textContent = '¡Bloquea en verde!';
+      $('match-message').textContent = 'Penúltimo paso… clava la pierna contraria en la ventana verde.';
+      tutorialHint('3 · Bloqueo: toca cuando la aguja esté en verde. Tarde = casi pisas la línea.');
+    }
+    scheduleRunEnd();
+    drawMatchScene(null, now / 1000);
+  }
+  function advanceTechStage() {
+    if (!match || match.phase !== 'power' || !match.tech) return;
+    if (match.tech.stage === 'frente') setTechStage('cruce');
+    else if (match.tech.stage === 'cruce') setTechStage('bloqueo');
+    else if (match.tech.stage === 'bloqueo') finishRun(1);
+  }
   function setPhase(phase) {
     match.phase = phase;
     match.phaseSince = Date.now();
@@ -1736,47 +1856,70 @@
     var btn = $('throw-btn'), zone = $('meter-zone');
     if (phase === 'power') {
       match.runTaps = []; match.runStart = 0; match.runDeadline = 0; match.power = 0;
-      match.angle = 38; match.aimOffset = 0;
+      match.angle = JF.windIdealAngle(match.wind); match.aimOffset = 0;
+      match.tech = { stage: 'frente', stageStart: 0, deadline: 0,
+        frontTaps: [], crossTaps: [], crossSides: [], blockTiming: null, result: null };
+      match.coachLines = [];
       $('meter-fill').style.width = '0%';
       $('meter-needle').style.left = '0%';
-      $('meter-title').textContent = '1 · Carrera — toca rápido y con ritmo';
+      $('meter-title').textContent = '1 · Carrera de frente — toca con ritmo';
       $('meter-value').textContent = '0 toques';
-      zone.style.left = '72%'; zone.style.width = '20%';
-      btn.textContent = '¡Corre! Toca, toca';
+      zone.style.left = '62%'; zone.style.width = '28%';
+      btn.textContent = '¡Corre de frente! Toca, toca';
+      updateTechSteps('frente');
       if (isDecisiveThrow()) { rivalReact('decisive'); sfx.whistle(false); buzz([40, 60, 40]); }
-      $('match-message').textContent = (isDecisiveThrow() ? '¡Último lanzamiento! ' : '') +
-        match.venue.name + '. ' + (match.target
-        ? 'Objetivo: ' + String(match.target).replace('.', ',') + ' m (pasarte penaliza doble). '
-        : '') + 'Viento: ' + windText(match.wind);
-      tutorialHint('1 · Toca rápido y con ritmo para correr. Deja la barrita en verde: si te pasas, puedes pisar la línea.');
+      $('match-message').textContent = (match.lastCoach ? 'Entrenador: ' + match.lastCoach + ' ' : '') +
+        (isDecisiveThrow() ? '¡Último lanzamiento! ' : '') +
+        (match.target
+        ? 'Objetivo: ' + String(match.target).replace('.', ',') + ' m. '
+        : '') + JF.windAdvice(match.wind).text;
+      tutorialHint('1 · Carrera de frente: toca rápido y con ritmo. Luego cruzarás y bloquearás, como en la pista.');
     } else if (phase === 'angle') {
-      $('meter-title').textContent = '2 · Apunta — arrastra en la escena 3D';
-      $('meter-value').textContent = Math.round(match.angle) + '°';
-      zone.style.left = ((36 - 20) / 32 * 100) + '%'; zone.style.width = (4 / 32 * 100) + '%';
+      var ideal = JF.windIdealAngle(match.wind);
+      $('meter-title').textContent = '4 · Altura según viento — arrastra en la escena';
+      $('meter-value').textContent = Math.round(match.angle) + '° · ideal ' + Math.round(ideal) + '°';
+      zone.style.left = ((ideal - 2.5 - 20) / 32 * 100) + '%'; zone.style.width = (5 / 32 * 100) + '%';
       var pct = (match.angle - 20) / 32 * 100;
       $('meter-fill').style.width = pct + '%';
       $('meter-needle').style.left = pct + '%';
       btn.textContent = 'Arrastra y suelta';
-      tutorialHint('2 · Arrastra arriba/abajo para el ángulo (ideal 36–40°) y a los lados para no desviarte. Suelta para fijar.');
+      updateTechSteps('apunta');
+      $('match-message').textContent = JF.windAdvice(match.wind).text;
+      tutorialHint('4 · ' + JF.windAdvice(match.wind).text + ' Arrastra y suelta para fijar.');
     } else if (phase === 'stability') {
-      $('meter-title').textContent = '3 · Suelta — desliza hacia arriba de un golpe';
+      $('meter-title').textContent = '5 · Suelta — desliza hacia arriba, latigazo final';
+      updateTechSteps('suelta');
       $('meter-value').textContent = '';
       zone.style.left = '44%'; zone.style.width = '12%';
       $('meter-fill').style.width = '0%';
       $('meter-needle').style.left = '50%';
       btn.textContent = '¡Desliza hacia arriba!';
-      tutorialHint('3 · Desliza hacia arriba, rápido y recto, para soltar la jabalina.');
+      tutorialHint('5 · Desliza hacia arriba, rápido y recto: latigazo final con la punta bien puesta.');
     }
     btn.disabled = false;
     startNeedle();
     drawMatchScene(null, performance.now() / 1000);
   }
-  function finishRun() {
-    if (!match || match.phase !== 'power' || match.finished) return;
-    var run = JF.runPower(match.runTaps.map(function (t) { return t - match.runStart; }), RUN_WINDOW_MS);
-    match.power = run.power;
-    $('meter-value').textContent = run.taps + ' toques · ' + Math.round(run.power * 100) + '%';
-    buzz(25);
+  function finishRun(blockTiming) {
+    if (!match || match.phase !== 'power' || match.finished || !match.tech) return;
+    if (match.tech.blockTiming == null) {
+      match.tech.blockTiming = blockTiming == null ? 1 : blockTiming;
+    }
+    var base = match.runStart || performance.now();
+    var tech = JF.techniqueThrow({
+      frontTaps: match.tech.frontTaps.map(function (t) { return t - base; }),
+      crossTaps: match.tech.crossTaps.map(function (t) { return t - base; }),
+      crossSides: match.tech.crossSides,
+      blockTiming: match.tech.blockTiming
+    });
+    match.tech.result = tech;
+    match.power = tech.power;
+    match.attack = tech.attack;
+    $('meter-value').textContent = 'Técnica ' + tech.score + '/100 · ' +
+      Math.round(tech.power * 100) + '%';
+    $('match-message').textContent = 'Técnica ' + tech.score + '/100. ' +
+      JF.windAdvice(match.wind).text;
+    buzz(25); sfx.steps();
     setPhase('angle');
   }
   /* La carrera también termina por temporizador, no solo por
@@ -1791,23 +1934,37 @@
     setTimeout(function () {
       if (!match || match.token !== token || match.finished || match.phase !== 'power') return;
       if (performance.now() < match.runDeadline - 30) { scheduleRunEnd(); return; }
-      finishRun();
+      advanceTechStage();
     }, wait);
   }
   function startNeedle() {
     cancelAnimationFrame(rafId);
     function step(now) {
       if (!match || match.finished) return;
-      if (match.phase === 'power' && match.runStart) {
-        var left = match.runDeadline - now;
-        var run = JF.runPower(match.runTaps.map(function (t) { return t - match.runStart; }), RUN_WINDOW_MS);
-        match.power = run.power;
-        $('meter-fill').style.width = (run.power * 100) + '%';
-        $('meter-needle').style.left = (run.power * 100) + '%';
-        $('meter-value').textContent = run.taps + ' toques · ' +
-          Math.max(0, left / 1000).toFixed(1).replace('.', ',') + ' s';
+      if (match.phase === 'power' && match.runStart && match.tech) {
+        var left = match.tech.deadline - now;
+        var base = match.runStart;
+        if (match.tech.stage === 'bloqueo') {
+          var bt = Math.max(0, Math.min(1, (now - match.tech.stageStart) / TECH_DUR.bloqueo));
+          $('meter-fill').style.width = (bt * 100) + '%';
+          $('meter-needle').style.left = (bt * 100) + '%';
+          $('meter-value').textContent = bt >= 0.62 && bt <= 0.82 ? '¡AHORA!' : 'Espera la verde…';
+        } else if (match.tech.stage === 'cruce') {
+          var cross = JF.crossoverQuality(
+            match.tech.crossTaps.map(function (t) { return t - base; }), match.tech.crossSides);
+          $('meter-fill').style.width = (cross.quality * 100) + '%';
+          $('meter-needle').style.left = (cross.quality * 100) + '%';
+          $('meter-value').textContent = cross.taps + ' cruces · alternancia ' +
+            Math.round(cross.alternation * 100) + '%';
+        } else {
+          var front = JF.frontRunQuality(match.tech.frontTaps.map(function (t) { return t - base; }));
+          $('meter-fill').style.width = (front.quality * 100) + '%';
+          $('meter-needle').style.left = (front.quality * 100) + '%';
+          $('meter-value').textContent = front.taps + ' toques · ritmo ' +
+            Math.round(front.rhythm * 100) + '%';
+        }
         drawMatchScene(null, now / 1000);
-        if (left <= 0) { finishRun(); return; }
+        if (left <= 0) { advanceTechStage(); if (!match || match.phase !== 'power') return; }
       } else if (match.phase === 'angle') {
         drawMatchScene(null, now / 1000);
       }
@@ -1824,15 +1981,42 @@
     var now = performance.now();
     var x = e && e.clientX != null ? e.clientX : 0;
     var y = e && e.clientY != null ? e.clientY : 0;
-    if (match.phase === 'power') {
+    if (match.phase === 'power' && match.tech) {
       if (!match.runStart) {
         match.runStart = now;
-        match.runDeadline = now + RUN_WINDOW_MS;
+        match.tech.stageStart = now;
+        match.tech.deadline = now + TECH_DUR.frente;
+        match.runDeadline = match.tech.deadline;
         sfx.charge();
         scheduleRunEnd();
       }
-      match.runTaps.push(now);
       match.charging = true;
+      if (match.tech.stage === 'bloqueo') {
+        var bt2 = Math.max(0, Math.min(1, (now - match.tech.stageStart) / TECH_DUR.bloqueo));
+        match.tech.blockTiming = bt2;
+        buzz(bt2 >= 0.62 && bt2 <= 0.82 ? [25, 30, 25] : 40);
+        finishRun(bt2);
+        return;
+      }
+      match.runTaps.push(now);
+      if (match.tech.stage === 'frente') {
+        match.tech.frontTaps.push(now);
+        if (match.tech.frontTaps.length >= 12) { setTechStage('cruce'); return; }
+      } else if (match.tech.stage === 'cruce') {
+        var side;
+        if (e && e.code === 'ArrowLeft') side = -1;
+        else if (e && e.code === 'ArrowRight') side = 1;
+        else if (e && e.code === 'Space') {
+          var last = match.tech.crossSides[match.tech.crossSides.length - 1];
+          side = last === -1 ? 1 : -1;
+        } else {
+          var rect = $('match').getBoundingClientRect();
+          side = x < rect.left + rect.width / 2 ? -1 : 1;
+        }
+        match.tech.crossTaps.push(now);
+        match.tech.crossSides.push(side);
+        if (match.tech.crossTaps.length >= 8) { setTechStage('bloqueo'); return; }
+      }
       sfx.steps(); buzz(8);
       drawMatchScene(null, now / 1000);
     } else if (match.phase === 'angle') {
@@ -1853,7 +2037,7 @@
       var pct = (match.angle - 20) / 32 * 100;
       $('meter-fill').style.width = pct + '%';
       $('meter-needle').style.left = pct + '%';
-      $('meter-value').textContent = Math.round(match.angle) + '°' +
+      $('meter-value').textContent = Math.round(match.angle) + '° · ideal ' + Math.round(JF.windIdealAngle(match.wind)) + '°' +
         (Math.abs(match.aimOffset) > 1 ? ' · desvío ' + Math.abs(match.aimOffset).toFixed(0) + '°' : '');
       drawMatchScene(null, performance.now() / 1000);
     } else if (match.phase === 'stability' && match.swipe) {
@@ -1922,14 +2106,17 @@
     cancelAnimationFrame(rafId);
     var stats = JF.teamStats(state);
     /* Falta de línea: cargar de más con poco control la arriesga. */
-    var foulRisk = match.power > 0.92
-      ? (match.power - 0.92) * 6 * (1 - Math.min(0.8, stats.control / 180)) *
-        (match.venue ? match.venue.foulMult : 1) : 0;
+    var foulRisk = (match.power > 0.92
+      ? (match.power - 0.92) * 6 * (1 - Math.min(0.8, stats.control / 180)) : 0) +
+      (match.tech && match.tech.result ? match.tech.result.foulRisk * 0.55 : 0);
+    foulRisk *= (match.venue ? match.venue.foulMult : 1);
     var foulLine = Math.random() < foulRisk;
     var result = JF.simulateThrow({
       power: match.power, angle: match.angle, stability: match.stability,
-      wind: match.wind, stats: stats, foulLine: foulLine
+      wind: match.wind, stats: stats, foulLine: foulLine, attack: match.attack
     });
+    match.coachLines = JF.coachFeedback(match.tech ? match.tech.result : null, result, match.wind);
+    match.lastCoach = match.coachLines.join(' ');
     sfx.throwIt(); buzz(18);
     var flightSettled = false;
     match.flightDone = function () {
@@ -1965,7 +2152,9 @@
         rivalBest: rivalBest, bestBefore: bestBefore
       });
       $('match-message').textContent = (result.foul ? '✖ ' : '') + comment.headline +
-        (comment.detail ? ' ' + comment.detail : '');
+        (comment.detail ? ' ' + comment.detail : '') +
+        (match.coachLines && match.coachLines.length
+          ? ' Entrenador: ' + match.coachLines.join(' ') : '');
       if (result.foul) {
         state.fouls += 1; sfx.gasp(); sfx.foul(); buzz([80, 40, 80]);
       } else {
@@ -2287,8 +2476,8 @@
     } else {
       var runP = match && match.phase === 'power' && match.runStart
         ? Math.min(1, match.runTaps.length / 16) : 0;
-      cam = { x: -17 + runP * 5, y: 4.6, z: 0 };
-      target = { x: 26, y: 1.2, z: 0 };
+      cam = { x: -13.5 + runP * 4, y: 3.1, z: 3.2 };
+      target = { x: 20, y: 1.5, z: 0 };
       if (match && match.phase === 'stability') { cam = { x: -10, y: 3.4, z: 5.5 }; target = { x: 22, y: 2.4, z: 0 }; }
     }
     var fwd = norm3(sub3(target, cam));
@@ -2508,55 +2697,137 @@
     /* Atleta (tú o el rival) articulado en 3D */
     var isRival = who === 'rival';
     var runPhase = match && match.phase === 'power' && match.runStart;
-    var athleteX = flight ? 0 : (runPhase ? -13 + Math.min(1, match.runTaps.length / 16) * 12 : -1.2);
+    var techProg = 0;
+    if (runPhase && match.tech) {
+      techProg = match.tech.stage === 'frente'
+        ? Math.min(1, match.tech.frontTaps.length / 11) * 0.45
+        : match.tech.stage === 'cruce'
+          ? 0.45 + Math.min(1, match.tech.crossTaps.length / 7) * 0.4 : 0.92;
+    }
+    var athleteX = flight ? 0 : (runPhase ? -14 + techProg * 12.6 : -1.4);
     if (match && match.phase === 'angle') athleteX = -1.2;
     if (match && match.phase === 'stability') athleteX = -0.8;
     drawAthlete3D(athleteX, isRival);
     function drawAthlete3D(ax, rival) {
-      var jersey = rival ? '#e63950' : '#1f6feb';
-      var skin = '#c98a5e', shorts = rival ? '#232c52' : '#ffd24a';
-      var running = runPhase && !flight;
-      var cycle = running ? time * 11 : 0;
-      var bob = running ? Math.abs(Math.sin(cycle)) * 0.12 : 0;
-      var hip = { x: ax, y: 1.02 + bob, z: 0 };
-      var chest = { x: ax + (running ? 0.22 : 0.08), y: 1.52 + bob, z: 0 };
-      var head = { x: chest.x + 0.05, y: 1.82 + bob, z: 0 };
-      var swing = running ? Math.sin(cycle) * 0.55 : 0.18;
-      var kneeL = { x: ax + swing, y: 0.55, z: -0.14 }, footL = { x: ax + swing * 1.5, y: 0.05, z: -0.16 };
-      var kneeR = { x: ax - swing, y: 0.55, z: 0.14 }, footR = { x: ax - swing * 1.5, y: 0.05, z: 0.16 };
-      if (!running && !flight) { /* pose de bloqueo/apuntar */
-        kneeL = { x: ax + 0.42, y: 0.52, z: -0.18 }; footL = { x: ax + 0.72, y: 0.04, z: -0.2 };
-        kneeR = { x: ax - 0.4, y: 0.5, z: 0.18 }; footR = { x: ax - 0.78, y: 0.04, z: 0.2 };
+      /* Persona real con equipamiento visible (v2.9): proporciones y
+         articulaciones creíbles, camiseta del conjunto, zapatillas,
+         botas, guante y jabalina por partes según cartas equipadas.
+         Postura según la fase técnica: frente, cruzando, bloqueo,
+         apuntar/suelta o vuelo. El rival lleva su propio equipo. */
+      var look = JF.athleteLook(state);
+      var jersey = rival ? '#e63950' : look.jersey;
+      var skin = rival ? '#8a5a3b' : '#c98a5e';
+      var skinDark = rival ? '#74492e' : '#b57a50';
+      var shorts = rival ? '#232c52' : '#17204a';
+      var stage = flight ? 'vuelo'
+        : match && match.phase === 'power' && match.tech ? match.tech.stage
+        : match && match.phase === 'angle' ? 'apunta'
+        : match && match.phase === 'stability' ? 'bloqueo' : 'frente';
+      var running = (stage === 'frente' || stage === 'cruce') && match && match.runStart && !flight;
+      var cycle = running ? time * 12.5 : 0;
+      var bob = running ? Math.abs(Math.sin(cycle)) * 0.09 : 0;
+      var sideOn = stage === 'cruce' || stage === 'bloqueo' || stage === 'apunta';
+      var hip = { x: ax, y: 1.0 + bob, z: 0 };
+      var chest = { x: ax + (stage === 'frente' ? 0.2 : sideOn ? -0.06 : 0.1),
+        y: 1.5 + bob, z: sideOn ? 0.1 : 0 };
+      var head = { x: chest.x + 0.1, y: 1.8 + bob, z: chest.z };
+      var swing = Math.sin(cycle);
+      var kneeL, footL, kneeR, footR;
+      if (stage === 'frente' && running) {
+        kneeL = { x: ax + swing * 0.5, y: 0.58 + Math.max(0, swing) * 0.22, z: -0.15 };
+        footL = { x: ax + swing * 0.78, y: 0.06 + Math.max(0, -swing) * 0.34, z: -0.17 };
+        kneeR = { x: ax - swing * 0.5, y: 0.58 + Math.max(0, -swing) * 0.22, z: 0.15 };
+        footR = { x: ax - swing * 0.78, y: 0.06 + Math.max(0, swing) * 0.34, z: 0.17 };
+      } else if (stage === 'cruce' && running) {
+        /* Paso cruzado: la pierna derecha cruza por delante del cuerpo
+           (z cambia de signo), la izquierda empuja atrás. */
+        var ph = (time * 2.4) % 1, lift = Math.sin(ph * Math.PI);
+        kneeR = { x: ax + 0.1 + ph * 0.55, y: 0.6 + lift * 0.25, z: 0.18 - ph * 0.42 };
+        footR = { x: ax + 0.35 + ph * 0.6, y: 0.06 + lift * 0.3, z: 0.2 - ph * 0.46 };
+        kneeL = { x: ax - 0.35 + ph * 0.3, y: 0.55, z: -0.16 };
+        footL = { x: ax - 0.62 + ph * 0.35, y: 0.05, z: -0.18 };
+      } else if (stage === 'bloqueo' || stage === 'apunta' || stage === 'vuelo') {
+        kneeL = { x: ax + 0.45, y: 0.54, z: -0.16 }; footL = { x: ax + 0.78, y: 0.04, z: -0.18 };
+        kneeR = { x: ax - 0.38, y: 0.5, z: 0.18 }; footR = { x: ax - 0.8, y: 0.1, z: 0.2 };
+      } else {
+        kneeL = { x: ax + 0.25, y: 0.55, z: -0.15 }; footL = { x: ax + 0.3, y: 0.04, z: -0.17 };
+        kneeR = { x: ax - 0.25, y: 0.55, z: 0.15 }; footR = { x: ax - 0.3, y: 0.04, z: 0.17 };
       }
-      /* sombra */
       var sh = proj({ x: ax, y: 0.04, z: 0 });
       if (sh) {
         ctx.fillStyle = 'rgba(0,0,0,.28)';
-        ctx.beginPath(); ctx.ellipse(sh.x, sh.y, sh.s * 0.55, sh.s * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(sh.x, sh.y, sh.s * 0.6, sh.s * 0.15, 0, 0, Math.PI * 2); ctx.fill();
       }
-      line3(hip, kneeL, skin, 0.17); line3(kneeL, footL, skin, 0.14);
-      line3(hip, kneeR, skin, 0.17); line3(kneeR, footR, skin, 0.14);
-      line3({ x: ax - 0.05, y: 0.92 + bob, z: -0.17 }, { x: ax - 0.05, y: 0.92 + bob, z: 0.17 }, shorts, 0.3);
-      line3(hip, chest, jersey, 0.34);
-      var armBack = running ? -swing * 0.7 : -0.55;
-      var handThrow = { x: chest.x + (running ? 0.1 : -0.5), y: chest.y + 0.34, z: -0.34 };
-      var handFree = { x: chest.x + armBack, y: chest.y - 0.42, z: 0.36 };
-      line3(chest, handThrow, skin, 0.13);
-      line3(chest, handFree, skin, 0.13);
+      function shoe3(foot, color) {
+        line3({ x: foot.x - 0.1, y: Math.max(0.05, foot.y), z: foot.z },
+              { x: foot.x + 0.24, y: Math.max(0.04, foot.y - 0.01), z: foot.z }, color, 0.11);
+        line3({ x: foot.x - 0.1, y: Math.max(0.03, foot.y - 0.03), z: foot.z },
+              { x: foot.x + 0.24, y: Math.max(0.02, foot.y - 0.04), z: foot.z }, '#ffffff', 0.045);
+      }
+      line3(hip, kneeR, skinDark, 0.19); line3(kneeR, footR, skinDark, 0.15);
+      line3(hip, kneeL, skin, 0.19); line3(kneeL, footL, skin, 0.15);
+      shoe3(footR, rival ? '#f2f2f2' : look.botas.color);
+      shoe3(footL, rival ? '#ffd24a' : look.zapatillas.color);
+      /* pantalón corto + camiseta con banda del conjunto */
+      line3({ x: hip.x, y: hip.y + 0.08, z: -0.17 }, { x: hip.x, y: hip.y + 0.08, z: 0.17 }, shorts, 0.24);
+      line3(hip, chest, jersey, 0.33);
+      line3({ x: hip.x + 0.03, y: hip.y + 0.24, z: hip.z },
+            { x: chest.x + 0.03, y: chest.y - 0.12, z: chest.z }, 'rgba(255,255,255,.55)', 0.1);
+      var elbowT, handT, elbowF, handF;
+      if (stage === 'cruce' || stage === 'bloqueo' || stage === 'apunta') {
+        /* Brazo de lanzar atrás y extendido, libre apuntando al sector. */
+        elbowT = { x: chest.x - 0.42, y: chest.y + 0.08, z: -0.3 };
+        handT = { x: chest.x - 0.82, y: chest.y + 0.16, z: -0.36 };
+        elbowF = { x: chest.x + 0.34, y: chest.y - 0.18, z: 0.3 };
+        handF = { x: chest.x + 0.62, y: chest.y + 0.02, z: 0.34 };
+      } else if (stage === 'vuelo') {
+        elbowT = { x: chest.x + 0.3, y: chest.y + 0.3, z: -0.28 };
+        handT = { x: chest.x + 0.62, y: chest.y + 0.52, z: -0.3 };
+        elbowF = { x: chest.x - 0.25, y: chest.y - 0.3, z: 0.3 };
+        handF = { x: chest.x - 0.42, y: chest.y - 0.55, z: 0.34 };
+      } else { /* frente: braceo, jabalina junto a la oreja */
+        var pump = running ? Math.cos(cycle) * 0.22 : 0;
+        elbowT = { x: chest.x + 0.05 - pump, y: chest.y - 0.3, z: -0.32 };
+        handT = { x: chest.x + 0.18 - pump * 1.4, y: chest.y + 0.12, z: -0.34 };
+        elbowF = { x: chest.x - 0.05 + pump, y: chest.y - 0.32, z: 0.32 };
+        handF = { x: chest.x + 0.16 + pump * 1.5, y: chest.y - 0.08, z: 0.34 };
+      }
+      line3(chest, elbowF, skinDark, 0.15); line3(elbowF, handF, skinDark, 0.13);
+      line3(chest, elbowT, skin, 0.15); line3(elbowT, handT, skin, 0.13);
+      var gloveP = proj(handT);
+      if (gloveP) {
+        ctx.fillStyle = rival ? '#232c52' : look.guante.color;
+        ctx.beginPath(); ctx.arc(gloveP.x, gloveP.y, Math.max(3, gloveP.s * 0.11), 0, Math.PI * 2); ctx.fill();
+      }
       var hp2 = proj(head);
       if (hp2) {
         ctx.fillStyle = skin;
-        ctx.beginPath(); ctx.arc(hp2.x, hp2.y, Math.max(3, hp2.s * 0.17), 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#2b2118';
-        ctx.beginPath(); ctx.arc(hp2.x, hp2.y - hp2.s * 0.06, Math.max(3, hp2.s * 0.17), Math.PI, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(hp2.x, hp2.y, Math.max(3.5, hp2.s * 0.17), 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = rival ? '#14100c' : '#2b2118';
+        ctx.beginPath(); ctx.arc(hp2.x - hp2.s * 0.02, hp2.y - hp2.s * 0.055,
+          Math.max(3.5, hp2.s * 0.17), Math.PI * 0.92, Math.PI * 2.08); ctx.fill();
+        /* cinta del conjunto en la frente */
+        ctx.strokeStyle = jersey; ctx.lineWidth = Math.max(2, hp2.s * 0.055);
+        ctx.beginPath(); ctx.arc(hp2.x, hp2.y - hp2.s * 0.02, Math.max(3.5, hp2.s * 0.165),
+          Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
       }
       if (!flight) {
         var ang = (match ? match.angle : 38) * Math.PI / 180;
-        var tail = { x: handThrow.x - Math.cos(ang) * 1.15, y: handThrow.y - Math.sin(ang) * 1.15, z: handThrow.z };
-        var tip = { x: handThrow.x + Math.cos(ang) * 1.55, y: handThrow.y + Math.sin(ang) * 1.55, z: handThrow.z };
-        line3(tail, tip, rarityColor(JF.equippedRarity(state)), 0.055);
-        line3({ x: handThrow.x - 0.16, y: handThrow.y - 0.1, z: handThrow.z },
-              { x: handThrow.x + 0.16, y: handThrow.y + 0.1, z: handThrow.z }, '#7a4a21', 0.09);
+        if (stage === 'frente') ang = 0.1;
+        if (stage === 'cruce') ang = 0.16;
+        var dir = { x: Math.cos(ang), y: Math.sin(ang) };
+        function jpt(along) {
+          return { x: handT.x + dir.x * along, y: handT.y + dir.y * along, z: handT.z };
+        }
+        var jc = rival ? { cola: '#9aa7c7', asta: '#c8d2e8', encordado: '#5a3a1e', punta: '#ffffff' }
+          : { cola: look.cola.color, asta: look.asta.color,
+              encordado: look.encordado.color, punta: look.punta.color };
+        line3(jpt(-1.3), jpt(-0.82), jc.cola, 0.055);
+        line3(jpt(-0.82), jpt(-0.14), jc.asta, 0.05);
+        line3(jpt(-0.14), jpt(0.18), '#5a3a1e', 0.085);
+        line3(jpt(-0.14), jpt(0.18), jc.encordado, 0.05);
+        line3(jpt(0.18), jpt(1.32), jc.asta, 0.05);
+        line3(jpt(1.32), jpt(1.58), jc.punta, 0.07);
       }
     }
     /* Jabalina en vuelo: sombra, estela y cuerpo orientado */
@@ -2580,7 +2851,7 @@
           ctx.fill();
         });
       }
-      var ja = flight.angle || 0;
+      var ja = flight.pitch != null ? flight.pitch : (flight.angle || 0);
       var tailJ = { x: flight.x - Math.cos(ja) * 1.3, y: Math.max(0.05, flight.y - Math.sin(ja) * 1.3), z: jz };
       var tipJ = { x: flight.x + Math.cos(ja) * 1.35, y: Math.max(0.02, flight.y + Math.sin(ja) * 1.35), z: jz };
       line3(tailJ, tipJ, rarityColor(JF.equippedRarity(state)), 0.06);
@@ -2766,7 +3037,7 @@
       var angle = Math.atan2((next.y - pt.y), Math.max(0.01, next.x - pt.x));
       try {
         drawMatchScene({
-          x: pt.x, y: pt.y, angle: angle, landed: p >= 1, p: p,
+          x: pt.x, y: pt.y, angle: angle, pitch: pt.pitch, landed: p >= 1, p: p,
           trail: pts.slice(Math.max(0, idx - 16), idx)
         }, now / 1000);
       } catch (err) { settle(); return; }
@@ -2780,9 +3051,8 @@
     showModal('<h2>Cómo se juega</h2>' +
       '<ol class="howto" style="text-align:left">' +
       '<li><b>Partido 3D a pantalla completa:</b> al pulsar ¡JUGAR! el partido ocupa toda la pantalla (botón ⛶ para volver a ella si sales).</li>' +
-      '<li><b>1 · Carrera:</b> toca rápido y con ritmo; deja la barrita en verde. Pasarte de ritmo arriesga falta por pisar la línea; el control de tus cartas reduce ese riesgo.</li>' +
-      '<li><b>2 · Apunta:</b> arrastra en la escena 3D para mover la trayectoria; lo ideal ronda 36–40° y sin desvío lateral. Suelta para fijar.</li>' +
-      '<li><b>3 · Suelta:</b> desliza hacia arriba, rápido y recto. Mira el viento antes: a favor empuja, en contra frena, y si la jabalina cae de cola es falta.</li>' +
+      '<li><b>Técnica real por fases:</b> 1) carrera de frente tocando con ritmo; 2) pasos cruzados alternando lados de la pantalla, cuerpo de lado y jabalina atrás; 3) bloqueo tocando en la ventana verde; 4) altura según el viento arrastrando en la escena; 5) suelta deslizando hacia arriba.</li>' +
+      '<li><b>Viento y altura:</b> con viento en contra busca más altura (unos 43°) con la punta bien puesta y el viento te la sube; plano o con la punta caída, te hunde. Con viento a favor rinde la trayectoria baja (unos 34°). Tras cada tiro, tu entrenador te dice qué fase salió bien y cuánto sumó o restó el viento.</li>' +
       '<li><b>Cartas por estadio:</b> como las arenas de Clash Royale, cada carta se desbloquea en un estadio y los sobres solo dan cartas de tu estadio o anteriores. La barrita de cada carta enseña las copias que te faltan para mejorarla.</li>' +
       '<li><b>Equipo:</b> una carta por parte (punta, asta, encordado, cola, botas, guante y zapatillas). Las botas bloquean al final de la carrera; las zapatillas mandan en la aproximación. Las copias repetidas suben el nivel hasta 10 o se venden por fragmentos para fabricar la carta que te falta.</li>' +
       '<li><b>Partido:</b> gana el mejor de 3 tiros. La marca roja del campo es la que tienes que batir y la verde, tu mejor tiro. Al acabar verás el resultado con la tabla de tiros y tus recompensas: desde ahí puedes <b>jugar otra partida</b>, ver la repetición o <b>volver a Inicio</b>. Abandonar solo sirve para salir a mitad de partido. Modos Diana, Viento extremo y Final a un tiro pagan más; cada día hay reto diario, misiones, sobre gratis y premio por racha de entrada.</li>' +
@@ -2932,10 +3202,7 @@
       pressCancel();
     } else {
       if (match.phase === 'power' && match.runStart && match._hiddenAt) {
-        var pausedFor = performance.now() - match._hiddenAt;
-        match.runStart += pausedFor;
-        match.runDeadline += pausedFor;
-        match.runTaps = match.runTaps.map(function (t) { return t + pausedFor; });
+        shiftRunClock(performance.now() - match._hiddenAt);
         match._hiddenAt = 0;
       }
       /* Al volver, rearma aguja y botón si estamos en fase de habilidad;
@@ -2961,6 +3228,10 @@
       return;
     }
     if (e.code === 'Space' && !e.repeat) { e.preventDefault(); pressDown(e); }
+    if (match && match.flow === 'playing' && match.phase === 'power' && match.tech &&
+        match.tech.stage === 'cruce' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && !e.repeat) {
+      e.preventDefault(); pressDown(e);
+    }
     if (match && match.flow === 'playing' && match.phase === 'angle' && e.code.indexOf('Arrow') === 0) {
       e.preventDefault();
       if (e.code === 'ArrowUp') match.angle = Math.min(52, match.angle + 1);
@@ -3135,7 +3406,7 @@
     showModal('<h2>Bienvenido a Javelin Forge</h2>' +
       '<p>Equipa <b>cartas</b> en las 7 partes de tu equipo (punta, asta, encordado, cola, botas, guante y zapatillas), ' +
       'gana partidos contra rivales de tu liga y sube hasta la <b>Liga del Olimpo</b>.</p>' +
-      '<p class="muted">Lanzar es habilidad: potencia, ángulo y suelta. Las cartas hacen el resto.</p>' +
+      '<p class="muted">Lanzar es técnica real: carrera de frente, pasos cruzados, bloqueo, altura según el viento y suelta. Las cartas hacen el resto.</p>' +
       '<button class="btn btn-big" type="button" id="tutorial-ok">¡A lanzar!</button>');
     $('tutorial-ok').addEventListener('click', function () {
       state.tutorialDone = true; save(); closeModal(); sfx.win();

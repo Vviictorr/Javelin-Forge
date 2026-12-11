@@ -17,14 +17,20 @@ de temporada de cada mes.
 2. **Juega partidos en 3D a pantalla completa**: al pulsar ¡JUGAR! el
    partido ocupa toda la pantalla (botón ⛶ para volver a pantalla completa
    si sales de ella). 3 lanzamientos contra un rival, gana el mejor tiro.
-   Lanzar es un gesto en 3 fases: **carrera** (toca rápido y con ritmo,
-   deja la barrita en verde; pasarte arriesga falta de línea), **apunta**
-   (arrastra en la escena 3D para mover la trayectoria, ideal 36–40° sin
-   desvío lateral, y suelta para fijar) y **suelta** (desliza hacia arriba
-   rápido y recto). La cámara sigue a la jabalina en vuelo, la marca roja
+   Lanzar es técnica real en 5 fases, como en la pista: **carrera de
+   frente** (toca con ritmo, jabalina junto a la oreja), **pasos
+   cruzados** (toca alternando izquierda y derecha, cuerpo de lado y
+   jabalina atrás sin perder velocidad), **bloqueo** (toca en la ventana
+   verde al clavar la pierna contraria; tarde casi pisas la línea),
+   **altura según el viento** (arrastra en la escena 3D: con viento en
+   contra busca unos 43° y el aire te la sube; a favor, unos 34° y
+   trayectoria baja) y **suelta** (desliza hacia arriba, latigazo final).
+   Tras cada tiro tu entrenador te dice qué fase salió bien y cuánto
+   sumó o restó el viento. Tu personaje se ve con el equipamiento
+   equipado: zapatillas, botas, guante y jabalina por partes. La cámara
+   sigue a la jabalina en vuelo, la marca roja
    del campo es la que tienes que batir y la verde, tu mejor tiro. Mira
-   el viento y que la jabalina no caiga de cola. Con teclado: Espacio
-   toca/fija/suelta y las flechas apuntan. Al acabar verás el **resultado**
+   el viento y que la jabalina no caiga de cola. Con teclado: Espacio toca/bloquea/suelta, ← → cruzan y las flechas apuntan. Al acabar verás el **resultado**
    con la tabla de tiros y tus recompensas, y desde ahí puedes **jugar
    otra partida**, ver la repetición a cámara lenta o **volver a Inicio**:
    «Abandonar» solo sirve para salir a mitad de partido (y pregunta

@@ -449,7 +449,7 @@
     /* Coeficiente afinado en v2.4 (7 partes y sinergia de 7) para que el techo
        con equipo mítico nivel 10 y tiro perfecto ronde el récord mundial real
        (98,48 m) solo con viento a favor, sin pasarlo de largo en calma. */
-    var v0 = 10.5 + power * 9 + 3.9 * Math.log(1 + stats.potencia / 10);
+    var v0 = (10.5 + power * 9 + 3.9 * Math.log(1 + stats.potencia / 10)) * 0.985;
     /* La inestabilidad desvía el ángulo y roba velocidad. */
     var wobble = (1 - stability) * (1 - Math.min(0.8, stats.precision / 190));
     var effAngle = angleDeg + (rng() - 0.5) * 14 * wobble;
@@ -460,17 +460,38 @@
     var g = 9.81;
     var dragK = 0.0042 * (1 - Math.min(0.5, stats.aero / 400));
     var windFactor = 1 - Math.min(0.85, stats.viento / 170);
-    var dt = 1 / 240, t = 0, points = [{ x: x, y: y, t: 0 }];
-    var apex = y;
+    /* Aerodinámica realista (v2.9): la jabalina no es una piedra. Su
+       orientación (pitch) sigue a la trayectoria con retraso, así que
+       nace un ángulo de ataque; con la punta bien puesta ese ataque
+       genera sustentación perpendicular al viento relativo. Con viento
+       en contra el aire relativo es mayor: si lanzas alto y con la
+       punta orientada, el viento la sube y la sostiene (gana metros);
+       si lanzas plano o con la punta caída, el mismo viento frena y
+       hunde. Con viento a favor el aire relativo baja, hay menos
+       sustentación y rinde la trayectoria más baja y rápida. El
+       coeficiente está compensado para que en calma las marcas sean
+       las de la v2.8 (equilibrio y curva larga intactos). */
+    var attackDeg = isFinite(input.attack) ? Math.max(-8, Math.min(14, input.attack))
+      : -2 + stability * 7; /* suelta limpia = punta bien orientada */
+    var pitch = rad + attackDeg * Math.PI / 180;
+    var liftK = 0.00155 * (0.8 + Math.min(0.35, stats.aero / 700)) *
+      (1 + Math.max(0, -wind) * 0.18 - Math.max(0, wind) * 0.06);
+    var dt = 1 / 240, t = 0, points = [{ x: x, y: y, t: 0, pitch: pitch }];
+    var apex = y, liftTime = 0;
     while (y > 0 && t < 8) {
       var rvx = vx - wind * windFactor, rvy = vy;
-      var speed = Math.sqrt(rvx * rvx + rvy * rvy);
-      vx += -dragK * speed * rvx * dt;
-      vy += (-g - dragK * speed * rvy) * dt;
+      var speed = Math.sqrt(rvx * rvx + rvy * rvy) || 0.001;
+      var path = Math.atan2(rvy, rvx);
+      pitch += (path - pitch) * Math.min(1, dt * (0.85 + Math.min(0.7, stats.aero / 320)));
+      var alpha = pitch - path;
+      var lift = liftK * speed * speed * Math.sin(2 * alpha);
+      if (lift > 0.35) liftTime += dt;
+      vx += (-dragK * speed * rvx - lift * rvy / speed) * dt;
+      vy += (-g - dragK * speed * rvy + lift * rvx / speed) * dt;
       x += vx * dt; y += vy * dt; t += dt;
       if (y > apex) apex = y;
       if (points.length < 400 && (points.length === 0 || t - points[points.length - 1].t >= 1 / 60)) {
-        points.push({ x: x, y: Math.max(0, y), t: t });
+        points.push({ x: x, y: Math.max(0, y), t: t, pitch: pitch });
       }
     }
     var distance = Math.max(0, x);
@@ -481,13 +502,24 @@
     var foul = null;
     if (input.foulLine) foul = 'linea';
     else if (tailRisk && distance > 8) foul = 'cola';
-    return {
+    var out = {
       distance: foul ? 0 : Math.round(distance * 100) / 100,
       rawDistance: Math.round(distance * 100) / 100,
       foul: foul, v0: Math.round(v0 * 10) / 10,
       angle: Math.round(effAngle * 10) / 10, apex: Math.round(apex * 10) / 10,
+      attack: Math.round(attackDeg * 10) / 10,
+      liftTime: Math.round(liftTime * 100) / 100,
       flightTime: Math.round(t * 100) / 100, points: points, landAngle: Math.round(landAngle)
     };
+    /* Cuánto sumó o restó el viento frente al mismo tiro en calma:
+       se simula el gemelo sin viento para poder contarlo tras el tiro. */
+    if (!input._calmTwin && wind !== 0) {
+      var twin = simulateThrow({ power: power, angle: effAngle, stability: 1,
+        wind: 0, stats: stats, attack: attackDeg, rng: function () { return 0.5; },
+        _calmTwin: true });
+      out.windDelta = Math.round((out.rawDistance - twin.rawDistance) * 100) / 100;
+    } else out.windDelta = 0;
+    return out;
   }
   function clamp01(v) { v = Number(v); if (!isFinite(v)) return 0; return Math.max(0, Math.min(1, v)); }
 
@@ -1766,9 +1798,146 @@
     };
   }
 
+
+  /* ---------------- Técnica realista por fases (v2.9) ----------------
+     Como un lanzamiento de verdad: 1) carrera de frente (ritmo),
+     2) pasos cruzados (cuerpo de lado, jabalina atrás: toques
+     alternando lados sin perder velocidad), 3) penúltimo paso y
+     bloqueo (tocar en la ventana verde), 4) apuntar la altura según
+     el viento y 5) suelta deslizando. Cada fase da una calidad 0..1
+     con efecto real: la carrera manda en la velocidad, el cruce en
+     conservarla y en el ángulo de ataque (punta orientada), y el
+     bloqueo en transferir sin pisar la línea. */
+  var TECH_PHASES = ['frente', 'cruce', 'bloqueo', 'apunta', 'suelta'];
+  function rhythmQuality(tapTimesMs) {
+    var taps = Array.isArray(tapTimesMs)
+      ? tapTimesMs.filter(function (t) { return isFinite(t); }).slice().sort(function (a, b) { return a - b; }) : [];
+    if (taps.length < 3) return 0;
+    var intervals = [];
+    for (var i = 1; i < taps.length; i++) intervals.push(taps[i] - taps[i - 1]);
+    var mean = intervals.reduce(function (a, b) { return a + b; }, 0) / intervals.length;
+    if (!(mean > 0)) return 0;
+    var variance = intervals.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / intervals.length;
+    return clamp01(1 - Math.sqrt(variance) / mean * 1.7);
+  }
+  /* Carrera de frente: velocidad con ritmo. ~9 toques buenos en la
+     ventana; pasarse de toques descontrola y arriesga la línea. */
+  function frontRunQuality(tapTimesMs) {
+    var taps = Array.isArray(tapTimesMs) ? tapTimesMs.length : 0;
+    var rhythm = rhythmQuality(tapTimesMs);
+    var speed = clamp01(taps / 10);
+    var over = Math.max(0, taps - 13) * 0.05;
+    return { quality: clamp01(0.18 + speed * 0.62 + rhythm * 0.2 - over),
+      taps: taps, rhythm: Math.round(rhythm * 100) / 100 };
+  }
+  /* Pasos cruzados: alternar izquierda/derecha manteniendo el ritmo.
+     sides: array de -1/+1 por toque. Repetir lado = tropezón técnico. */
+  function crossoverQuality(tapTimesMs, sides) {
+    var taps = Array.isArray(tapTimesMs) ? tapTimesMs : [];
+    var sd = Array.isArray(sides) ? sides : [];
+    var alternations = 0, pairs = 0;
+    for (var i = 1; i < Math.min(taps.length, sd.length); i++) {
+      pairs++; if (sd[i] !== sd[i - 1]) alternations++;
+    }
+    var alt = pairs ? alternations / pairs : 0;
+    var rhythm = rhythmQuality(taps);
+    var count = clamp01(taps.length / 6);
+    return { quality: clamp01(0.12 + alt * 0.5 + rhythm * 0.23 + count * 0.15),
+      taps: taps.length, alternation: Math.round(alt * 100) / 100,
+      rhythm: Math.round(rhythm * 100) / 100 };
+  }
+  /* Bloqueo: timing 0..1 de la aguja; la ventana buena es 0,62–0,82.
+     Antes = frenas la carrera; después = te comes la línea. */
+  function blockQuality(timing) {
+    var t = clamp01(timing);
+    var q = t >= 0.62 && t <= 0.82 ? 1 - Math.abs(t - 0.72) * 0.8
+      : Math.max(0, 1 - Math.min(Math.abs(t - 0.62), Math.abs(t - 0.82)) * 2.4);
+    return { quality: clamp01(q), timing: Math.round(t * 100) / 100,
+      late: t > 0.82, early: t < 0.62 };
+  }
+  /* Técnica completa -> potencia, ataque, estabilidad extra y riesgo.
+     Calibrada para que una técnica buena dé la potencia de antes
+     (~0,82–0,9) y una perfecta se acerque a 0,97 sin regalarla. */
+  function techniqueThrow(input) {
+    input = input || {};
+    var front = frontRunQuality(input.frontTaps);
+    var cross = crossoverQuality(input.crossTaps, input.crossSides);
+    var block = blockQuality(input.blockTiming);
+    var power = clamp01(0.34 + front.quality * 0.34 + cross.quality * 0.17 + block.quality * 0.13);
+    /* Cruce y bloqueo buenos dejan la punta bien orientada (ataque
+       positivo que el viento en contra convierte en sustentación);
+       mal cruce = punta caída y el viento hunde. */
+    var attack = Math.round((-4 + cross.quality * 7 + block.quality * 3) * 10) / 10;
+    var foulRisk = clamp01((block.late ? (block.timing - 0.82) * 1.6 : 0) +
+      Math.max(0, front.taps - 13) * 0.03 + (power > 0.94 ? (power - 0.94) * 2 : 0));
+    return { power: Math.round(power * 1000) / 1000, attack: attack,
+      foulRisk: Math.round(foulRisk * 1000) / 1000,
+      front: front, cross: cross, block: block,
+      score: Math.round((front.quality * 0.4 + cross.quality * 0.35 + block.quality * 0.25) * 100) };
+  }
+  /* Ángulo que conviene según el viento: en contra, más altura para
+     que el aire la suba; a favor, más bajo y rápido. */
+  function windIdealAngle(wind) {
+    var w = isFinite(wind) ? Math.max(-6, Math.min(6, wind)) : 0;
+    return Math.round(Math.max(33, Math.min(44, 38.5 - w * 1.05)) * 10) / 10;
+  }
+  function windAdvice(wind) {
+    var w = isFinite(wind) ? wind : 0;
+    if (w <= -1.2) return { ideal: windIdealAngle(w),
+      text: 'Viento en contra: busca altura (' + Math.round(windIdealAngle(w)) +
+        '°) con la punta bien puesta y el viento te la sube.' };
+    if (w >= 1.2) return { ideal: windIdealAngle(w),
+      text: 'Viento a favor: trayectoria más baja y rápida (' +
+        Math.round(windIdealAngle(w)) + '°), que el aire no te la sostiene.' };
+    return { ideal: windIdealAngle(w),
+      text: 'Calma: tu ángulo de siempre, unos ' + Math.round(windIdealAngle(w)) + '°.' };
+  }
+  /* Comentario de entrenador por fases tras el tiro. */
+  function coachFeedback(tech, result, wind) {
+    var lines = [];
+    if (!tech) return lines;
+    lines.push(tech.front.quality >= 0.8 ? 'Carrera de frente rápida y con ritmo.'
+      : tech.front.quality >= 0.55 ? 'Carrera correcta; busca más ritmo de frente.'
+      : 'Carrera floja: toca con ritmo constante, sin acelerones.');
+    lines.push(tech.cross.quality >= 0.8 ? 'Cruce limpio, jabalina atrás y sin perder velocidad.'
+      : tech.cross.quality >= 0.55 ? 'Cruce aceptable; alterna lados sin frenarte.'
+      : 'Cruce desordenado: alterna izquierda-derecha y deja la jabalina atrás.');
+    lines.push(tech.block.quality >= 0.85 ? 'Bloqueo en su sitio, transferencia perfecta.'
+      : tech.block.late ? 'Bloqueo tarde: casi te comes la línea.'
+      : tech.block.early ? 'Bloqueo pronto: frenaste la carrera.'
+      : 'Bloqueo mejorable: clava la pierna contraria en la ventana verde.');
+    if (result && isFinite(result.windDelta) && Math.abs(result.windDelta) >= 0.15) {
+      lines.push(result.windDelta > 0
+        ? 'El viento te ha sumado ' + Math.abs(result.windDelta).toFixed(2).replace('.', ',') + ' m.'
+        : 'El viento te ha restado ' + Math.abs(result.windDelta).toFixed(2).replace('.', ',') + ' m' +
+          (wind < -1.2 ? ': con más altura te la habría subido.' : '.'));
+    }
+    if (result && result.apex) {
+      lines.push('Altura máxima: ' + String(result.apex).replace('.', ',') + ' m.');
+    }
+    return lines;
+  }
+  /* Equipamiento visible del personaje según cartas equipadas: colores
+     y rareza por parte para dibujarlo en inicio, VS y partido. */
+  function athleteLook(state) {
+    var look = {};
+    SLOTS.forEach(function (slot) {
+      var card = CARD_BY_ID[state && state.equipped ? state.equipped[slot.id] : null];
+      look[slot.id] = card ? {
+        name: card.name, rarity: card.rarity, setId: card.set,
+        color: card.edition === 'dorada' ? '#ffd24a' : RARITIES[card.rarity].color,
+        level: (state.owned[card.id] || {}).level || 1
+      } : { name: '', rarity: 0, setId: 'origen', color: '#9aa7c7', level: 1 };
+    });
+    var syn = state ? synergyFor(state) : { setId: null, count: 0, pct: 0 };
+    look.setId = syn.setId; look.setCount = syn.count;
+    look.jersey = syn.setId && SET_BY_ID[syn.setId] ? SET_BY_ID[syn.setId].color : '#1f6feb';
+    return look;
+  }
+
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '2.8', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '2.9', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;
@@ -1838,6 +2007,11 @@
     THROW_PHASES: THROW_PHASES, THROW_DEADLINES: THROW_DEADLINES,
     nextThrowPhase: nextThrowPhase, throwWatchdog: throwWatchdog,
     runPower: runPower, aimFromDrag: aimFromDrag,
+    TECH_PHASES: TECH_PHASES, rhythmQuality: rhythmQuality,
+    frontRunQuality: frontRunQuality, crossoverQuality: crossoverQuality,
+    blockQuality: blockQuality, techniqueThrow: techniqueThrow,
+    windIdealAngle: windIdealAngle, windAdvice: windAdvice,
+    coachFeedback: coachFeedback, athleteLook: athleteLook,
     swipeStability: swipeStability, gestureThrow: gestureThrow,
     exportBackup: exportBackup, importBackup: importBackup
   };

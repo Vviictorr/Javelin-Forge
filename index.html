@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Javelin Forge — Cartas y jabalina</title>
 <meta name="description" content="Forja tu jabalina con cartas, gana ligas y lanza más lejos que nadie.">
 <meta name="theme-color" content="#1b2a6b">
@@ -141,6 +141,7 @@
   <section id="view-packs" class="view hidden">
     <h2 class="section-title">¡Abre sobres!</h2>
     <p class="muted">Se ganan jugando: monedas de partidos y misiones. Sin dinero real, nunca.</p>
+    <p class="pack-arena-note" id="pack-arena-note"></p>
     <div id="pack-list" class="pack-list"></div>
   </section>
 
@@ -210,14 +211,15 @@
     <div class="card">
       <h3>Cómo se juega</h3>
       <ol class="howto">
-        <li><b>Potencia:</b> mantén pulsado y suelta en la zona verde. Pasarte arriesga falta de línea.</li>
-        <li><b>Ángulo:</b> toca para fijar la aguja; lo ideal ronda 36–40°.</li>
-        <li><b>Suelta:</b> toca en el centro para una suelta limpia. El viento empuja o frena: míralo antes de lanzar.</li>
+        <li><b>Partido en 3D a pantalla completa:</b> al pulsar ¡JUGAR! el partido ocupa toda la pantalla. Con el botón ⛶ puedes volver a pantalla completa si sales de ella.</li>
+        <li><b>1 · Carrera:</b> toca rápido y con ritmo en la pantalla o en el botón. La barrita debe quedar en verde: pasarte de ritmo arriesga falta de línea.</li>
+        <li><b>2 · Apunta:</b> arrastra en la escena 3D para mover la trayectoria (ideal 36–40°, sin desviarte a los lados) y suelta para fijar.</li>
+        <li><b>3 · Suelta:</b> desliza hacia arriba de un golpe, rápido y recto. El viento empuja o frena: míralo antes de lanzar.</li>
         <li>Gana quien tenga el <b>mejor lanzamiento de 3</b>. Con las monedas abre sobres y mejora tus cartas.</li>
         <li><b>Modos:</b> Diana de distancia, Viento extremo y Final a un tiro pagan más. Cada día hay un <b>reto diario</b> con premio extra.</li>
-        <li>Los sobres tienen <b>piedad</b>: si llevas 12 sin una épica, la siguiente viene garantizada.</li>
+        <li>Los sobres tienen <b>piedad</b>: si llevas 18 sin una épica (una vez desbloqueadas en tu estadio), la siguiente viene garantizada.</li>
         <li><b>Equipo:</b> 7 partes (punta, asta, encordado, cola, botas, guante y zapatillas) y 112 cartas en 6 conjuntos. Equipar 2+ piezas del mismo conjunto da sinergia (+2 % a +10 %); completar un conjunto en el álbum paga monedas y una <b>Leyenda Dorada</b>.</li>
-        <li><b>Estadios:</b> 7 zonas que se desbloquean por liga o récord, cada una con su viento y su premio.</li>
+        <li><b>Estadios y cartas:</b> 7 zonas que se desbloquean por liga o récord, cada una con su viento, su premio y <b>cartas nuevas</b>: los sobres solo dan cartas de tu estadio o anteriores, como las arenas de Clash Royale. La barrita de cada carta enseña las copias que te faltan para mejorarla.</li>
         <li><b>Pase de temporada:</b> cada mes, 30 niveles con recompensas por jugar. La vía premium se paga con monedas del juego, nunca con dinero real.</li>
         <li><b>Fragmentos:</b> vender copias repetidas da fragmentos para fabricar la carta concreta que te falta.</li>
         <li><b>Evento semanal:</b> rota cada semana (viento, torneo relámpago o diana de oro), paga +50 % y al ganar 3 partidos da monedas y una Leyenda Dorada.</li>
@@ -234,7 +236,7 @@
         <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
       </div>
       <p class="muted small" id="install-hint"></p>
-      <p class="version">Javelin Forge v2.5 · 11 dic 2026</p>
+      <p class="version">Javelin Forge v2.7 · 11 dic 2026</p>
     </div>
   </section>
 </main>
@@ -259,14 +261,18 @@
     <div class="vs-badge">VS</div>
     <div class="vs-side vs-rival-side"><span class="vs-name" id="vs-rival">Rival</span></div>
     <div class="vs-venue" id="vs-venue"></div>
+    <div class="vs-info" id="vs-info"></div>
   </div>
-  <canvas id="match-canvas" width="960" height="460"></canvas>
+  <div id="rival-bubble" class="rival-bubble hidden" aria-live="polite"></div>
+  <canvas id="match-canvas" width="960" height="460" aria-label="Estadio 3D del partido"></canvas>
+  <button id="fs-btn" class="match-fs-btn" type="button" aria-label="Pantalla completa">⛶</button>
+  <div id="match-tutorial" class="match-tutorial hidden" aria-live="polite"></div>
   <div id="match-message" class="match-message" aria-live="polite"></div>
   <div class="meter-wrap">
     <div class="meter-label"><span id="meter-title">Potencia</span><b id="meter-value"></b></div>
     <div class="meter" id="meter"><div class="meter-zone" id="meter-zone"></div><div class="meter-fill" id="meter-fill"></div><div class="meter-needle" id="meter-needle"></div></div>
   </div>
-  <button id="throw-btn" class="btn btn-big throw-btn" type="button">Mantén para cargar</button>
+  <button id="throw-btn" class="btn btn-big throw-btn" type="button">¡Corre! Toca, toca, toca</button>
   <button id="quit-match" class="btn btn-ghost small-btn" type="button">Abandonar partido</button>
 </div>
 

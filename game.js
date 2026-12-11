@@ -1,4 +1,4 @@
-/* Javelin Forge v2.5 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v2.7 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -536,6 +536,9 @@
     var slot = JF.SLOTS.filter(function (s) { return s.id === card.slot; })[0];
     var equipped = state.equipped[card.slot] === card.id;
     var up = owned ? JF.canUpgrade(state, card.id) : { ok: false };
+    var prog = owned ? JF.upgradeProgress(state, card.id) : null;
+    var arenaLocked = !owned && !JF.cardUnlocked(state, card);
+    var unlockVenue = JF.VENUES[card.unlockVenue || 0];
     var topStats = JF.STATS.slice().sort(function (a, b) {
       return card.stats[b] - card.stats[a];
     }).slice(0, 3);
@@ -545,7 +548,8 @@
     var isFav = !!(state.favorites && state.favorites[card.id]);
     var isNewCard = opts.isNew || !!(state.newCards && state.newCards[card.id]);
     return '<' + tag + (opts.static ? '' : ' type="button"') + ' class="game-card rarity-' + card.rarity +
-      (owned ? '' : ' locked') + (equipped ? ' equipped' : '') +
+      (owned ? '' : ' locked') + (arenaLocked ? ' arena-locked' : '') +
+      (prog && prog.ready ? ' ready-upgrade' : '') + (equipped ? ' equipped' : '') +
       (card.edition === 'dorada' ? ' edition-dorada' : '') +
       '" data-card="' + card.id + '" aria-label="' + esc(card.name) + ', ' +
       (card.edition === 'dorada' ? 'Leyenda Dorada' : rarity.name) + ', conjunto ' + esc(set.name) + '"' +
@@ -563,10 +567,22 @@
         return '<span>' + JF.STAT_NAMES[k].slice(0, 4) + ' ' + String(cs[k]).replace('.', ',') + '</span>';
       }).join('') + '</span>' +
       '<div class="meta">' + (owned
-        ? 'Nivel ' + level + (owned.copies ? ' · ' + owned.copies + ' copia' + (owned.copies > 1 ? 's' : '') : '')
-        : 'Sin desbloquear') + '</div>' +
+        ? 'Nivel ' + level + '/' + JF.MAX_LEVEL
+        : arenaLocked
+          ? icon('candado', 'ic-sm') + 'Se desbloquea en ' + esc(unlockVenue.short)
+          : 'Sin desbloquear · sale en sobres') + '</div>' +
+      (owned
+        ? '<div class="upgrade-bar' + (prog.ready ? ' ready' : '') + '" role="progressbar" ' +
+          'aria-label="Copias para mejorar ' + esc(card.name) + '" aria-valuenow="' + prog.pct +
+          '" aria-valuemin="0" aria-valuemax="100"><div style="width:' + prog.pct + '%"></div>' +
+          '<span>' + (prog.maxed ? 'NIVEL MÁXIMO'
+            : prog.copies + '/' + prog.need + ' copias' +
+              (prog.ready ? ' · ¡LISTA!' : prog.copiesReady ? ' · faltan monedas' : '')) +
+          '</span></div>'
+        : '') +
+      (arenaLocked ? '<span class="arena-lock" aria-hidden="true">' + icon('candado') + '</span>' : '') +
       (equipped ? '<span class="badge">EQUIPADA</span>' : '') +
-      (up.ok ? '<span class="upgrade-dot">Mejorar</span>' : '') +
+      (up.ok ? '<span class="upgrade-dot">¡Mejorar!</span>' : '') +
       (isNewCard && owned ? '<span class="badge badge-new">¡NUEVA!</span>' : '') +
       (isFav ? '<span class="badge badge-fav" aria-hidden="true">' + icon('estrella', 'ic-sm') + '</span>' : '') +
       '</' + tag + '>';
@@ -678,7 +694,9 @@
           ? (sel ? 'Jugando aquí' : v.id === recommended.id ? 'Recomendado' : 'Premio ×' +
               String(v.rewardMult).replace('.', ','))
           : icon('candado', 'ic-sm') + JF.DIVISIONS[v.unlockDivision].name.replace('Liga de ', '').replace('Liga del ', '') +
-            ' o ' + v.unlockRecord + ' m') + '</span></button>';
+            ' o ' + v.unlockRecord + ' m') +
+        '<br>' + JF.cardsUnlockedAt(JF.VENUES.indexOf(v)).length + ' cartas' +
+        (open ? ' desbloqueadas' : ' por desbloquear') + '</span></button>';
     }).join('');
     $('venue-desc').textContent = current.desc +
       (state.venueWins && state.venueWins[current.id]
@@ -694,6 +712,13 @@
   }
   function renderGoals() {
     var goals = [];
+    var ready = JF.readyToUpgrade(state);
+    if (ready.length) {
+      goals.push({ icon: 'cartas',
+        text: ready.length + (ready.length > 1 ? ' cartas listas' : ' carta lista') + ' para mejorar',
+        sub: ready.slice(0, 3).map(function (id) { return JF.CARD_BY_ID[id].name; }).join(' · ') +
+          (ready.length > 3 ? '…' : '') + ' · entra en Cartas' });
+    }
     if (state.division < JF.DIVISIONS.length - 1) {
       var nextDiv = JF.DIVISIONS[state.division + 1];
       goals.push({ icon: 'trofeo', text: 'Sube a ' + nextDiv.name,
@@ -704,8 +729,10 @@
     }
     var nextVenue = JF.VENUES.filter(function (v) { return !JF.venueUnlocked(state, v); })[0];
     if (nextVenue) {
+      var nvIndex = JF.VENUES.indexOf(nextVenue);
       goals.push({ icon: 'estadio', text: 'Desbloquea ' + nextVenue.name,
-        sub: JF.DIVISIONS[nextVenue.unlockDivision].name + ' o récord de ' + nextVenue.unlockRecord + ' m' });
+        sub: JF.DIVISIONS[nextVenue.unlockDivision].name + ' o récord de ' + nextVenue.unlockRecord +
+          ' m · +' + JF.cardsUnlockedAt(nvIndex).length + ' cartas nuevas en los sobres' });
     }
     var album = JF.setAlbum(state).filter(function (r) { return !r.complete; })
       .sort(function (a, b) { return (b.owned / b.total) - (a.owned / a.total); })[0];
@@ -903,6 +930,9 @@
       (cp.owned >= cp.total ? ' · ¡Completa!' : ' · Te faltan ' + (cp.total - cp.owned)) + '</p>' +
       '<div class="progress collection-main"><div style="width:' + cp.pct + '%"></div></div>' +
       slotBars + '<div class="rarity-chips">' + rarityChips + '</div>' +
+      '<p class="muted small">Estadio alcanzado: <b>' + esc(JF.VENUES[JF.currentArena(state)].name) +
+      '</b>. Los sobres solo dan cartas de tu estadio o anteriores; al subir de estadio se ' +
+      'desbloquean cartas nuevas. Las bloqueadas salen con candado y su estadio.</p>' +
       '<p class="muted small">Toca una carta para ver su ficha y compararla con la equipada. ' +
       'Tienes <b>' + fmt(state.fragments || 0) + ' fragmentos</b>: vender copias repetidas da fragmentos ' +
       'para fabricar la carta concreta que te falta.</p>';
@@ -976,16 +1006,39 @@
           (cmp.powerDelta > 0 ? '+' : '') + cmp.powerDelta + ' de potencia</b></p>');
     if (!owned) {
       var craft = JF.canCraft(state, id);
+      var lockedHere = !JF.cardUnlocked(state, card);
       html += '<p class="muted">' + (card.edition === 'dorada'
         ? 'No sale en sobres: se gana completando un conjunto del álbum o ganando 3 partidos del evento semanal.'
-        : 'Sale en los sobres, o fabrícala con fragmentos: tienes ' + fmt(state.fragments || 0) +
-          ' y cuesta ' + JF.craftCost(card) + '.') + '</p>';
+        : lockedHere
+          ? 'Esta carta se desbloquea en <b>' + esc(JF.VENUES[card.unlockVenue || 0].name) +
+            '</b>. Hasta entonces no sale en los sobres ni se puede fabricar.'
+          : 'Sale en los sobres de tu estadio, o fabrícala con fragmentos: tienes ' +
+            fmt(state.fragments || 0) + ' y cuesta ' + JF.craftCost(card) + '.') + '</p>';
       if (card.edition !== 'dorada') {
         html += '<div class="btn-row" style="justify-content:center">' +
           '<button class="btn" type="button" id="craft-btn"' + (craft.ok ? '' : ' disabled') +
           '>Fabricar · ' + JF.craftCost(card) + ' fragmentos</button></div>';
       }
     } else {
+      var progD = JF.upgradeProgress(state, id);
+      html += '<div class="upgrade-detail' + (progD.ready ? ' ready' : '') + '">' +
+        '<div class="upgrade-detail-head"><b>' +
+        (progD.maxed ? 'Nivel máximo alcanzado'
+          : progD.ready ? '¡Lista para mejorar al nivel ' + (level + 1) + '!'
+          : 'Mejora al nivel ' + (level + 1)) + '</b><span>' +
+        (progD.maxed ? 'Nv. ' + level + '/' + JF.MAX_LEVEL
+          : progD.copies + '/' + progD.need + ' copias · ' + fmt(progD.cost) + ' monedas') +
+        '</span></div>' +
+        '<div class="upgrade-bar big' + (progD.ready ? ' ready' : '') + '" role="progressbar" ' +
+        'aria-label="Progreso de mejora" aria-valuenow="' + progD.pct +
+        '" aria-valuemin="0" aria-valuemax="100"><div style="width:' + progD.pct + '%"></div>' +
+        '<span>' + progD.pct + '%</span></div>' +
+        (progD.maxed ? ''
+          : '<p class="muted small">Potencia ' + progD.powerNow + ' → <b>' + progD.powerNext + '</b>' +
+            (progD.missingCopies ? ' · te faltan ' + progD.missingCopies + ' copias (salen en sobres)'
+              : progD.ready ? ' · pulsa Mejorar y a volar'
+              : ' · copias listas, te faltan monedas') + '</p>') +
+        '</div>';
       html += '<div class="btn-row" style="justify-content:center">' +
         (equipped ? '<button class="btn" type="button" disabled>Equipada ✔</button>'
                   : '<button class="btn" type="button" id="equip-btn">Equipar</button>') +
@@ -1017,8 +1070,14 @@
     });
     var upBtn = $('upgrade-btn');
     if (upBtn) upBtn.addEventListener('click', function () {
+      var beforePower = JF.cardPowerAt(card, level);
       var res = JF.upgradeCard(state, id);
-      if (res.ok) { sfx.rare(); buzz([20, 40, 60]); save(); renderAll(); openCardDetail(id); toast('¡Nivel ' + res.level + '!'); }
+      if (res.ok) {
+        sfx.rare(); buzz([20, 40, 60]); confetti(90); save(); renderAll(); openCardDetail(id);
+        var box = $('modal-box'); if (box) box.classList.add('upgrade-pop');
+        toast('¡' + card.name + ' nivel ' + res.level + '! Potencia ' + beforePower +
+          ' → ' + JF.cardPowerAt(card, res.level));
+      }
     });
     var fav = $('fav-btn');
     if (fav) fav.addEventListener('click', function () {
@@ -1043,11 +1102,24 @@
   }
 
   function renderPacks() {
+    var arena = JF.currentArena(state);
+    var nextV = JF.VENUES[arena + 1];
+    var note = $('pack-arena-note');
+    if (note) {
+      note.innerHTML = 'Cartas de tu estadio: <b>' + esc(JF.VENUES[arena].short) + '</b> y anteriores.' +
+        (nextV ? ' Al llegar a <b>' + esc(nextV.short) + '</b> se desbloquean <b>' +
+          JF.cardsUnlockedAt(arena + 1).length + ' cartas nuevas</b> en los sobres.'
+          : ' Ya tienes todas las cartas desbloqueadas.');
+    }
     $('pack-list').innerHTML = JF.PACKS.map(function (pack) {
       var vouchers = (state.packVouchers && state.packVouchers[pack.id]) || 0;
+      var rarityVenue = [0, 1, 3, 5, 6];
       var odds = pack.odds.map(function (o, i) {
-        return o > 0 ? '<span style="color:' + JF.RARITIES[i].color + '">' + JF.RARITIES[i].name +
-          ' ' + (o * 100).toFixed(o < 0.01 ? 1 : 0) + '%</span>' : '';
+        if (!(o > 0)) return '';
+        return '<span style="color:' + JF.RARITIES[i].color + '">' + JF.RARITIES[i].name + ' ' +
+          (arena >= rarityVenue[i]
+            ? (o * 100).toFixed(o < 0.01 ? 1 : 0) + '%'
+            : 'desde ' + esc(JF.VENUES[rarityVenue[i]].short)) + '</span>';
       }).filter(Boolean).join('<br>');
       return '<div class="pack" style="--pc:' + pack.color + '">' +
         '<span class="pack-icon" aria-hidden="true">' + icon('sobre') + '</span><h3>' + esc(pack.name) + '</h3>' +
@@ -1106,7 +1178,7 @@
           freshAch.map(function (a) { return esc(a.name) + ' (+' + a.reward + ' monedas)'; }).join(' · ') + '</p>'
         : '') +
       '<p class="muted">Las repetidas se convierten en copias para mejorar o vender por fragmentos. Las Leyendas Doradas no salen en sobres: álbum de conjuntos y evento semanal.' +
-      (state.pityEpic > 0
+      (state.pityEpic > 0 && JF.currentArena(state) >= 3
         ? ' Épica garantizada en ' + (JF.PITY_EPIC - state.pityEpic) + ' sobres como máximo.'
         : '') + '</p>' +
       '<div class="btn-row" style="justify-content:center">' +
@@ -1330,13 +1402,33 @@
     if (Math.abs(w) < 0.4) return 'Calma';
     return (w > 0 ? 'A favor ' : 'En contra ') + Math.abs(w).toFixed(1).replace('.', ',') + ' m/s';
   }
+  /* Pantalla completa del partido (v2.7): se pide con el gesto de pulsar
+     JUGAR; si el navegador no la concede (iOS, iframe, file://) el partido
+     ocupa igualmente todo el viewport por CSS. Nunca bloquea el juego. */
+  function enterMatchFullscreen() {
+    var el = $('match');
+    try {
+      if (document.fullscreenElement || !el.requestFullscreen) return;
+      var p = el.requestFullscreen({ navigationUI: 'hide' });
+      if (p && p.catch) p.catch(function () { /* sin pantalla completa: viewport entero */ });
+    } catch (err) { /* idem */ }
+  }
+  function exitMatchFullscreen() {
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        var p = document.exitFullscreen();
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (err) { /* ok */ }
+  }
   function startMatch(daily, isEvent) {
     var ev = isEvent ? JF.weeklyEvent(new Date(), state.division) : null;
     var mode = JF.modeById(ev ? ev.modeId : selectedMode);
     var venue = JF.currentVenue(state);
     match = {
       rival: rival, round: 0, you: [], rivalThrows: [], venue: venue,
-      phase: 'power', power: 0, angle: 36, stability: 1,
+      phase: 'power', power: 0, angle: 38, stability: 1, aimOffset: 0,
+      runTaps: [], runStart: 0, runDeadline: 0, drag: null, swipe: null,
       wind: JF.venueWind(venue, mode.id), charging: false, chargeDir: 1, needle: 0, needleDir: 1,
       animating: false, finished: false,
       modeId: mode.id, mode: mode, throwsTotal: mode.throws,
@@ -1344,11 +1436,14 @@
         ? (daily && daily.target ? daily.target : JF.dianaTarget(state.division)) : null,
       daily: daily || null, event: ev, bestResult: null, excitement: 0.25,
       prestigeBefore: JF.prestigeForTrophies(state.trophies),
+      arenaBefore: JF.currentArena(state), crowd: 0.25,
       token: ++matchSeq, phaseSince: Date.now(), flightDone: null, rivalDone: null
     };
     clearMatchTimers();
     $('match').classList.remove('hidden');
     document.body.classList.add('match-open');
+    enterMatchFullscreen();
+    resizeMatchCanvas();
     $('score-rival-name').textContent = rival.name;
     updateScore();
     setPhase('power');
@@ -1364,13 +1459,46 @@
     if (!vs || !match) return;
     $('vs-you').textContent = 'TÚ';
     $('vs-rival').textContent = match.rival.name;
-    $('vs-venue').textContent = match.venue.name + ' · ' + match.mode.name;
+    $('vs-venue').textContent = match.venue.name + ' · ' + match.mode.name +
+      ' · ' + JF.DIVISIONS[state.division].name;
+    var vsInfo = $('vs-info');
+    if (vsInfo) {
+      vsInfo.textContent = 'Tu equipo ' + JF.teamStats(state).total + ' · Su jabalina ' +
+        JF.RARITIES[match.rival.equipRarity || 0].name + ' · ' + (match.rival.phrase || '');
+    }
     vs.classList.remove('hidden');
     vs.classList.remove('vs-out');
+    sfx.cheer(false); buzz(30);
     matchTimeout(function () {
       vs.classList.add('vs-out');
       setTimeout(function () { vs.classList.add('hidden'); }, 320);
-    }, 1150);
+    }, 1600);
+  }
+  /* Reacción del rival en bocadillo: presente en cada tiro, como en un
+     juego de verdad. Nunca bloquea el flujo. */
+  var RIVAL_REACT = {
+    youBig: ['«¡Qué tiro! Me toca responder…»', '«Vale, eso ha dolido.»', '«¡La grada está contigo!»'],
+    youFoul: ['«¡Falta! Gracias por el regalo.»', '«La línea no perdona.»'],
+    youSmall: ['«Eso lo supero yo.»', '«Calentando, ¿eh?»'],
+    rivalBig: ['«¡Así se lanza!»', '«¿Has visto eso?»'],
+    rivalFoul: ['«¡No! ¡La línea!»', '«Se me ha ido…»'],
+    decisive: ['«Último tiro. Todo o nada.»', '«Aquí se decide el partido.»']
+  };
+  function rivalReact(kind) {
+    var bubble = $('rival-bubble');
+    if (!bubble || !match) return;
+    var pool = RIVAL_REACT[kind] || [];
+    if (!pool.length) return;
+    bubble.textContent = match.rival.name.split(' ')[0] + ': ' +
+      pool[Math.floor(Math.random() * pool.length)];
+    bubble.classList.remove('hidden');
+    bubble.classList.remove('bubble-pop');
+    void bubble.offsetWidth;
+    bubble.classList.add('bubble-pop');
+    matchTimeout(function () { bubble.classList.add('hidden'); }, 2600);
+  }
+  function isDecisiveThrow() {
+    return match && match.round === match.throwsTotal - 1 && match.throwsTotal > 1;
   }
   function bestOf(arr) {
     var valid = arr.filter(function (t) { return !t.foul; }).map(function (t) { return t.distance; });
@@ -1391,87 +1519,187 @@
         (match.target ? ' · ' + String(match.target).replace('.', ',') + ' m' : '')
       : 'Resultado';
     $('wind-label').textContent = windText(match.wind);
+    var mid = document.querySelector('.match-mid');
+    if (mid) mid.classList.toggle('decisive', isDecisiveThrow());
+    if (isDecisiveThrow() && match.phase === 'power') {
+      $('match-round').textContent = '¡TIRO DECISIVO! ' + $('match-round').textContent;
+    }
+  }
+  var RUN_WINDOW_MS = 3600;
+  function tutorialHint(text) {
+    var el = $('match-tutorial');
+    if (!el) return;
+    if (!text || state.tutorial3dDone) { el.classList.add('hidden'); return; }
+    el.textContent = text;
+    el.classList.remove('hidden');
   }
   function setPhase(phase) {
     match.phase = phase;
     match.phaseSince = Date.now();
     match.animating = false;
-    match.needle = phase === 'angle' ? 0 : 0;
+    match.needle = 0;
     match.needleDir = 1;
+    match.drag = null; match.swipe = null;
     var btn = $('throw-btn'), zone = $('meter-zone');
-    $('meter-fill').style.width = '0%';
     if (phase === 'power') {
-      $('meter-title').textContent = '1 · Potencia — mantén y suelta en verde';
-      $('meter-value').textContent = '';
+      match.runTaps = []; match.runStart = 0; match.runDeadline = 0; match.power = 0;
+      match.angle = 38; match.aimOffset = 0;
+      $('meter-fill').style.width = '0%';
+      $('meter-needle').style.left = '0%';
+      $('meter-title').textContent = '1 · Carrera — toca rápido y con ritmo';
+      $('meter-value').textContent = '0 toques';
       zone.style.left = '72%'; zone.style.width = '20%';
-      btn.textContent = 'Mantén para cargar';
-      $('match-message').textContent = match.venue.name + '. ' + (match.target
+      btn.textContent = '¡Corre! Toca, toca, toca';
+      if (isDecisiveThrow()) rivalReact('decisive');
+      $('match-message').textContent = (isDecisiveThrow() ? '¡Último lanzamiento! ' : '') +
+        match.venue.name + '. ' + (match.target
         ? 'Objetivo: ' + String(match.target).replace('.', ',') + ' m (pasarte penaliza doble). '
         : '') + 'Viento: ' + windText(match.wind);
+      tutorialHint('1 · Toca rápido y con ritmo para correr. Deja la barrita en verde: si te pasas, puedes pisar la línea.');
     } else if (phase === 'angle') {
-      $('meter-title').textContent = '2 · Ángulo — toca para fijar (ideal 36–40°)';
+      $('meter-title').textContent = '2 · Apunta — arrastra en la escena 3D';
+      $('meter-value').textContent = Math.round(match.angle) + '°';
       zone.style.left = ((36 - 20) / 32 * 100) + '%'; zone.style.width = (4 / 32 * 100) + '%';
-      btn.textContent = '¡Fijar ángulo!';
+      var pct = (match.angle - 20) / 32 * 100;
+      $('meter-fill').style.width = pct + '%';
+      $('meter-needle').style.left = pct + '%';
+      btn.textContent = 'Arrastra y suelta para fijar';
+      tutorialHint('2 · Arrastra arriba/abajo para el ángulo (ideal 36–40°) y a los lados para no desviarte. Suelta para fijar.');
     } else if (phase === 'stability') {
-      $('meter-title').textContent = '3 · Suelta — toca en el centro';
+      $('meter-title').textContent = '3 · Suelta — desliza hacia arriba de un golpe';
       $('meter-value').textContent = '';
       zone.style.left = '44%'; zone.style.width = '12%';
-      btn.textContent = '¡Soltar!';
+      $('meter-fill').style.width = '0%';
+      $('meter-needle').style.left = '50%';
+      btn.textContent = '¡Desliza hacia arriba!';
+      tutorialHint('3 · Desliza hacia arriba, rápido y recto, para soltar la jabalina.');
     }
     btn.disabled = false;
     startNeedle();
+    drawMatchScene(null, performance.now() / 1000);
+  }
+  function finishRun() {
+    if (!match || match.phase !== 'power' || match.finished) return;
+    var run = JF.runPower(match.runTaps.map(function (t) { return t - match.runStart; }), RUN_WINDOW_MS);
+    match.power = run.power;
+    $('meter-value').textContent = run.taps + ' toques · ' + Math.round(run.power * 100) + '%';
+    buzz(25);
+    setPhase('angle');
   }
   function startNeedle() {
     cancelAnimationFrame(rafId);
-    var last = performance.now();
     function step(now) {
       if (!match || match.finished) return;
-      var dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (match.phase === 'power' && match.charging) {
-        match.power += match.chargeDir * dt * 0.85;
-        if (match.power >= 1) { match.power = 1; match.chargeDir = -1; }
-        if (match.power <= 0) { match.power = 0; match.chargeDir = 1; }
-        $('meter-fill').style.width = (match.power * 100) + '%';
-        $('meter-needle').style.left = (match.power * 100) + '%';
-        $('meter-value').textContent = Math.round(match.power * 100) + '%';
-        if (Math.floor(now / 210) !== match._stepTick) {
-          match._stepTick = Math.floor(now / 210); sfx.steps();
-        }
+      if (match.phase === 'power' && match.runStart) {
+        var left = match.runDeadline - now;
+        var run = JF.runPower(match.runTaps.map(function (t) { return t - match.runStart; }), RUN_WINDOW_MS);
+        match.power = run.power;
+        $('meter-fill').style.width = (run.power * 100) + '%';
+        $('meter-needle').style.left = (run.power * 100) + '%';
+        $('meter-value').textContent = run.taps + ' toques · ' +
+          Math.max(0, left / 1000).toFixed(1).replace('.', ',') + ' s';
         drawMatchScene(null, now / 1000);
-      } else if (match.phase === 'angle' || match.phase === 'stability') {
-        var speed = match.phase === 'angle' ? 0.75 : 1.05;
-        match.needle += match.needleDir * dt * speed;
-        if (match.needle >= 1) { match.needle = 1; match.needleDir = -1; }
-        if (match.needle <= 0) { match.needle = 0; match.needleDir = 1; }
-        $('meter-needle').style.left = (match.needle * 100) + '%';
-        $('meter-fill').style.width = (match.needle * 100) + '%';
-        if (match.phase === 'angle') {
-          $('meter-value').textContent = Math.round(20 + match.needle * 32) + '°';
-        }
+        if (left <= 0) { finishRun(); return; }
+      } else if (match.phase === 'angle') {
+        drawMatchScene(null, now / 1000);
       }
       rafId = requestAnimationFrame(step);
     }
     rafId = requestAnimationFrame(step);
   }
+  /* Nuevo gesto (v2.7): tocar para correr, arrastrar para apuntar y
+     deslizar para soltar. Vale en la escena y en el botón grande; con
+     teclado: Espacio toca/fija y las flechas apuntan. */
   function pressDown(e) {
     if (!match || match.animating || match.finished) return;
-    e.preventDefault();
-    if (match.phase === 'power' && !match.charging) {
-      match.charging = true; match.power = 0; match.chargeDir = 1;
-      sfx.charge();
+    if (e && e.preventDefault) e.preventDefault();
+    var now = performance.now();
+    var x = e && e.clientX != null ? e.clientX : 0;
+    var y = e && e.clientY != null ? e.clientY : 0;
+    if (match.phase === 'power') {
+      if (!match.runStart) {
+        match.runStart = now;
+        match.runDeadline = now + RUN_WINDOW_MS;
+        sfx.charge();
+      }
+      match.runTaps.push(now);
+      match.charging = true;
+      sfx.steps(); buzz(8);
+      drawMatchScene(null, now / 1000);
+    } else if (match.phase === 'angle') {
+      if (Date.now() < (match.phaseInputAt || 0)) return;
+      match.drag = { x: x, y: y, angle: match.angle, offset: match.aimOffset };
+    } else if (match.phase === 'stability') {
+      match.swipe = { x: x, y: y, t: now, points: [{ x: x, y: y, t: now }] };
+    }
+  }
+  function pressMove(e) {
+    if (!match || match.animating || match.finished) return;
+    var x = e && e.clientX != null ? e.clientX : 0;
+    var y = e && e.clientY != null ? e.clientY : 0;
+    if (match.phase === 'angle' && match.drag) {
+      if (e && e.preventDefault) e.preventDefault();
+      var aim = JF.aimFromDrag(match.drag.angle, match.drag.offset, x - match.drag.x, y - match.drag.y);
+      match.angle = aim.angle; match.aimOffset = aim.offset;
+      var pct = (match.angle - 20) / 32 * 100;
+      $('meter-fill').style.width = pct + '%';
+      $('meter-needle').style.left = pct + '%';
+      $('meter-value').textContent = Math.round(match.angle) + '°' +
+        (Math.abs(match.aimOffset) > 1 ? ' · desvío ' + Math.abs(match.aimOffset).toFixed(0) + '°' : '');
+      drawMatchScene(null, performance.now() / 1000);
+    } else if (match.phase === 'stability' && match.swipe) {
+      if (e && e.preventDefault) e.preventDefault();
+      match.swipe.points.push({ x: x, y: y, t: performance.now() });
     }
   }
   function pressUp(e) {
     if (!match || match.animating || match.finished) return;
     if (e && e.preventDefault) e.preventDefault();
-    if (match.phase === 'power' && match.charging) {
-      match.charging = false;
-      setPhase('angle');
+    var now = performance.now();
+    var x = e && e.clientX != null ? e.clientX : 0;
+    var y = e && e.clientY != null ? e.clientY : 0;
+    if (match.phase === 'power') {
+      /* Cada toque cuenta al bajar; soltar no hace nada en la carrera. */
+      return;
     } else if (match.phase === 'angle') {
-      match.angle = 20 + match.needle * 32;
+      /* Solo fija quien empezó el arrastre en esta fase (o el teclado):
+         levantar el dedo del último toque de la carrera no salta el
+         apuntado. */
+      if (!match.drag && !(e && e.code === 'Space')) return;
+      if (match.drag && Math.hypot(x - match.drag.x, y - match.drag.y) < 24) {
+        /* Un toque suelto apuntando no fija: hay que arrastrar. */
+        match.drag = null;
+        return;
+      }
+      if (match.drag) {
+        var aim = JF.aimFromDrag(match.drag.angle, match.drag.offset, x - match.drag.x, y - match.drag.y);
+        match.angle = aim.angle; match.aimOffset = aim.offset;
+        match.drag = null;
+      }
+      buzz(15);
       setPhase('stability');
     } else if (match.phase === 'stability') {
-      match.stability = 1 - Math.abs(match.needle - 0.5) * 2;
+      var sw = match.swipe;
+      match.swipe = null;
+      if (!sw && !(e && e.code === 'Space')) return;
+      if (sw && (e.clientY != null)) {
+        var dy = sw.y - y, dx = x - sw.x;
+        var dt = Math.max(30, now - sw.t);
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 24) {
+          /* Toque sin deslizar: suelta floja pero válida, nunca atasco. */
+          match.stability = 0.62;
+        } else {
+          var velocity = dist / dt;
+          var straight = Math.max(0, Math.min(1, dy / dist));
+          match.stability = JF.swipeStability(velocity, straight, match.aimOffset);
+        }
+      } else {
+        match.stability = 0.82; /* teclado */
+      }
+      if (!state.tutorial3dDone) {
+        state.tutorial3dDone = true; save(); tutorialHint(null);
+      }
       doThrow();
     }
   }
@@ -1511,6 +1739,10 @@
         match.bestResult = result;
       }
       match.excitement = result.foul ? 0.1 : Math.min(1, result.distance / 80);
+      match.crowd = match.excitement;
+      rivalReact(result.foul ? 'youFoul'
+        : result.distance >= Math.max(55, bestOf(match.rivalThrows)) ? 'youBig' : 'youSmall');
+      if (!result.foul && result.distance >= 65) confetti(70);
       state.throws += 1; bumpMission('throws', 1);
       if (result.foul) {
         state.fouls += 1; sfx.foul(); buzz([80, 40, 80]);
@@ -1550,17 +1782,40 @@
         }, 400);
       }
     };
-    matchTimeout(match.rivalDone, 900);
+    /* El rival también lanza en pantalla: arco aproximado hasta su marca. */
+    var preview = JF.aiThrow(match.rival, null, match.round);
+    match._rivalPreview = preview;
+    if (!preview.foul && preview.distance > 5) {
+      var pts = [], peak = preview.distance * 0.32;
+      for (var i = 0; i <= 40; i++) {
+        var px = preview.distance * i / 40;
+        pts.push({ x: px, y: Math.max(0, 1.9 + peak * 4 * (i / 40) * (1 - i / 40)), t: i / 40 * 2 });
+      }
+      sfx.throwIt();
+      animateFlight({ points: pts, rawDistance: preview.distance, flightTime: 2 },
+        function () { matchTimeout(match.rivalDone, 250); });
+      /* Red de seguridad extra: si la animación no volviera, el watchdog
+         (complete-rival) y este temporizador fuerzan el turno. */
+      matchTimeout(match.rivalDone, 4200);
+    } else {
+      matchTimeout(match.rivalDone, 900);
+    }
     function onRivalDone() {
-      var t = JF.aiThrow(match.rival, null, match.round);
+      var t = match._rivalPreview || JF.aiThrow(match.rival, null, match.round);
+      match._rivalPreview = null;
       if (match.modeId === 'diana' && !t.foul) {
         /* En diana el rival ajusta hacia el objetivo según su nivel. */
         t.distance = Math.round((t.distance * 0.45 + match.target * 0.55 +
           (Math.random() - 0.5) * 6) * 100) / 100;
       }
       match.rivalThrows.push(t);
-      if (t.foul) { sfx.foul(); $('match-message').textContent = '✖ ' + match.rival.name + ' hace falta.'; }
-      else { sfx.land(); $('match-message').textContent = match.rival.name + ': ' + fmtM(t.distance); }
+      if (t.foul) { sfx.foul(); rivalReact('rivalFoul'); $('match-message').textContent = '✖ ' + match.rival.name + ' hace falta.'; }
+      else {
+        sfx.land();
+        match.excitement = Math.min(1, t.distance / 85); match.crowd = match.excitement;
+        if (t.distance >= 60) { sfx.cheer(t.distance >= 75); rivalReact('rivalBig'); }
+        $('match-message').textContent = match.rival.name + ': ' + fmtM(t.distance);
+      }
       match.round += 1;
       match.animating = false;
       updateScore();
@@ -1655,7 +1910,8 @@
       throws: match.you.map(function (t) { return t.foul ? 0 : t.distance; })
     });
     var oldDivision = state.division;
-    state.trophies = Math.max(0, state.trophies + trophies - (youScore < themScore ? 3 : 0));
+    var trophyLoss = youScore < themScore ? -JF.trophyDelta(state.division, 'loss') : 0;
+    state.trophies = Math.max(0, state.trophies + trophies - trophyLoss);
     state.division = JF.divisionForTrophies(state.trophies);
     var promoted = state.division > oldDivision;
     if (promoted) {
@@ -1668,6 +1924,18 @@
       if (newVenue) {
         body += '<br>Nuevo estadio desbloqueado: <b>' + esc(newVenue.name) + '</b>.';
       }
+    }
+    var arenaNow = JF.currentArena(state);
+    if (arenaNow > (match.arenaBefore || 0)) {
+      var freshCards = [];
+      for (var av = (match.arenaBefore || 0) + 1; av <= arenaNow; av++) {
+        freshCards = freshCards.concat(JF.cardsUnlockedAt(av));
+      }
+      body += '<br><br><b>¡Nuevas cartas en ' + esc(JF.VENUES[arenaNow].name) + '!</b> ' +
+        freshCards.length + ' cartas nuevas ya salen en tus sobres: ' +
+        freshCards.slice(0, 4).map(function (c) { return esc(c.name); }).join(', ') +
+        (freshCards.length > 4 ? ' y más…' : '') + '.';
+      setTimeout(function () { confetti(240); sfx.rare(); buzz([40, 60, 40, 60, 120]); }, 500);
     }
     var prestigeNow = JF.prestigeForTrophies(state.trophies);
     if (prestigeNow > (match.prestigeBefore || 0)) {
@@ -1688,8 +1956,15 @@
     if (youScore > themScore) buzz([30, 50, 30, 50, 90]);
     save();
     rival = JF.makeRival(state.division);
-    showModal('<h2>' + title + '</h2><p>' + body + '</p>' +
-      '<p>Recompensa: <b>+' + coins + ' monedas</b>' + (trophies ? ' · <b>+' + trophies + ' trofeos</b>' : '') + '</p>' +
+    showModal('<div class="result-banner ' +
+      (youScore > themScore ? 'win' : youScore === themScore ? 'draw' : 'loss') + '">' +
+      '<h2>' + (youScore > themScore ? '¡VICTORIA!' : title.toUpperCase()) + '</h2>' +
+      '<div class="result-score"><span>Tú <b>' + fmtM(you) + '</b></span><span class="result-vs">VS</span>' +
+      '<span>' + esc(match.rival.name.split(' ')[0]) + ' <b>' + fmtM(them) + '</b></span></div></div>' +
+      '<p>' + body + '</p>' +
+      '<p class="result-rewards">Recompensa: <b>+' + fmt(coins) + ' monedas</b>' +
+      (trophies ? ' · <b>+' + trophies + ' trofeos</b>' : '') +
+      (trophyLoss ? ' · <b>−' + trophyLoss + ' trofeos</b>' : '') + '</p>' +
       '<div class="btn-row" style="justify-content:center">' +
       '<button class="btn btn-big" type="button" id="again-btn">Otro partido</button>' +
       (match.bestResult && !match.bestResult.foul
@@ -1707,15 +1982,374 @@
       animateFlight(match.bestResult, function () {
         $('match-message').textContent = JF.throwGrade(match.bestResult.distance) +
           ' ' + fmtM(match.bestResult.distance);
-        setTimeout(function () { $('match').classList.add('hidden'); document.body.classList.remove('match-open'); renderAll(); }, 900);
+        setTimeout(function () { $('match').classList.add('hidden'); document.body.classList.remove('match-open'); exitMatchFullscreen(); renderAll(); }, 900);
       }, 2.1);
     });
     $('home-btn').addEventListener('click', function () {
-      closeModal(); $('match').classList.add('hidden'); document.body.classList.remove('match-open'); renderAll();
+      closeModal(); $('match').classList.add('hidden'); document.body.classList.remove('match-open'); exitMatchFullscreen(); renderAll();
     });
     renderAll();
   }
+
+  /* ---------- Escena 3D del partido (v2.7) ----------
+     Proyección 3D en canvas, sin dependencias: cámara con lookAt sobre el
+     pasillo, el campo con líneas de distancia, gradas a los lados, atleta
+     articulado, jabalina con sombra y estela, y cámara que sigue el vuelo
+     con zoom al aterrizaje. Si algo falla, se cae a la escena 2D anterior
+     (reserva) y el watchdog sigue cubriendo el flujo. */
+  function resizeMatchCanvas() {
+    var c = $('match-canvas');
+    if (!c || !c.clientWidth) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  }
+  function venuePalette(venue) {
+    var id = venue ? venue.id : 'barrio';
+    if (id === 'nocturno') return { sky: ['#0a1030', '#1d2a5e'], grass: ['#1d6b3a', '#175c31'], track: '#8a3b34', stand: '#232c52', crowd: ['#ffd24a', '#f2f5ff', '#4aa8ff', '#ff8a3d'], night: true };
+    if (id === 'costa') return { sky: ['#57b6ff', '#cdeffd'], grass: ['#37a852', '#2c9446'], track: '#c65b4a', stand: '#e8e4da', crowd: ['#ff5d73', '#ffd24a', '#ffffff', '#3ddc97'], sea: true };
+    if (id === 'barrio') return { sky: ['#7ec8ff', '#dff4ff'], grass: ['#5da84e', '#4f9642'], track: '#b98a5a', stand: '#cbb59a', crowd: ['#e8e4da', '#b8544a', '#54688c', '#ffd24a'] };
+    if (id === 'olimpico') return { sky: ['#3a7bd5', '#bfe3ff'], grass: ['#2f9e4f', '#278a43'], track: '#b03a30', stand: '#dfe6f2', crowd: ['#ff5d73', '#ffd24a', '#4aa8ff', '#ffffff', '#3ddc97'] };
+    return { sky: ['#5aa9e6', '#d6efff'], grass: ['#35a04c', '#2b8a40'], track: '#b8544a', stand: '#d8dee9', crowd: ['#e8e4da', '#4aa8ff', '#ffd24a', '#ff8a3d'] };
+  }
+  function drawMatchScene3D(flight, t, who) {
+    resizeMatchCanvas();
+    var c = $('match-canvas'), ctx = c.getContext('2d');
+    var W = c.width, H = c.height;
+    if (!W || !H) return;
+    var venue = match ? match.venue : JF.currentVenue(state);
+    var pal = venuePalette(venue);
+    var time = t || 0;
+    /* Cámara: detrás del atleta al correr/apuntar; sigue a la jabalina en
+       vuelo desde el lateral y acerca al aterrizaje. */
+    var cam, target;
+    if (flight) {
+      var p = flight.p == null ? (flight.landed ? 1 : 0.4) : flight.p;
+      var side = Math.min(1, p * 1.6);
+      cam = {
+        x: flight.x - 14 + side * 9,
+        y: Math.max(3.4, flight.y * 0.66 + 2.6),
+        z: side * 15
+      };
+      target = { x: flight.x + 1, y: Math.max(0.6, flight.y * 0.8), z: 0 };
+      if (flight.landed) { cam = { x: flight.x - 13, y: 4.6, z: 11 }; target = { x: flight.x + 2, y: 0.4, z: 0 }; }
+    } else {
+      var runP = match && match.phase === 'power' && match.runStart
+        ? Math.min(1, match.runTaps.length / 16) : 0;
+      cam = { x: -17 + runP * 5, y: 4.6, z: 0 };
+      target = { x: 26, y: 1.2, z: 0 };
+      if (match && match.phase === 'stability') { cam = { x: -10, y: 3.4, z: 5.5 }; target = { x: 22, y: 2.4, z: 0 }; }
+    }
+    var fwd = norm3(sub3(target, cam));
+    var right = norm3(cross3(fwd, { x: 0, y: 1, z: 0 }));
+    var up = cross3(right, fwd);
+    var focal = Math.max(W, H) * (W < H ? 0.92 : 0.78);
+    var cx = W / 2, cy = H * 0.52;
+    function sub3(a, b) { return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }; }
+    function cross3(a, b) {
+      return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x };
+    }
+    function norm3(a) {
+      var l = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z) || 1;
+      return { x: a.x / l, y: a.y / l, z: a.z / l };
+    }
+    function proj(p) {
+      var rel = sub3(p, cam);
+      var zc = rel.x * fwd.x + rel.y * fwd.y + rel.z * fwd.z;
+      if (zc < 0.6) return null;
+      var xc = rel.x * right.x + rel.y * right.y + rel.z * right.z;
+      var yc = rel.x * up.x + rel.y * up.y + rel.z * up.z;
+      return { x: cx + xc / zc * focal, y: cy - yc / zc * focal, s: focal / zc, z: zc };
+    }
+    function camSpace(p) {
+      var rel = sub3(p, cam);
+      return {
+        x: rel.x * right.x + rel.y * right.y + rel.z * right.z,
+        y: rel.x * up.x + rel.y * up.y + rel.z * up.z,
+        z: rel.x * fwd.x + rel.y * fwd.y + rel.z * fwd.z
+      };
+    }
+    function poly(points, fill) {
+      /* Recorte contra el plano cercano: sin esto, el suelo y las gradas
+         que cruzan detrás de la cámara desaparecían enteros. */
+      var pts = points.map(camSpace), clipped = [], NEAR = 0.8;
+      for (var i = 0; i < pts.length; i++) {
+        var a = pts[i], b = pts[(i + 1) % pts.length];
+        if (a.z >= NEAR) clipped.push(a);
+        if ((a.z >= NEAR) !== (b.z >= NEAR)) {
+          var tt = (NEAR - a.z) / (b.z - a.z);
+          clipped.push({ x: a.x + (b.x - a.x) * tt, y: a.y + (b.y - a.y) * tt, z: NEAR });
+        }
+      }
+      if (clipped.length < 3) return;
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      clipped.forEach(function (q, j) {
+        var sx = cx + q.x / q.z * focal, sy = cy - q.y / q.z * focal;
+        if (j === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      });
+      ctx.closePath(); ctx.fill();
+    }
+    function line3(a, b, color, widthM) {
+      var pa = proj(a), pb = proj(b);
+      if (!pa || !pb) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, (widthM || 0.08) * (pa.s + pb.s) / 2);
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+    }
+    /* Cielo */
+    var sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, pal.sky[0]); sky.addColorStop(0.62, pal.sky[1]);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    if (pal.night) {
+      ctx.fillStyle = '#f6f2d8';
+      ctx.beginPath(); ctx.arc(W * 0.84, H * 0.12, Math.min(W, H) * 0.035, 0, Math.PI * 2); ctx.fill();
+      for (var st = 0; st < 60; st++) {
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + ((st * 37) % 10) / 18) + ')';
+        ctx.fillRect((st * 173) % W, (st * 97) % (H * 0.4), 2, 2);
+      }
+    } else {
+      ctx.fillStyle = 'rgba(255,236,160,.95)';
+      ctx.beginPath(); ctx.arc(W * 0.86, H * 0.11, Math.min(W, H) * 0.045, 0, Math.PI * 2); ctx.fill();
+    }
+    if (pal.sea) {
+      var seaL = proj({ x: 130, y: 0, z: -70 }), seaR = proj({ x: 130, y: 0, z: 70 });
+      if (seaL && seaR) {
+        ctx.fillStyle = '#2e8fd6';
+        ctx.fillRect(0, Math.min(seaL.y, seaR.y) - H * 0.05, W, H * 0.07);
+      }
+    }
+    /* Campo: franjas de césped con perspectiva */
+    for (var gx = -24; gx < 116; gx += 10) {
+      poly([{ x: gx, y: 0, z: -42 }, { x: gx + 10, y: 0, z: -42 },
+            { x: gx + 10, y: 0, z: 42 }, { x: gx, y: 0, z: 42 }],
+           pal.grass[Math.abs(Math.round(gx / 10)) % 2]);
+    }
+    /* Sector de caída y líneas de distancia */
+    var sector = Math.tan(14.5 * Math.PI / 180);
+    line3({ x: 0, y: 0.02, z: 0 }, { x: 105, y: 0.02, z: -105 * sector }, 'rgba(255,255,255,.9)', 0.14);
+    line3({ x: 0, y: 0.02, z: 0 }, { x: 105, y: 0.02, z: 105 * sector }, 'rgba(255,255,255,.9)', 0.14);
+    ctx.textAlign = 'center';
+    for (var d = 10; d <= 100; d += 10) {
+      var half = d * sector;
+      line3({ x: d, y: 0.02, z: -half }, { x: d, y: 0.02, z: half },
+        d % 20 === 0 ? 'rgba(255,210,74,.95)' : 'rgba(255,255,255,.55)', 0.09);
+      var lp = proj({ x: d, y: 0.05, z: -half - 2.2 });
+      if (lp && lp.x > 0 && lp.x < W && lp.y > 0 && lp.y < H) {
+        ctx.fillStyle = 'rgba(255,255,255,.92)';
+        ctx.font = '900 ' + Math.max(11, Math.min(30, lp.s * 0.55)) + 'px system-ui';
+        ctx.fillText(d + '', lp.x, lp.y);
+      }
+    }
+    /* Pasillo de lanzamiento y línea de falta */
+    poly([{ x: -32, y: 0.03, z: -2 }, { x: 0, y: 0.03, z: -2 },
+          { x: 0, y: 0.03, z: 2 }, { x: -32, y: 0.03, z: 2 }], pal.track);
+    for (var rx = -30; rx < 0; rx += 5) {
+      line3({ x: rx, y: 0.04, z: -2 }, { x: rx, y: 0.04, z: 2 }, 'rgba(255,255,255,.35)', 0.05);
+    }
+    line3({ x: 0, y: 0.05, z: -2.4 }, { x: 0, y: 0.05, z: 2.4 }, '#ffffff', 0.22);
+    /* Gradas laterales con público */
+    [-1, 1].forEach(function (sideSign) {
+      for (var row = 0; row < 5; row++) {
+        var z0 = sideSign * (17 + row * 2.6), y0 = 1 + row * 1.15;
+        poly([{ x: -26, y: y0, z: z0 }, { x: 112, y: y0, z: z0 },
+              { x: 112, y: y0 + 1.15, z: z0 + sideSign * 2.6 },
+              { x: -26, y: y0 + 1.15, z: z0 + sideSign * 2.6 }],
+             row % 2 ? pal.stand : shade(pal.stand, -14));
+      }
+      var excitement = match ? (match.crowd || 0.25) : 0.25;
+      for (var ci = 0; ci < 150; ci++) {
+        var seed = ci * 7919 + (sideSign > 0 ? 104729 : 1299709);
+        var px = -22 + (seed % 128);
+        var row2 = (seed >> 4) % 5;
+        var pz = sideSign * (18.2 + row2 * 2.6);
+        var jump = excitement > 0.55 ? Math.abs(Math.sin(time * 7 + ci)) * 0.35 * excitement : 0;
+        var pp = proj({ x: px, y: 1.7 + row2 * 1.15 + jump, z: pz });
+        if (!pp || pp.x < -6 || pp.x > W + 6 || pp.y < 0 || pp.y > H) continue;
+        ctx.fillStyle = pal.crowd[ci % pal.crowd.length];
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, Math.max(1.2, pp.s * 0.16), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    /* Focos */
+    [[-14, -20], [-14, 20], [70, -24], [70, 24]].forEach(function (fp) {
+      line3({ x: fp[0], y: 0, z: fp[1] }, { x: fp[0], y: 13, z: fp[1] }, '#3a4566', 0.16);
+      var hp = proj({ x: fp[0], y: 13.4, z: fp[1] });
+      if (hp) {
+        ctx.fillStyle = pal.night ? '#fff6bf' : '#e8eefc';
+        var hs = Math.max(4, hp.s * 0.7);
+        ctx.fillRect(hp.x - hs, hp.y - hs * 0.5, hs * 2, hs);
+        if (pal.night) {
+          ctx.fillStyle = 'rgba(255,246,191,.18)';
+          ctx.beginPath(); ctx.arc(hp.x, hp.y, hs * 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    });
+    function shade(hex, amt) {
+      var n = parseInt(hex.slice(1), 16);
+      var r = Math.max(0, Math.min(255, (n >> 16) + amt));
+      var g = Math.max(0, Math.min(255, ((n >> 8) & 255) + amt));
+      var b = Math.max(0, Math.min(255, (n & 255) + amt));
+      return 'rgb(' + r + ',' + g + ',' + b + ')';
+    }
+    /* Objetivo de diana */
+    if (match && match.target) {
+      var tz = match.target * sector;
+      line3({ x: match.target, y: 0.06, z: -tz }, { x: match.target, y: 0.06, z: tz }, '#ffd24a', 0.3);
+      line3({ x: match.target, y: 0, z: 0 }, { x: match.target, y: 3.4, z: 0 }, '#ffffff', 0.09);
+      poly([{ x: match.target, y: 3.4, z: 0 }, { x: match.target + 2.4, y: 3.0, z: 0 },
+            { x: match.target, y: 2.6, z: 0 }], '#ffd24a');
+    }
+    /* Trayectoria prevista al apuntar */
+    if (match && match.phase === 'angle' && !flight) {
+      var statsAim = JF.teamStats(state);
+      var preview = JF.simulateThrow({
+        power: match.power, angle: match.angle, stability: 0.92,
+        wind: match.wind, stats: statsAim, rng: function () { return 0.5; }
+      });
+      ctx.fillStyle = 'rgba(255,210,74,.95)';
+      preview.points.forEach(function (pt, i) {
+        if (i % 3) return;
+        var pp2 = proj({ x: pt.x, y: pt.y, z: match.aimOffset * pt.x / 60 });
+        if (!pp2) return;
+        ctx.beginPath();
+        ctx.arc(pp2.x, pp2.y, Math.max(2, pp2.s * 0.09), 0, Math.PI * 2);
+        ctx.fill();
+      });
+      var landP = proj({ x: preview.rawDistance, y: 0.05, z: match.aimOffset * preview.rawDistance / 60 });
+      if (landP) {
+        ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(landP.x, landP.y, Math.max(7, landP.s * 0.5), 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = '900 ' + Math.max(13, landP.s * 0.6) + 'px system-ui';
+        ctx.fillText('≈' + Math.round(preview.rawDistance) + ' m', landP.x, landP.y - Math.max(12, landP.s * 0.7));
+      }
+    }
+    /* Atleta (tú o el rival) articulado en 3D */
+    var isRival = who === 'rival';
+    var runPhase = match && match.phase === 'power' && match.runStart;
+    var athleteX = flight ? 0 : (runPhase ? -13 + Math.min(1, match.runTaps.length / 16) * 12 : -1.2);
+    if (match && match.phase === 'angle') athleteX = -1.2;
+    if (match && match.phase === 'stability') athleteX = -0.8;
+    drawAthlete3D(athleteX, isRival);
+    function drawAthlete3D(ax, rival) {
+      var jersey = rival ? '#e63950' : '#1f6feb';
+      var skin = '#c98a5e', shorts = rival ? '#232c52' : '#ffd24a';
+      var running = runPhase && !flight;
+      var cycle = running ? time * 11 : 0;
+      var bob = running ? Math.abs(Math.sin(cycle)) * 0.12 : 0;
+      var hip = { x: ax, y: 1.02 + bob, z: 0 };
+      var chest = { x: ax + (running ? 0.22 : 0.08), y: 1.52 + bob, z: 0 };
+      var head = { x: chest.x + 0.05, y: 1.82 + bob, z: 0 };
+      var swing = running ? Math.sin(cycle) * 0.55 : 0.18;
+      var kneeL = { x: ax + swing, y: 0.55, z: -0.14 }, footL = { x: ax + swing * 1.5, y: 0.05, z: -0.16 };
+      var kneeR = { x: ax - swing, y: 0.55, z: 0.14 }, footR = { x: ax - swing * 1.5, y: 0.05, z: 0.16 };
+      if (!running && !flight) { /* pose de bloqueo/apuntar */
+        kneeL = { x: ax + 0.42, y: 0.52, z: -0.18 }; footL = { x: ax + 0.72, y: 0.04, z: -0.2 };
+        kneeR = { x: ax - 0.4, y: 0.5, z: 0.18 }; footR = { x: ax - 0.78, y: 0.04, z: 0.2 };
+      }
+      /* sombra */
+      var sh = proj({ x: ax, y: 0.04, z: 0 });
+      if (sh) {
+        ctx.fillStyle = 'rgba(0,0,0,.28)';
+        ctx.beginPath(); ctx.ellipse(sh.x, sh.y, sh.s * 0.55, sh.s * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      line3(hip, kneeL, skin, 0.17); line3(kneeL, footL, skin, 0.14);
+      line3(hip, kneeR, skin, 0.17); line3(kneeR, footR, skin, 0.14);
+      line3({ x: ax - 0.05, y: 0.92 + bob, z: -0.17 }, { x: ax - 0.05, y: 0.92 + bob, z: 0.17 }, shorts, 0.3);
+      line3(hip, chest, jersey, 0.34);
+      var armBack = running ? -swing * 0.7 : -0.55;
+      var handThrow = { x: chest.x + (running ? 0.1 : -0.5), y: chest.y + 0.34, z: -0.34 };
+      var handFree = { x: chest.x + armBack, y: chest.y - 0.42, z: 0.36 };
+      line3(chest, handThrow, skin, 0.13);
+      line3(chest, handFree, skin, 0.13);
+      var hp2 = proj(head);
+      if (hp2) {
+        ctx.fillStyle = skin;
+        ctx.beginPath(); ctx.arc(hp2.x, hp2.y, Math.max(3, hp2.s * 0.17), 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#2b2118';
+        ctx.beginPath(); ctx.arc(hp2.x, hp2.y - hp2.s * 0.06, Math.max(3, hp2.s * 0.17), Math.PI, Math.PI * 2); ctx.fill();
+      }
+      if (!flight) {
+        var ang = (match ? match.angle : 38) * Math.PI / 180;
+        var tail = { x: handThrow.x - Math.cos(ang) * 1.15, y: handThrow.y - Math.sin(ang) * 1.15, z: handThrow.z };
+        var tip = { x: handThrow.x + Math.cos(ang) * 1.55, y: handThrow.y + Math.sin(ang) * 1.55, z: handThrow.z };
+        line3(tail, tip, rarityColor(JF.equippedRarity(state)), 0.055);
+        line3({ x: handThrow.x - 0.16, y: handThrow.y - 0.1, z: handThrow.z },
+              { x: handThrow.x + 0.16, y: handThrow.y + 0.1, z: handThrow.z }, '#7a4a21', 0.09);
+      }
+    }
+    /* Jabalina en vuelo: sombra, estela y cuerpo orientado */
+    if (flight) {
+      var jz = (match ? (match.aimOffset || 0) : 0) * flight.x / 60;
+      var shadow = proj({ x: flight.x, y: 0.04, z: jz });
+      if (shadow) {
+        ctx.fillStyle = 'rgba(0,0,0,.32)';
+        ctx.beginPath();
+        ctx.ellipse(shadow.x, shadow.y, Math.max(4, shadow.s * 0.8), Math.max(2, shadow.s * 0.16), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (flight.trail) {
+        flight.trail.forEach(function (tp, i) {
+          var tpz = (match ? (match.aimOffset || 0) : 0) * tp.x / 60;
+          var pp3 = proj({ x: tp.x, y: tp.y, z: tpz });
+          if (!pp3) return;
+          ctx.fillStyle = 'rgba(255,210,74,' + (0.08 + i / Math.max(1, flight.trail.length) * 0.35) + ')';
+          ctx.beginPath();
+          ctx.arc(pp3.x, pp3.y, Math.max(1.5, pp3.s * 0.07), 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+      var ja = flight.angle || 0;
+      var tailJ = { x: flight.x - Math.cos(ja) * 1.3, y: Math.max(0.05, flight.y - Math.sin(ja) * 1.3), z: jz };
+      var tipJ = { x: flight.x + Math.cos(ja) * 1.35, y: Math.max(0.02, flight.y + Math.sin(ja) * 1.35), z: jz };
+      line3(tailJ, tipJ, rarityColor(JF.equippedRarity(state)), 0.06);
+      /* distancia en vivo */
+      ctx.fillStyle = 'rgba(8,14,48,.78)';
+      var bw = Math.min(240, W * 0.42);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(W / 2 - bw / 2, H * 0.16, bw, 52, 16);
+      else ctx.rect(W / 2 - bw / 2, H * 0.16, bw, 52);
+      ctx.fill();
+      ctx.fillStyle = '#ffd24a';
+      ctx.font = '900 ' + Math.round(Math.min(34, W * 0.07)) + 'px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText(flight.x.toFixed(1).replace('.', ',') + ' m', W / 2, H * 0.16 + 37);
+      if (flight.landed) {
+        for (var dd = 0; dd < 14; dd++) {
+          var dp = proj({ x: flight.x + Math.sin(dd * 2.4) * 0.8, y: Math.abs(Math.cos(dd * 1.7)) * 0.7, z: jz + Math.cos(dd * 1.9) * 0.5 });
+          if (!dp) continue;
+          ctx.fillStyle = 'rgba(120,84,40,.9)';
+          ctx.beginPath(); ctx.arc(dp.x, dp.y, Math.max(2, dp.s * 0.06), 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    /* Viento visible: partículas que cruzan el campo */
+    if (match && Math.abs(match.wind) > 0.4) {
+      ctx.strokeStyle = match.wind > 0 ? 'rgba(61,220,151,.75)' : 'rgba(255,93,115,.75)';
+      ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (var wi = 0; wi < 16; wi++) {
+        var wx = ((wi * 23 + time * match.wind * 7) % 110 + 110) % 110 - 8;
+        var wy = 1 + (wi % 5) * 0.9;
+        var wz = -12 + (wi * 7) % 24;
+        var wa = proj({ x: wx, y: wy, z: wz });
+        var wb = proj({ x: wx + Math.sign(match.wind) * 2.2, y: wy, z: wz });
+        if (!wa || !wb) continue;
+        ctx.beginPath(); ctx.moveTo(wa.x, wa.y); ctx.lineTo(wb.x, wb.y); ctx.stroke();
+      }
+    }
+  }
   function drawMatchScene(flight, t, who) {
+    try {
+      drawMatchScene3D(flight, t, who);
+    } catch (err) {
+      /* Reserva 2D: el partido nunca se queda sin escena ni pillado. */
+      drawMatchScene2D(flight, t, who);
+    }
+  }
+
+  function drawMatchScene2D(flight, t, who) {
     var c = $('match-canvas'), ctx = c.getContext('2d');
     var camX = -6, scale = 9;
     if (flight && flight.x > 18) { camX = flight.x - 18; }
@@ -1815,13 +2449,13 @@
     var fallbackId = setTimeout(function () {
       var lastPt = pts[pts.length - 1];
       try {
-        drawMatchScene({ x: lastPt.x, y: lastPt.y, angle: -0.6, landed: true, trail: [] }, 0);
+        drawMatchScene({ x: lastPt.x, y: lastPt.y, angle: -0.6, landed: true, trail: [], p: 1 }, 0);
       } catch (err) { /* el partido sigue aunque falle el dibujo */ }
       settle();
     }, duration + 1400);
     if (reducedMotion.matches) {
       var lastPt2 = pts[pts.length - 1];
-      drawMatchScene({ x: lastPt2.x, y: lastPt2.y, angle: -0.6, landed: true, trail: [] }, 0);
+      drawMatchScene({ x: lastPt2.x, y: lastPt2.y, angle: -0.6, landed: true, trail: [], p: 1 }, 0);
       setTimeout(settle, 250);
       return;
     }
@@ -1841,7 +2475,7 @@
       var angle = Math.atan2((next.y - pt.y), Math.max(0.01, next.x - pt.x));
       try {
         drawMatchScene({
-          x: pt.x, y: pt.y, angle: angle, landed: p >= 1,
+          x: pt.x, y: pt.y, angle: angle, landed: p >= 1, p: p,
           trail: pts.slice(Math.max(0, idx - 16), idx)
         }, now / 1000);
       } catch (err) { settle(); return; }
@@ -1854,12 +2488,14 @@
   function showHelp() {
     showModal('<h2>Cómo se juega</h2>' +
       '<ol class="howto" style="text-align:left">' +
-      '<li><b>Potencia:</b> mantén pulsado y suelta en la zona verde. Pasarte del 92% arriesga falta por pisar la línea; el control de tus cartas reduce ese riesgo.</li>' +
-      '<li><b>Ángulo:</b> toca para fijar la aguja; lo ideal ronda 36–40°.</li>' +
-      '<li><b>Suelta:</b> toca en el centro para una suelta limpia. Mira el viento antes: a favor empuja, en contra frena, y si la jabalina cae de cola es falta.</li>' +
+      '<li><b>Partido 3D a pantalla completa:</b> al pulsar ¡JUGAR! el partido ocupa toda la pantalla (botón ⛶ para volver a ella si sales).</li>' +
+      '<li><b>1 · Carrera:</b> toca rápido y con ritmo; deja la barrita en verde. Pasarte de ritmo arriesga falta por pisar la línea; el control de tus cartas reduce ese riesgo.</li>' +
+      '<li><b>2 · Apunta:</b> arrastra en la escena 3D para mover la trayectoria; lo ideal ronda 36–40° y sin desvío lateral. Suelta para fijar.</li>' +
+      '<li><b>3 · Suelta:</b> desliza hacia arriba, rápido y recto. Mira el viento antes: a favor empuja, en contra frena, y si la jabalina cae de cola es falta.</li>' +
+      '<li><b>Cartas por estadio:</b> como las arenas de Clash Royale, cada carta se desbloquea en un estadio y los sobres solo dan cartas de tu estadio o anteriores. La barrita de cada carta enseña las copias que te faltan para mejorarla.</li>' +
       '<li><b>Equipo:</b> una carta por parte (punta, asta, encordado, cola, botas, guante y zapatillas). Las botas bloquean al final de la carrera; las zapatillas mandan en la aproximación. Las copias repetidas suben el nivel hasta 10 o se venden por fragmentos para fabricar la carta que te falta.</li>' +
       '<li><b>Partido:</b> gana el mejor de 3 tiros. Modos Diana, Viento extremo y Final a un tiro pagan más; cada día hay reto diario, misiones, sobre gratis y premio por racha de entrada.</li>' +
-      '<li><b>Sobres y logros:</b> todo se gana jugando, sin dinero real. La piedad garantiza épica tras 12 sobres sin ella, y los logros de Perfil pagan monedas una vez.</li>' +
+      '<li><b>Sobres y logros:</b> todo se gana jugando, sin dinero real. La piedad garantiza épica tras 18 sobres sin ella, y los logros de Perfil pagan monedas una vez.</li>' +
       '<li><b>Conjuntos y evento:</b> 112 cartas en 6 conjuntos; equipar 2+ piezas del mismo da sinergia (hasta +10 %). Completa conjuntos en el álbum o gana 3 partidos del evento semanal para conseguir las Leyendas Doradas, que no salen en sobres.</li>' +
       '<li><b>Estadios y pase:</b> hay 7 estadios que se desbloquean por liga o récord, cada uno con su viento y premio. El pase de temporada cambia cada mes: 30 niveles por jugar, premium solo con monedas del juego.</li>' +
       '</ol>' +
@@ -1938,6 +2574,7 @@
     clearMatchTimers();
     cancelAnimationFrame(rafId);
     $('match').classList.add('hidden'); document.body.classList.remove('match-open');
+    exitMatchFullscreen(); tutorialHint(null);
     rival = JF.makeRival(state.division);
     renderAll();
   });
@@ -1951,27 +2588,56 @@
   function pressCancel() {
     if (!match || match.finished || match.animating) return;
     /* Cancelación del toque (llamada, gesto del sistema, dedo que sale):
-       si estabas cargando, la potencia se fija y se sigue con el ángulo;
-       en ángulo/suelta no se pierde el turno y el botón queda vivo. */
-    if (match.phase === 'power' && match.charging) {
-      match.charging = false;
-      setPhase('angle');
-    } else if (match.phase === 'angle' || match.phase === 'stability') {
+       la carrera sigue con su reloj, al apuntar se conserva el ángulo y
+       en la suelta el botón queda vivo. Nunca se pierde el turno. */
+    match.drag = null; match.swipe = null;
+    if (match.phase === 'power' || match.phase === 'angle' || match.phase === 'stability') {
       $('throw-btn').disabled = false;
       startNeedle();
     }
   }
   throwBtn.addEventListener('pointercancel', pressCancel);
-  throwBtn.addEventListener('lostpointercapture', function () {
-    if (match && match.phase === 'power' && match.charging) pressCancel();
+  throwBtn.addEventListener('pointermove', pressMove);
+  /* La escena 3D también es superficie de gesto: tocar para correr,
+     arrastrar para apuntar y deslizar para soltar. */
+  var matchCanvas = $('match-canvas');
+  matchCanvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  matchCanvas.addEventListener('pointerdown', function (e) {
+    try { matchCanvas.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+    pressDown(e);
+  });
+  matchCanvas.addEventListener('pointermove', pressMove);
+  matchCanvas.addEventListener('pointerup', pressUp);
+  matchCanvas.addEventListener('pointercancel', pressCancel);
+  $('fs-btn').addEventListener('click', function () {
+    if (document.fullscreenElement) exitMatchFullscreen();
+    else enterMatchFullscreen();
+    setTimeout(resizeMatchCanvas, 120);
+  });
+  document.addEventListener('fullscreenchange', function () {
+    setTimeout(resizeMatchCanvas, 60);
+    if (match && !match.finished) drawMatchScene(null, performance.now() / 1000);
+  });
+  window.addEventListener('resize', function () {
+    resizeMatchCanvas();
+    if (match && !match.finished && !match.animating) drawMatchScene(null, performance.now() / 1000);
   });
   window.addEventListener('blur', pressCancel);
   document.addEventListener('visibilitychange', function () {
     if (!match || match.finished) return;
     if (document.hidden) {
-      /* Al ocultar, no dejamos una carga a medias colgando. */
-      if (match.phase === 'power' && match.charging) pressCancel();
+      /* Al ocultar, el reloj de la carrera se pausa: al volver sigue
+         donde estaba, sin regalar ni robar toques. */
+      if (match.phase === 'power' && match.runStart) match._hiddenAt = performance.now();
+      pressCancel();
     } else {
+      if (match.phase === 'power' && match.runStart && match._hiddenAt) {
+        var pausedFor = performance.now() - match._hiddenAt;
+        match.runStart += pausedFor;
+        match.runDeadline += pausedFor;
+        match.runTaps = match.runTaps.map(function (t) { return t + pausedFor; });
+        match._hiddenAt = 0;
+      }
       /* Al volver, rearma aguja y botón si estamos en fase de habilidad;
          si estábamos en vuelo, el fallback/watchdog lo completa. */
       if (match.phase === 'power' || match.phase === 'angle' || match.phase === 'stability') {
@@ -1985,6 +2651,15 @@
   document.addEventListener('keydown', function (e) {
     if ($('match').classList.contains('hidden')) return;
     if (e.code === 'Space' && !e.repeat) { e.preventDefault(); pressDown(e); }
+    if (match && match.phase === 'angle' && e.code.indexOf('Arrow') === 0) {
+      e.preventDefault();
+      if (e.code === 'ArrowUp') match.angle = Math.min(52, match.angle + 1);
+      if (e.code === 'ArrowDown') match.angle = Math.max(20, match.angle - 1);
+      if (e.code === 'ArrowLeft') match.aimOffset = Math.max(-12, match.aimOffset - 1);
+      if (e.code === 'ArrowRight') match.aimOffset = Math.min(12, match.aimOffset + 1);
+      $('meter-value').textContent = Math.round(match.angle) + '°';
+      drawMatchScene(null, performance.now() / 1000);
+    }
   });
   document.addEventListener('keyup', function (e) {
     if ($('match').classList.contains('hidden')) return;

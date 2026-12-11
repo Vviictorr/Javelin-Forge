@@ -610,3 +610,136 @@ pillado en la suelta de la jabalina y había que abandonar.
   excepción del vuelo). Capturas en `~/workspace/javelin-forge-capturas-v2-5/`.
 - **No probado**: tacto y vibración en el móvil real de Víctor ni
   instalación PWA.
+
+
+## v2.6 · Cartas por estadio, barrita de mejora, largo recorrido e inmersión
+
+Víctor jugó un buen rato la v2.5 y casi se pasó el juego en una tarde.
+Pidió partidas más inmersivas y divertidas, más estilo Clash Royale, una
+barrita para saber cuándo mejoran las cartas y cartas limitadas por el
+estadio, como las arenas de Clash Royale.
+
+### Progresión de largo recorrido (la estimación anterior falló)
+
+La curva v2.4/v2.5 daba el Olimpo en ~77 partidos de simulación. Nueva
+curva v2.6: umbrales de trofeos 0/90/260/560/1020/1680/2520/3700,
+trofeos por victoria 10–34 según liga y derrota que resta el 45 %
+(`trophyDelta`), recompensas de partido 70–620 monedas, sobres a
+150/450/1.200/3.000, copias para subir de nivel 2/4/8/15/25/40/65/100/150
+(409 copias para maxear una carta), coste de mejora mayor, fabricación
+15/40/90/160/260 fragmentos, piedad 18/60/120, pase con más XP por nivel
+y premium a 5.000 monedas, prestigio cada 1.500 trofeos. Simulación de
+carrera (victorias 72 % en Barro → 56 % en Olímpica): 16/29/50/66/84/94/118
+partidos por liga, 457 hasta el Olimpo ≈ 13 semanas a 5 partidos/día,
+6–7 a 10/día, ~3 semanas a 20/día. Nadie baja de liga por el cambio:
+`sanitizeState` respeta la división guardada y sube los trofeos a su suelo.
+
+### Cartas limitadas por estadio
+
+Cada carta tiene `unlockVenue` (0–6): 21/14/14/7/14/14/21 cartas de sobres
+por estadio. Comunes en el barrio, raras en municipal/universitaria,
+épicas en costa/nacional, legendarias en nacional/nocturno/olímpico y
+míticas solo en el olímpico. `openPack`/`openPackWithPity` solo dan cartas
+del estadio alcanzado o anteriores (la piedad espera si la rareza aún no
+está desbloqueada; nunca regala cartas futuras). Fabricación y recompensas
+de carta del pase también respetan el estadio; Leyendas Doradas siguen
+siendo recompensa especial de álbum/evento/pase. La colección enseña las
+bloqueadas en silueta con candado y su estadio, Sobres avisa de cuántas
+cartas nuevas desbloquea el siguiente estadio, y al subir de estadio en
+un partido se celebra con «¡Nuevas cartas en Estadio X!». Las cartas ya
+conseguidas de guardados antiguos se conservan aunque sean de estadio
+superior.
+
+### Barrita de mejora
+
+`upgradeProgress` en la lógica pura y barrita en cada carta y en su ficha:
+copias/needed, porcentaje, coste, «¡LISTA!» pulsante cuando se puede
+mejorar, aviso de cartas listas en los objetivos de Inicio, potencia
+antes → después y animación/confeti al mejorar.
+
+### Partidas más inmersivas
+
+VS con más ceremonia (equipos, frase del rival, liga), rival presente con
+bocadillo de reacción a cada tiro, el rival lanza en pantalla con su arco
+antes de revelar su marca, «¡TIRO DECISIVO!» en el último lanzamiento,
+público y confeti según la distancia, y pantalla de victoria/derrota con
+marcador y recompensas animadas. El watchdog anti-atasco de la v2.5 sigue
+cubriendo el turno del rival animado.
+
+### Pruebas v2.6
+
+Lógica pura en Node 26/26 (reparto por estadio, sobres limitados, piedad
+que respeta el estadio, fabricación bloqueada, barrita y mejora, guardado
+v2.5 compatible conservando cartas superiores y sin bajar de liga, copia
+ida y vuelta, simulación de carrera 457 partidos, techo de distancia).
+`node --check` en todo, servidor local 200 en los 8 archivos y partido
+completo en Chromium móvil (390×844) sin errores JS ni atascos, con el
+rival lanzando en pantalla. Capturas en
+`~/workspace/javelin-forge-capturas-v2-6/`.
+
+
+## v2.7 · Partido 3D a pantalla completa y nuevo gesto
+
+Víctor pidió: «Las partidas a pantalla completa y si puede ser en 3D con
+distinta jugabilidad mejor». Rama local `mejora-v2.7` sobre la v2.6, sin
+push ni fusión. Guardado compatible (campo opcional nuevo
+`tutorial3dDone`): nadie pierde progreso y las copias v2.6 importan.
+
+### Pantalla completa
+
+Al pulsar ¡JUGAR! se pide la pantalla completa real del navegador
+(`requestFullscreen` con el gesto del usuario); si no se concede (iOS,
+iframe, `file://`), el partido ocupa igualmente todo el viewport por CSS,
+sin barra inferior ni cabeceras. Marcador, viento, rival, medidor y botón
+de gesto van integrados sobre la escena. Botón ⛶ para salir/volver a
+pantalla completa, Abandonar siempre visible, y al volver a Inicio se sale
+de pantalla completa. Sin scroll ni zoom accidental (`touch-action:none`,
+viewport sin escala). Funciona en móvil vertical/apaisado y ordenador; el
+lienzo se redimensiona al girar o cambiar de tamaño (DPR máximo 2).
+
+### Escena 3D sin dependencias
+
+Proyección 3D en canvas escrita a mano (cámara con lookAt y recorte contra
+el plano cercano), sin WebGL ni librerías: pasillo con perspectiva y línea
+de falta, sector de caída con líneas y números cada 10 m, gradas laterales
+con público que salta según el tiro, focos, viento visible en partículas,
+paleta por estadio (noche con luna y estrellas, costa con mar, barrio de
+tierra…), atleta articulado que corre y apunta, trayectoria prevista con
+marca estimada al apuntar, y jabalina en vuelo con sombra, estela y cámara
+que la sigue desde el lateral con zoom al aterrizaje (tierra que salta).
+Si el render 3D fallara, se cae a la escena 2D anterior y el watchdog
+anti-atasco de la v2.5 sigue cubriendo vuelo y turno rival.
+
+### Jugabilidad distinta
+
+1. **Carrera**: tocar rápido y con ritmo durante 3,6 s en la escena o el
+   botón. `runPower` (lógica pura): 15 toques con ritmo ≈ 0,82 de potencia
+   (zona verde), 20+ > 0,92 y riesgo de pisar la línea, como cargar de más
+   antes; el ritmo errático penaliza.
+2. **Apunta**: arrastrar en la escena 3D mueve la trayectoria prevista
+   (arriba/abajo ángulo 20–52°, lados desvío lateral ±12°); soltar tras un
+   arrastre real (>24 px) fija. Un toque suelto no fija y los últimos
+   toques de la carrera no saltan la fase (gracia de entrada).
+3. **Suelta**: deslizar hacia arriba; `swipeStability` premia velocidad y
+   rectitud y penaliza el desvío al apuntar. Toque sin deslizar = suelta
+   floja válida (0,62), nunca atasco. Teclado: Espacio toca/fija/suelta,
+   flechas apuntan.
+Tutorial breve sobre la escena en la primera partida (`tutorial3dDone`).
+Las estadísticas de cartas, estadios y viento afectan igual que antes:
+el gesto solo produce los mismos power/angle/stability de `simulateThrow`.
+Equilibrio: buen gesto con equipo inicial ≈ 43,4 m (antes ~44,4 m), curva
+v2.6 intacta (~457 partidos al Olimpo).
+
+### Pruebas v2.7
+
+Lógica pura en Node 20/20 (carrera por toques/ritmo, apuntado acotado,
+suelta por deslizamiento, gesto completo y equilibrio, guardado/copia
+v2.6 compatibles, watchdog, curva y catálogo intactos). `node --check` en
+core/game/sw y servidor local 200 en los 8 archivos. Chromium real (CDP,
+móvil 390×844 táctil): partido completo de 3 rondas con el gesto nuevo
+(carrera a toques, arrastre para apuntar, deslizamiento para soltar),
+rival lanzando, resultado y otro partido, apaisado 844×390 y ordenador
+1280×800, sin errores JS ni atascos; el partido ocupó todo el viewport
+(844/844 y 390/390). La pantalla completa real no se concede en headless:
+pendiente de confirmar en el móvil de Víctor, junto al tacto del gesto.
+Capturas en `~/workspace/javelin-forge-capturas-v2-7/`.

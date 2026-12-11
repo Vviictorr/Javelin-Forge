@@ -1,4 +1,4 @@
-/* Javelin Forge v2.5 · lógica pura del juego (sin DOM).
+/* Javelin Forge v2.7 · lógica pura del juego (sin DOM).
    Se carga como script clásico en el navegador (window.JF) y en Node para
    las pruebas (module.exports). Sin dependencias: funciona en GitHub Pages,
    en el ZIP file:// y sin conexión. */
@@ -133,6 +133,14 @@
     'Placa de carbono', 'Pista mojada', 'Clavos de velocidad', 'Talón reforzado',
     'Pista mojada', 'Placa de carbono', 'Suela de bloqueo'];
 
+  /* Cartas limitadas por estadio (v2.6), como las arenas de Clash Royale:
+     cada carta se desbloquea en un estadio y los sobres solo dan cartas
+     del estadio alcanzado o anteriores. Por posición en el catálogo de
+     cada parte: comunes en el barrio, raras en municipal/universitaria,
+     épicas en costa/nacional, legendarias en nacional/nocturno/olímpico
+     y míticas solo en el olímpico. Al subir de estadio se desbloquean
+     cartas nuevas (21/14/14/7/14/14/21 por estadio). */
+  var UNLOCK_BY_INDEX = [0, 0, 1, 2, 3, 4, 5, 6, 6, 0, 1, 2, 4, 5, 6];
   var CARDS = [];
   var CARD_BY_ID = {};
   SLOTS.forEach(function (slot) {
@@ -140,6 +148,7 @@
       var card = {
         id: slot.id + '-' + i, slot: slot.id, name: row[0], rarity: row[1],
         set: SET_BY_INDEX[i] || 'origen', edition: null, inPacks: true,
+        unlockVenue: UNLOCK_BY_INDEX[i] || 0,
         kind: slot.id === 'zapatillas' ? SHOE_TYPES[i] : null,
         stats: { potencia: row[2], precision: row[3], aero: row[4], viento: row[5], control: row[6] }
       };
@@ -163,7 +172,7 @@
       id: 'leyenda-' + slot.id, slot: slot.id,
       name: slot.name + ' Leyenda Dorada', rarity: 4,
       kind: slot.id === 'zapatillas' ? 'Placa de carbono' : null,
-      set: 'leyendas', edition: 'dorada', inPacks: false,
+      set: 'leyendas', edition: 'dorada', inPacks: false, unlockVenue: 6,
       stats: { potencia: st[0], precision: st[1], aero: st[2], viento: st[3], control: st[4] }
     };
     card.power = STATS.reduce(function (s, k) { return s + card.stats[k]; }, 0);
@@ -171,8 +180,16 @@
   });
 
   var MAX_LEVEL = 10;
-  function copiesForLevel(level) { return level; } /* subir de nivel L a L+1 pide L copias */
-  function upgradeCost(card, level) { return Math.round(40 * RARITIES[card.rarity].mult * level); }
+  /* Copias para subir de nivel (v2.6, estilo Clash Royale): la barrita de
+     mejora enseña copias/needed y los niveles altos piden muchas copias,
+     así maxear una carta es objetivo de meses, no de una tarde. */
+  var COPIES_FOR_LEVEL = [2, 4, 8, 15, 25, 40, 65, 100, 150];
+  function copiesForLevel(level) {
+    return COPIES_FOR_LEVEL[Math.max(0, Math.min(COPIES_FOR_LEVEL.length - 1, level - 1))];
+  }
+  function upgradeCost(card, level) {
+    return Math.round(60 * RARITIES[card.rarity].mult * Math.pow(level, 1.35));
+  }
   function cardStatsAt(card, level) {
     var f = 1 + (level - 1) * 0.18;
     var out = {};
@@ -212,7 +229,9 @@
          vales de sobre, títulos, cosméticos y pase de temporada mensual */
       venueId: 'barrio', venueWins: {}, fragments: 0, packVouchers: {},
       titles: {}, equippedTitle: '', cosmetics: {},
-      pass: null, bestPassLevel: 0, passSummary: null
+      pass: null, bestPassLevel: 0, passSummary: null,
+      /* v2.7 (opcional): tutorial del gesto 3D a pantalla completa */
+      tutorial3dDone: false
     };
   }
   function sanitizeState(raw) {
@@ -240,6 +259,7 @@
     if (raw.missions && typeof raw.missions === 'object') s.missions = raw.missions;
     s.sound = raw.sound !== false;
     s.tutorialDone = !!raw.tutorialDone;
+    s.tutorial3dDone = !!raw.tutorial3dDone;
     s.lastPackDay = typeof raw.lastPackDay === 'string' ? raw.lastPackDay : '';
     s.freePackReady = raw.freePackReady !== false;
     if (isFinite(raw.pityEpic)) s.pityEpic = Math.max(0, Math.floor(raw.pityEpic));
@@ -485,34 +505,64 @@
 
   /* ---------------- Sobres ---------------- */
   var PACKS = [
-    { id: 'bronce', name: 'Sobre Bronce', cost: 100, cards: 3, odds: [0.78, 0.19, 0.028, 0.002, 0], color: '#c98a4b' },
-    { id: 'plata',  name: 'Sobre Plata',  cost: 300, cards: 3, odds: [0.52, 0.36, 0.105, 0.014, 0.001], color: '#cfd8e3' },
-    { id: 'oro',    name: 'Sobre Oro',    cost: 800, cards: 4, odds: [0.28, 0.42, 0.24, 0.05, 0.01], color: '#ffd24a' },
-    { id: 'olimpico', name: 'Sobre Olímpico', cost: 2000, cards: 5, odds: [0.05, 0.35, 0.405, 0.16, 0.035], color: '#ff4d6d' }
+    { id: 'bronce', name: 'Sobre Bronce', cost: 150, cards: 3, odds: [0.80, 0.185, 0.014, 0.001, 0], color: '#c98a4b' },
+    { id: 'plata',  name: 'Sobre Plata',  cost: 450, cards: 3, odds: [0.55, 0.36, 0.082, 0.007, 0.001], color: '#cfd8e3' },
+    { id: 'oro',    name: 'Sobre Oro',    cost: 1200, cards: 4, odds: [0.30, 0.44, 0.215, 0.04, 0.005], color: '#ffd24a' },
+    { id: 'olimpico', name: 'Sobre Olímpico', cost: 3000, cards: 5, odds: [0.08, 0.38, 0.39, 0.13, 0.02], color: '#ff4d6d' }
   ];
   function rollRarity(odds, rng) {
     var r = (rng || Math.random)(), acc = 0;
     for (var i = 0; i < odds.length; i++) { acc += odds[i]; if (r < acc) return i; }
     return 0;
   }
-  function openPack(pack, rng) {
+  /* Estadio alcanzado (índice 0..6): el mejor estadio desbloqueado por
+     liga o récord. Las cartas de estadios futuros no salen en sobres. */
+  function currentArena(state) {
+    if (!state) return VENUES.length - 1;
+    var arena = 0;
+    VENUES.forEach(function (v, i) { if (venueUnlocked(state, v)) arena = i; });
+    return arena;
+  }
+  function cardUnlocked(state, card) {
+    if (!card) return false;
+    if (state && state.owned && state.owned[card.id]) return true; /* ya la tienes: se conserva */
+    return (card.unlockVenue || 0) <= currentArena(state);
+  }
+  function cardsUnlockedAt(venueIndex) {
+    return CARDS.filter(function (c) { return c.inPacks !== false && c.unlockVenue === venueIndex; });
+  }
+  function packPool(rarity, arena) {
+    var r = rarity;
+    while (r > 0) {
+      var pool = CARDS.filter(function (c) {
+        return c.rarity === r && c.inPacks !== false && (c.unlockVenue || 0) <= arena;
+      });
+      if (pool.length) return pool;
+      r -= 1; /* rareza aún no desbloqueada en tu estadio: baja a la anterior */
+    }
+    return CARDS.filter(function (c) {
+      return c.rarity === 0 && c.inPacks !== false && (c.unlockVenue || 0) <= arena;
+    });
+  }
+  function openPack(pack, rng, state) {
     rng = rng || Math.random;
+    var arena = state ? currentArena(state) : VENUES.length - 1;
     var out = [];
     for (var i = 0; i < pack.cards; i++) {
       var rarity = rollRarity(pack.odds, rng);
-      var pool = CARDS.filter(function (c) { return c.rarity === rarity && c.inPacks !== false; });
+      var pool = packPool(rarity, arena);
       out.push(pool[Math.floor(rng() * pool.length)].id);
     }
     return out;
   }
-  var PITY_EPIC = 12, PITY_LEGENDARY = 40, PITY_MYTHIC = 80;
+  var PITY_EPIC = 18, PITY_LEGENDARY = 60, PITY_MYTHIC = 120;
   /* Abre un sobre respetando la piedad guardada en el estado: si llevas
      muchos sobres sin épica (o sin legendaria), la última carta sube de
      rareza. Así la primera épica llega pronto y nunca hay sequías eternas,
      pero la mítica sigue siendo un golpe de suerte. */
   function openPackWithPity(state, pack, rng) {
     rng = rng || Math.random;
-    var ids = openPack(pack, rng);
+    var ids = openPack(pack, rng, state);
     var best = Math.max.apply(null, ids.map(function (id) { return CARD_BY_ID[id].rarity; }));
     state.pityEpic = best >= 2 ? 0 : (state.pityEpic || 0) + 1;
     state.pityLegendary = best >= 3 ? 0 : (state.pityLegendary || 0) + 1;
@@ -522,11 +572,17 @@
     else if (state.pityLegendary >= PITY_LEGENDARY) floor = 3;
     else if (state.pityEpic >= PITY_EPIC) floor = 2;
     if (floor > best) {
-      var pool = CARDS.filter(function (c) { return c.rarity === floor && c.inPacks !== false; });
-      ids[ids.length - 1] = pool[Math.floor(rng() * pool.length)].id;
-      state.pityEpic = 0;
-      if (floor >= 3) state.pityLegendary = 0;
-      if (floor >= 4) state.pityMythic = 0;
+      var pool = packPool(floor, currentArena(state));
+      /* Si tu estadio aún no desbloquea esa rareza, la piedad espera:
+         no se regalan cartas de estadios futuros. */
+      if (pool.length && pool[0].rarity === floor) {
+        ids[ids.length - 1] = pool[Math.floor(rng() * pool.length)].id;
+      } else floor = best;
+      if (floor > best) {
+        state.pityEpic = 0;
+        if (floor >= 3) state.pityLegendary = 0;
+        if (floor >= 4) state.pityMythic = 0;
+      }
     }
     return ids;
   }
@@ -571,6 +627,30 @@
     if (state.coins < cost) return { ok: false, reason: 'coins', need: need, cost: cost };
     return { ok: true, need: need, cost: cost };
   }
+  /* Barrita de mejora (v2.6): progreso de copias hacia el siguiente nivel. */
+  function upgradeProgress(state, id) {
+    var o = state.owned[id], card = CARD_BY_ID[id];
+    if (!o || !card) return null;
+    var maxed = o.level >= MAX_LEVEL;
+    var need = maxed ? 0 : copiesForLevel(o.level);
+    var cost = maxed ? 0 : upgradeCost(card, o.level);
+    var check = canUpgrade(state, id);
+    return {
+      level: o.level, maxLevel: MAX_LEVEL, copies: o.copies, need: need,
+      pct: maxed ? 100 : Math.min(100, Math.round(o.copies / need * 100)),
+      cost: cost, maxed: maxed,
+      copiesReady: !maxed && o.copies >= need,
+      ready: check.ok, reason: check.reason || null,
+      missingCopies: maxed ? 0 : Math.max(0, need - o.copies),
+      powerNow: cardPowerAt(card, o.level),
+      powerNext: maxed ? cardPowerAt(card, o.level) : cardPowerAt(card, o.level + 1)
+    };
+  }
+  function readyToUpgrade(state) {
+    return CARDS.filter(function (c) {
+      return state.owned[c.id] && canUpgrade(state, c.id).ok;
+    }).map(function (c) { return c.id; });
+  }
   function upgradeCard(state, id) {
     var check = canUpgrade(state, id);
     if (!check.ok) return check;
@@ -584,14 +664,14 @@
 
   /* ---------------- Ligas y rivales ---------------- */
   var DIVISIONS = [
-    { name: 'Liga de Barro',    icon: 'medalla', color: '#a9744f', aiMin: 32, aiMax: 45, reward: 120, trophies: 12 },
-    { name: 'Liga de Bronce',   icon: 'medalla', color: '#c98a4b', aiMin: 42, aiMax: 53, reward: 170, trophies: 16 },
-    { name: 'Liga de Plata',    icon: 'medalla', color: '#cfd8e3', aiMin: 46, aiMax: 56, reward: 240, trophies: 20 },
-    { name: 'Liga de Oro',      icon: 'medalla', color: '#ffd24a', aiMin: 52, aiMax: 63, reward: 340, trophies: 26 },
-    { name: 'Liga Élite',       icon: 'diamante', color: '#7dd7f0', aiMin: 55, aiMax: 66, reward: 480, trophies: 34 },
-    { name: 'Liga Mundial',     icon: 'globo', color: '#4aa8ff', aiMin: 60, aiMax: 71, reward: 680, trophies: 44 },
-    { name: 'Liga Olímpica',    icon: 'medalla', color: '#ff8a3d', aiMin: 64, aiMax: 75, reward: 950, trophies: 56 },
-    { name: 'Liga del Olimpo',  icon: 'rayo', color: '#ff4d6d', aiMin: 74, aiMax: 88, reward: 1400, trophies: 72 }
+    { name: 'Liga de Barro',    icon: 'medalla', color: '#a9744f', aiMin: 32, aiMax: 45, reward: 70, trophies: 10 },
+    { name: 'Liga de Bronce',   icon: 'medalla', color: '#c98a4b', aiMin: 42, aiMax: 53, reward: 95, trophies: 12 },
+    { name: 'Liga de Plata',    icon: 'medalla', color: '#cfd8e3', aiMin: 46, aiMax: 56, reward: 130, trophies: 14 },
+    { name: 'Liga de Oro',      icon: 'medalla', color: '#ffd24a', aiMin: 52, aiMax: 63, reward: 180, trophies: 17 },
+    { name: 'Liga Élite',       icon: 'diamante', color: '#7dd7f0', aiMin: 55, aiMax: 66, reward: 250, trophies: 20 },
+    { name: 'Liga Mundial',     icon: 'globo', color: '#4aa8ff', aiMin: 60, aiMax: 71, reward: 340, trophies: 24 },
+    { name: 'Liga Olímpica',    icon: 'medalla', color: '#ff8a3d', aiMin: 64, aiMax: 75, reward: 460, trophies: 28 },
+    { name: 'Liga del Olimpo',  icon: 'rayo', color: '#ff4d6d', aiMin: 74, aiMax: 88, reward: 620, trophies: 34 }
   ];
   var RIVAL_NAMES = ['Nico', 'Bruno', 'Kiko', 'Dani', 'Rubén', 'Marco', 'Iker', 'Hugo',
     'Leo', 'Álex', 'Sergio', 'Pablo', 'Iván', 'Raúl', 'Óscar', 'Víctor', 'Andrés', 'Mario',
@@ -644,16 +724,28 @@
     if (style.id === 'finalista' && round === 0) dist *= 0.94;
     return { distance: Math.round(dist * 100) / 100, foul: null };
   }
-  /* Trofeos acumulados para cada división (v2.4, recorrido de semanas):
-     con un 50 % de victorias hacen falta unos 15 partidos por liga y unos
-     110 en total hasta el Olimpo si el equipo acompaña. Perder resta 3. */
-  var DIVISION_TROPHIES = [0, 60, 160, 300, 470, 690, 960, 1300];
+  /* Trofeos acumulados para cada división (v2.6, largo recorrido de
+     verdad): la curva v2.4 se pasaba en una tarde (~77 partidos al
+     Olimpo en simulación). Ahora ganar da los trofeos de la liga y perder
+     resta el 45 % (ver trophyDelta). Simulación de carrera completa con
+     victorias del 72 % en Barro bajando al 56 % en Olímpica: unos 457
+     partidos hasta el Olimpo (16/29/50/66/84/94/118 por liga), es decir
+     ~13 semanas a 5 partidos/día, ~6-7 a 10/día y ~3 semanas jugando
+     20/día. Nadie baja de liga por el cambio: sanitizeState respeta la
+     división guardada y sube los trofeos a su suelo. */
+  var DIVISION_TROPHIES = [0, 90, 260, 560, 1020, 1680, 2520, 3700];
+  function trophyDelta(division, result) {
+    var d = DIVISIONS[Math.max(0, Math.min(DIVISIONS.length - 1, division))];
+    if (result === 'win') return d.trophies;
+    if (result === 'loss') return -Math.ceil(d.trophies * 0.45);
+    return 0;
+  }
   function trophiesForDivision(div) {
     return DIVISION_TROPHIES[Math.max(0, Math.min(DIVISION_TROPHIES.length - 1, div))];
   }
   /* Prestigio tras el Olimpo: cada 500 trofeos extra, un nivel de prestigio
      con premio en monedas al alcanzarlo. La colección nunca se borra. */
-  var PRESTIGE_STEP = 500;
+  var PRESTIGE_STEP = 1500;
   function prestigeForTrophies(trophies) {
     var base = DIVISION_TROPHIES[DIVISION_TROPHIES.length - 1];
     return trophies > base ? Math.floor((trophies - base) / PRESTIGE_STEP) : 0;
@@ -712,7 +804,7 @@
     return {
       modeId: modeId,
       target: modeId === 'diana' ? Math.round(((d.aiMin + d.aiMax) / 2) * 2) / 2 : null,
-      bonus: 250 + (division || 0) * 80
+      bonus: 180 + (division || 0) * 60
     };
   }
 
@@ -1055,7 +1147,7 @@
     var ev = WEEKLY_EVENTS[(num - 1) % WEEKLY_EVENTS.length];
     return { id: ev.id, name: ev.name, icon: ev.icon, modeId: ev.modeId,
       desc: ev.desc, week: wk, goalWins: EVENT_GOAL_WINS,
-      rewardMult: 1.5, coinReward: 600 + (division || 0) * 150 };
+      rewardMult: 1.5, coinReward: 400 + (division || 0) * 100 };
   }
   /* Deja el progreso del evento en la semana actual (reinicia al cambiar). */
   function ensureEventState(state, date) {
@@ -1096,22 +1188,22 @@
       unlockDivision: 0, unlockRecord: 0, windScale: 0.6, foulMult: 0.85, rewardMult: 1,
       surface: 'tierra', desc: 'Donde empezaste. Viento flojo y la tierra frena el bloqueo: menos faltas.' },
     { id: 'municipal', name: 'Estadio municipal', short: 'Municipal',
-      unlockDivision: 1, unlockRecord: 48, windScale: 1, foulMult: 1, rewardMult: 1.05,
+      unlockDivision: 1, unlockRecord: 52, windScale: 1, foulMult: 1, rewardMult: 1.05,
       surface: 'sintetica', desc: 'Pista sintética y grada pequeña. Condiciones normales, premio +5 %.' },
     { id: 'universitaria', name: 'Pista universitaria', short: 'Universitaria',
-      unlockDivision: 2, unlockRecord: 55, windScale: 0.9, foulMult: 1, rewardMult: 1.1,
+      unlockDivision: 2, unlockRecord: 60, windScale: 0.9, foulMult: 1, rewardMult: 1.1,
       surface: 'sintetica', desc: 'Pista rápida entre facultades. Viento algo más flojo, premio +10 %.' },
     { id: 'costa', name: 'Estadio de la costa', short: 'Costa',
-      unlockDivision: 3, unlockRecord: 60, windScale: 1.5, foulMult: 1, rewardMult: 1.2,
+      unlockDivision: 3, unlockRecord: 66, windScale: 1.5, foulMult: 1, rewardMult: 1.2,
       surface: 'sintetica', desc: 'Brisa marina fuerte: el viento manda. Premio +20 % si lo domas.' },
     { id: 'nacional', name: 'Estadio nacional', short: 'Nacional',
-      unlockDivision: 4, unlockRecord: 68, windScale: 0.8, foulMult: 1, rewardMult: 1.15,
+      unlockDivision: 4, unlockRecord: 72, windScale: 0.8, foulMult: 1, rewardMult: 1.15,
       surface: 'sintetica', desc: 'Grada grande y ambiente de campeonato. Premio +15 %.' },
     { id: 'nocturno', name: 'Estadio nocturno', short: 'Nocturno',
-      unlockDivision: 5, unlockRecord: 74, windScale: 0.7, foulMult: 0.95, rewardMult: 1.25,
+      unlockDivision: 5, unlockRecord: 78, windScale: 0.7, foulMult: 0.95, rewardMult: 1.25,
       surface: 'sintetica', desc: 'Finales bajo los focos, aire quieto. Premio +25 %.' },
     { id: 'olimpico', name: 'Estadio olímpico', short: 'Olímpico',
-      unlockDivision: 6, unlockRecord: 80, windScale: 0.85, foulMult: 1, rewardMult: 1.3,
+      unlockDivision: 6, unlockRecord: 84, windScale: 0.85, foulMult: 1, rewardMult: 1.3,
       surface: 'sintetica', desc: 'El escenario grande. Premio +30 % y la mejor grada del juego.' }
   ];
   var VENUE_BY_ID = {};
@@ -1145,7 +1237,7 @@
      fabricas la carta concreta que te falta (las Leyendas Doradas no): así
      completar la colección es cuestión de meses, no de suerte infinita. */
   var FRAGMENTS_PER_COPY = [1, 2, 4, 7, 12];
-  var CRAFT_COST = [8, 20, 45, 75, 120];
+  var CRAFT_COST = [15, 40, 90, 160, 260];
   function craftCost(card) {
     return !card || card.edition === 'dorada' ? null : CRAFT_COST[card.rarity];
   }
@@ -1154,6 +1246,9 @@
     if (!card || state.owned[id]) return { ok: false, reason: 'owned' };
     var cost = craftCost(card);
     if (cost == null) return { ok: false, reason: 'legend' };
+    if (!cardUnlocked(state, card)) {
+      return { ok: false, reason: 'locked', cost: cost, unlockVenue: card.unlockVenue };
+    }
     if ((state.fragments || 0) < cost) return { ok: false, reason: 'fragments', cost: cost };
     return { ok: true, cost: cost };
   }
@@ -1191,10 +1286,10 @@
      monedas ganadas jugando (nunca dinero real). Al cambiar de mes, las
      recompensas ganadas sin cobrar se cobran solas y queda un resumen. */
   var PASS_LEVELS = 30;
-  var PASS_PREMIUM_COST = 3000;
+  var PASS_PREMIUM_COST = 5000;
   var PASS_XP = { match: 50, win: 50, mission: 40, eventWin: 60, pack: 10, daily: 20,
     weeklyMission: 150 };
-  function passXpForLevel(level) { return 90 + (level - 1) * 12; } /* nivel 1..30 */
+  function passXpForLevel(level) { return 140 + (level - 1) * 20; } /* nivel 1..30, v2.6: ~25 días a ritmo regular */
   var PASS_XP_TOTAL = 0;
   for (var _pl = 1; _pl <= PASS_LEVELS; _pl++) PASS_XP_TOTAL += passXpForLevel(_pl);
   function passLevel(xp) {
@@ -1279,7 +1374,8 @@
     }
     if (reward.type === 'card') {
       var missing = CARDS.filter(function (c) {
-        return c.rarity === reward.rarity && c.inPacks !== false && !state.owned[c.id];
+        return c.rarity === reward.rarity && c.inPacks !== false && !state.owned[c.id] &&
+          cardUnlocked(state, c);
       });
       if (missing.length) {
         var card = missing[Math.floor(rng() * missing.length)];
@@ -1459,9 +1555,68 @@
     return 'none';
   }
 
+
+  /* ---------------- Gesto de lanzamiento 3D (v2.7) ----------------
+     Jugabilidad distinta a pantalla completa: 1) carrera tocando rápido y
+     con ritmo, 2) apuntar arrastrando en la escena 3D, 3) suelta con un
+     deslizamiento hacia arriba. Estas funciones puras traducen el gesto a
+     los mismos power/angle/stability de simulateThrow, calibradas para que
+     un buen gesto dé lo mismo que un buen tiro del sistema anterior
+     (potencia ~0,8, suelta ~0,9) y pasarse de ritmo arriesgue la línea. */
+  function runPower(tapTimesMs, windowMs) {
+    var taps = Array.isArray(tapTimesMs)
+      ? tapTimesMs.filter(function (t) { return typeof t === 'number' && isFinite(t); }).slice().sort(function (a, b) { return a - b; })
+      : [];
+    if (!taps.length) return { power: 0.3, taps: 0, rhythm: 0 };
+    var intervals = [];
+    for (var i = 1; i < taps.length; i++) intervals.push(taps[i] - taps[i - 1]);
+    var rhythm = 0;
+    if (intervals.length >= 3) {
+      var mean = intervals.reduce(function (a, b) { return a + b; }, 0) / intervals.length;
+      var variance = intervals.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / intervals.length;
+      var cv = mean > 0 ? Math.sqrt(variance) / mean : 1;
+      rhythm = Math.max(0, Math.min(1, 1 - cv * 1.6));
+    }
+    /* 15 toques con ritmo en la ventana = potencia ~0,81 (zona verde);
+       20+ = >0,95 y riesgo de pisar la línea, como cargar de más antes. */
+    var power = clamp01(0.30 + taps.length * 0.03 + rhythm * 0.07);
+    return { power: Math.round(power * 1000) / 1000, taps: taps.length,
+      rhythm: Math.round(rhythm * 100) / 100 };
+  }
+  /* Arrastrar en la escena: dy hacia arriba sube el ángulo, dx desvía la
+     puntería lateral (grados). Todo acotado a rangos jugables. */
+  function aimFromDrag(startAngle, startOffset, dxPx, dyPx) {
+    var angle = (isFinite(startAngle) ? startAngle : 38) - (isFinite(dyPx) ? dyPx : 0) * 0.09;
+    var offset = (isFinite(startOffset) ? startOffset : 0) + (isFinite(dxPx) ? dxPx : 0) * 0.03;
+    return {
+      angle: Math.round(Math.max(20, Math.min(52, angle)) * 10) / 10,
+      offset: Math.round(Math.max(-12, Math.min(12, offset)) * 10) / 10
+    };
+  }
+  /* Deslizamiento de suelta: velocidad (px/ms) y rectitud 0..1. Un gesto
+     rápido y recto da suelta limpia; torcido o lento, inestable. La
+     desviación lateral al apuntar también resta. */
+  function swipeStability(velocityPxMs, straightness, aimOffsetDeg) {
+    var v = isFinite(velocityPxMs) ? Math.max(0, velocityPxMs) : 0;
+    var straight = clamp01(straightness == null ? 0.7 : straightness);
+    var speed = clamp01((v - 0.3) / 1.7);
+    var offsetPenalty = Math.min(0.25, Math.abs(isFinite(aimOffsetDeg) ? aimOffsetDeg : 0) * 0.02);
+    return Math.round(clamp01(0.35 + 0.65 * (0.55 * speed + 0.45 * straight) - offsetPenalty) * 1000) / 1000;
+  }
+  /* Gesto completo -> entrada de simulateThrow (sin estadísticas). */
+  function gestureThrow(g) {
+    g = g || {};
+    var run = runPower(g.tapTimesMs, g.windowMs);
+    return {
+      power: run.power, taps: run.taps, rhythm: run.rhythm,
+      angle: Math.max(20, Math.min(52, isFinite(g.angle) ? g.angle : 38)),
+      stability: swipeStability(g.swipeVelocity, g.swipeStraightness, g.aimOffset)
+    };
+  }
+
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '2.5', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '2.7', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;
@@ -1488,6 +1643,10 @@
     dianaTarget: dianaTarget, dianaScore: dianaScore, windForMode: windForMode,
     dailyChallenge: dailyChallenge,
     canUpgrade: canUpgrade, upgradeCard: upgradeCard, sellValue: sellValue,
+    COPIES_FOR_LEVEL: COPIES_FOR_LEVEL, upgradeProgress: upgradeProgress,
+    readyToUpgrade: readyToUpgrade, UNLOCK_BY_INDEX: UNLOCK_BY_INDEX,
+    currentArena: currentArena, cardUnlocked: cardUnlocked,
+    cardsUnlockedAt: cardsUnlockedAt, packPool: packPool, trophyDelta: trophyDelta,
     grantCard: grantCard, nextLegendCard: nextLegendCard, toggleFavorite: toggleFavorite,
     setAlbum: setAlbum, setsCompleted: setsCompleted, claimSetReward: claimSetReward,
     filterCards: filterCards,
@@ -1522,6 +1681,8 @@
     recordPassActivity: recordPassActivity, claimPassWeekly: claimPassWeekly,
     THROW_PHASES: THROW_PHASES, THROW_DEADLINES: THROW_DEADLINES,
     nextThrowPhase: nextThrowPhase, throwWatchdog: throwWatchdog,
+    runPower: runPower, aimFromDrag: aimFromDrag,
+    swipeStability: swipeStability, gestureThrow: gestureThrow,
     exportBackup: exportBackup, importBackup: importBackup
   };
   global.JF = api;

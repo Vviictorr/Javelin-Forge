@@ -6,7 +6,14 @@
 <meta name="theme-color" content="#0d1330">
 <meta name="description" content="Javelin Forge: forja tu jabalina con cartas y bate tu récord de lanzamiento.">
 <title>Javelin Forge · Cartas y lanzamiento de jabalina</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔱</text></svg>">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Javelin Forge">
+<script src="app-core.js"></script>
 <style>
 :root{--bg:#0d1330;--p:#162049;--t:#eef2ff;--m:#93a1d1;--a:#ffd24a;--g:#3ddc97;--c0:#9aa6c7;--c1:#4aa8ff;--c2:#b66dff;--c3:#ffb020}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
@@ -53,6 +60,10 @@ canvas{display:block;width:100%;height:min(46vh,430px)}
 nav{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0a1029;border-top:1px solid #222c55}
 nav button{flex:1;padding:10px 4px;border:0;border-radius:12px;background:transparent;color:var(--m);font:800 14px system-ui;cursor:pointer}
 nav button.on{background:#222f66;color:var(--t)}
+#tools{display:flex;align-items:center;gap:8px;padding:6px 12px;background:#0a1029;border-top:1px solid #222c55;font-size:12px;color:var(--m)}
+#tools span{flex:1}
+#tools button{border:1px solid #2b3868;border-radius:10px;background:#162049;color:var(--t);padding:7px 10px;font:800 12px system-ui;cursor:pointer}
+#tools button:disabled{opacity:.55;cursor:default}
 #modal{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:14px;background:#000b}
 .pn{width:100%;max-width:600px;max-height:92vh;overflow:auto;text-align:center;background:var(--p);border:1px solid #3a4a8a;border-radius:20px;padding:18px}
 .pn h2{margin:0 0 8px}.pn .grid{margin:10px 0}.pn .btn{margin-top:8px}.big2{font:900 44px system-ui;color:var(--a)}
@@ -74,6 +85,7 @@ nav button.on{background:#222f66;color:var(--t)}
 <section id="v-deck" hidden></section>
 <section id="v-chest" hidden></section>
 </main>
+<div id="tools"><span id="app-version-label">Javelin Forge v1 · 11 dic 2026</span><button id="install-btn" type="button">📲 Instalar app</button><button id="backup-btn" type="button">💾 Copia</button></div>
 <nav><button data-v="play">🎯 Lanzar</button><button data-v="deck">🃏 Mazo</button><button data-v="chest">🎁 Cofres</button></nav>
 <div id="modal" hidden></div>
 <script>
@@ -188,12 +200,60 @@ let last=0;function loop(ts){const dt=Math.min(.05,(ts-last)/1e3||0);last=ts;if(
 $('#v-play').onpointerdown=e=>{e.preventDefault();act()};
 addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='Enter')&&!e.repeat&&!$('#v-play').hidden&&$('#modal').hidden){e.preventDefault();act()}});
 
-/* ---------- Navegación ---------- */
-function show(v){document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
+/* ---------- Navegación (persistida: al recargar sigues donde estabas) ---------- */
+let curView='play';
+function saveNav(){try{localStorage.setItem(JavelinCore.NAV_KEY,JavelinCore.serializeNavState(curView))}catch(e){}}
+function show(v){if(!JavelinCore.isValidView(v))v='play';curView=v;saveNav();
+document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
 document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
 if(v==='deck')deck();if(v==='chest')chestView();if(v==='play'){fit();if(['run','angle','rel'].includes(G.ph))newThrow()}}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-hud();show('play');newThrow();requestAnimationFrame(loop);
+addEventListener('pagehide',()=>{saveNav();save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){saveNav();save()}});
+
+/* ---------- Instalar como app (sin barra del navegador) ---------- */
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: minimal-ui)').matches||navigator.standalone===true;
+function installState(){return JavelinCore.getInstallState({standalone:standalone(),hasPrompt:!!window.__jfInstallPrompt,protocol:location.protocol})}
+function paintInstall(){const b=$('#install-btn'),s=installState();
+b.textContent=s==='installed'?'✅ App instalada':'📲 Instalar app';b.disabled=s==='installed'}
+document.addEventListener('jf-install-ready',paintInstall);
+document.addEventListener('jf-installed',paintInstall);
+$('#install-btn').onclick=async()=>{const s=installState();
+if(s==='ready'){const p=window.__jfInstallPrompt;window.__jfInstallPrompt=null;await p.prompt();paintInstall();return}
+modal(s==='file'
+?`<h2>Instalar Javelin Forge</h2><p class="hint">Desde el archivo local no se puede instalar. Abre el enlace web de la app en Chrome y pulsa «Instalar app».</p>`
+:`<h2>Instalar Javelin Forge</h2><p class="hint">En el menú del navegador elige <b>«Instalar app»</b>, no «Añadir a pantalla de inicio»: esa opción solo crea un acceso directo que se sigue abriendo en el navegador, con su barra. Si ya tienes un acceso directo viejo, bórralo antes y vuelve a instalar. Si Brave te sigue enseñando su interfaz, prueba con Chrome.</p>`)};
+
+/* ---------- Copia de seguridad (todo tu progreso) ---------- */
+$('#backup-btn').onclick=()=>{const m=$('#modal');
+m.innerHTML=`<div class="pn"><h2>Copia de seguridad</h2>
+<p class="hint">Guarda todo tu progreso: monedas, cartas, jabalina equipada, récord y cofre. Importar sustituye el progreso actual por el de la copia.</p>
+<button class="btn" id="bk-exp">Exportar copia</button>
+<button class="btn" id="bk-imp">Importar copia</button>
+<input type="file" id="bk-file" accept="application/json,.json" hidden>
+<p class="hint" id="bk-msg"></p>
+<button class="btn" id="ok">Continuar</button></div>`;m.hidden=false;
+$('#ok').onclick=()=>m.hidden=true;
+$('#bk-exp').onclick=()=>{const blob=new Blob([JSON.stringify(JavelinCore.makeBackup(S),null,2)],{type:'application/json'});
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='javelin-forge-copia.json';a.click();
+setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('#bk-msg').textContent='Copia exportada.'};
+$('#bk-imp').onclick=()=>$('#bk-file').click();
+$('#bk-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+try{const r=JavelinCore.validateBackup(JSON.parse(await f.text()));
+if(!r.ok){$('#bk-msg').textContent=r.error;return}
+S=r.data;save();hud();show(curView);$('#bk-msg').textContent='Copia importada: progreso restaurado.'}
+catch(err){$('#bk-msg').textContent='Ese archivo no es una copia válida de Javelin Forge.'}}};
+
+/* ---------- Service worker: actualización real, sin versión vieja pegada ---------- */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+const hadController=!!navigator.serviceWorker.controller;let reloaded=false;
+navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloaded){reloaded=true;location.reload()}});
+navigator.serviceWorker.register('./sw.js').then(reg=>{reg.update();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update()})}).catch(()=>{})}
+
+hud();paintInstall();
+show(JavelinCore.parseNavState((()=>{try{return localStorage.getItem(JavelinCore.NAV_KEY)}catch(e){return null}})()).view);
+newThrow();requestAnimationFrame(loop);
 </script>
 </body>
 </html>

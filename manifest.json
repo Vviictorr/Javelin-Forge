@@ -1,5 +1,5 @@
 {
-  "background_color": "#10151f",
+  "background_color": "#1b2a6b",
   "categories": [
     "games",
     "sports"
@@ -39,5 +39,5 @@
   "scope": "./",
   "short_name": "Javelin Forge",
   "start_url": "./index.html",
-  "theme_color": "#10151f"
+  "theme_color": "#1b2a6b"
 }

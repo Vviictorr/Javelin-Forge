@@ -1,4 +1,4 @@
-/* Javelin Forge v2.4 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v2.5 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -607,7 +607,7 @@
     });
     $('mode-desc').textContent = mode.desc +
       (mode.rewardMult > 1 ? ' Premio ×' + String(mode.rewardMult).replace('.', ',') + '.' : '');
-    $('play-btn').textContent = '' + (selectedMode === 'liga' ? 'Jugar partido' : mode.name);
+    $('play-btn').textContent = selectedMode === 'liga' ? '¡JUGAR!' : '¡JUGAR · ' + mode.name.toUpperCase() + '!';
     /* Reto del día */
     var daily = JF.dailyChallenge(JF.dayKey(), state.division);
     var dailyModeObj = JF.modeById(daily.modeId);
@@ -1285,6 +1285,43 @@
   /* ---------- Partido ---------- */
   var match = null;
   var rafId = null;
+  var matchSeq = 0;
+  var matchTimers = [];
+  var watchdogId = null;
+  /* Temporizadores del partido con token: si abandonas o empieza otro
+     partido, los callbacks viejos no resucitan nada. */
+  function matchTimeout(fn, ms) {
+    var token = match ? match.token : 0;
+    var id = setTimeout(function () {
+      if (!match || match.token !== token || match.finished) return;
+      fn();
+    }, ms);
+    matchTimers.push(id);
+    return id;
+  }
+  function clearMatchTimers() {
+    matchTimers.forEach(clearTimeout); matchTimers = [];
+    if (watchdogId) { clearInterval(watchdogId); watchdogId = null; }
+  }
+  /* Watchdog anti-atasco (v2.5): cada 500 ms pregunta a la lógica pura si
+     el flujo lleva demasiado en vuelo/turno rival o si el botón quedó
+     deshabilitado en fase de habilidad, y recupera sin abandonar. */
+  function startWatchdog() {
+    if (watchdogId) clearInterval(watchdogId);
+    watchdogId = setInterval(function () {
+      if (!match || match.finished) { clearInterval(watchdogId); watchdogId = null; return; }
+      var action = JF.throwWatchdog({
+        phase: match.phase, phaseSince: match.phaseSince,
+        animating: match.animating, buttonDisabled: $('throw-btn').disabled,
+        finished: match.finished
+      }, Date.now());
+      if (action === 'complete-flight' && match.flightDone) match.flightDone();
+      else if (action === 'complete-rival' && match.rivalDone) match.rivalDone();
+      else if (action === 'rearm-button') {
+        match.animating = false; $('throw-btn').disabled = false; startNeedle();
+      }
+    }, 500);
+  }
   function newWind() {
     return JF.venueWind(match ? match.venue : JF.currentVenue(state),
       match ? match.modeId : 'liga');
@@ -1306,15 +1343,34 @@
       target: mode.id === 'diana'
         ? (daily && daily.target ? daily.target : JF.dianaTarget(state.division)) : null,
       daily: daily || null, event: ev, bestResult: null, excitement: 0.25,
-      prestigeBefore: JF.prestigeForTrophies(state.trophies)
+      prestigeBefore: JF.prestigeForTrophies(state.trophies),
+      token: ++matchSeq, phaseSince: Date.now(), flightDone: null, rivalDone: null
     };
+    clearMatchTimers();
     $('match').classList.remove('hidden');
     document.body.classList.add('match-open');
     $('score-rival-name').textContent = rival.name;
     updateScore();
     setPhase('power');
     drawMatchScene(null, 0);
+    showVsSplash();
+    startWatchdog();
     sfx.click();
+  }
+  /* Sorpresa v2.5: pantalla VS al empezar, como en los juegos de móvil.
+     Se va sola y nunca bloquea el lanzamiento. */
+  function showVsSplash() {
+    var vs = $('vs-splash');
+    if (!vs || !match) return;
+    $('vs-you').textContent = 'TÚ';
+    $('vs-rival').textContent = match.rival.name;
+    $('vs-venue').textContent = match.venue.name + ' · ' + match.mode.name;
+    vs.classList.remove('hidden');
+    vs.classList.remove('vs-out');
+    matchTimeout(function () {
+      vs.classList.add('vs-out');
+      setTimeout(function () { vs.classList.add('hidden'); }, 320);
+    }, 1150);
   }
   function bestOf(arr) {
     var valid = arr.filter(function (t) { return !t.foul; }).map(function (t) { return t.distance; });
@@ -1338,6 +1394,8 @@
   }
   function setPhase(phase) {
     match.phase = phase;
+    match.phaseSince = Date.now();
+    match.animating = false;
     match.needle = phase === 'angle' ? 0 : 0;
     match.needleDir = 1;
     var btn = $('throw-btn'), zone = $('meter-zone');
@@ -1405,7 +1463,7 @@
   }
   function pressUp(e) {
     if (!match || match.animating || match.finished) return;
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     if (match.phase === 'power' && match.charging) {
       match.charging = false;
       setPhase('angle');
@@ -1418,6 +1476,9 @@
     }
   }
   function doThrow() {
+    if (!match || match.animating || match.finished || match.phase !== 'stability') return;
+    match.phase = 'flight';
+    match.phaseSince = Date.now();
     match.animating = true;
     $('throw-btn').disabled = true;
     cancelAnimationFrame(rafId);
@@ -1432,7 +1493,19 @@
       wind: match.wind, stats: stats, foulLine: foulLine
     });
     sfx.throwIt(); buzz(18);
-    animateFlight(result, function () {
+    var flightSettled = false;
+    match.flightDone = function () {
+      if (flightSettled || !match || match.finished) return;
+      flightSettled = true;
+      match.flightDone = null;
+      try { onFlightDone(); } catch (err) {
+        /* Pase lo que pase, el partido sigue: nunca pillado en la suelta. */
+        match.animating = false;
+        matchTimeout(rivalTurn, 400);
+      }
+    };
+    animateFlight(result, match.flightDone);
+    function onFlightDone() {
       match.you.push(result);
       if (!result.foul && (!match.bestResult || result.distance > match.bestResult.distance)) {
         match.bestResult = result;
@@ -1455,14 +1528,30 @@
         $('match-message').textContent = JF.throwGrade(result.distance) + ' ' + fmtM(result.distance);
       }
       save(); updateScore();
-      setTimeout(rivalTurn, 1100);
-    });
+      matchTimeout(rivalTurn, 1100);
+    }
   }
   function rivalTurn() {
     if (!match || match.finished) return;
+    match.phase = 'rival';
+    match.phaseSince = Date.now();
     $('match-message').textContent = match.rival.name + ' lanza…';
     drawMatchScene(null, performance.now() / 1000, 'rival');
-    setTimeout(function () {
+    var rivalSettled = false;
+    match.rivalDone = function () {
+      if (rivalSettled || !match || match.finished) return;
+      rivalSettled = true;
+      match.rivalDone = null;
+      try { onRivalDone(); } catch (err) {
+        match.animating = false;
+        matchTimeout(function () {
+          if (match.round >= match.throwsTotal) finishMatch();
+          else { match.wind = newWind(); updateScore(); setPhase('power'); drawMatchScene(null, 0); }
+        }, 400);
+      }
+    };
+    matchTimeout(match.rivalDone, 900);
+    function onRivalDone() {
       var t = JF.aiThrow(match.rival, null, match.round);
       if (match.modeId === 'diana' && !t.foul) {
         /* En diana el rival ajusta hacia el objetivo según su nivel. */
@@ -1475,14 +1564,17 @@
       match.round += 1;
       match.animating = false;
       updateScore();
-      setTimeout(function () {
+      matchTimeout(function () {
         if (match.round >= match.throwsTotal) finishMatch();
         else { match.wind = newWind(); updateScore(); setPhase('power'); drawMatchScene(null, 0); }
       }, 1100);
-    }, 900);
+    }
   }
   function finishMatch() {
+    if (!match || match.finished) return;
     match.finished = true;
+    match.phase = 'done';
+    clearMatchTimers();
     cancelAnimationFrame(rafId);
     var you = bestOf(match.you), them = bestOf(match.rivalThrows);
     var youScore = you, themScore = them;
@@ -1707,27 +1799,54 @@
     }
   }
   function animateFlight(result, done, slowFactor) {
-    var pts = result.points;
-    if (reducedMotion.matches) {
+    var pts = (result && result.points && result.points.length)
+      ? result.points : [{ x: 0, y: 1.9 }, { x: result ? result.rawDistance || 0 : 0, y: 0 }];
+    var settled = false;
+    function settle() {
+      if (settled) return;
+      settled = true;
+      clearTimeout(fallbackId);
+      done();
+    }
+    var duration = Math.max(900, (result.flightTime || 2) * 620) * (slowFactor || 1);
+    /* Red de seguridad: si requestAnimationFrame se pausa (pantalla
+       apagada, cambio de app, notificación), el vuelo termina igual por
+       temporizador. Antes esto dejaba el juego pillado en la suelta. */
+    var fallbackId = setTimeout(function () {
       var lastPt = pts[pts.length - 1];
-      drawMatchScene({ x: lastPt.x, y: lastPt.y, angle: -0.6, landed: true, trail: [] }, 0);
-      setTimeout(done, 250);
+      try {
+        drawMatchScene({ x: lastPt.x, y: lastPt.y, angle: -0.6, landed: true, trail: [] }, 0);
+      } catch (err) { /* el partido sigue aunque falle el dibujo */ }
+      settle();
+    }, duration + 1400);
+    if (reducedMotion.matches) {
+      var lastPt2 = pts[pts.length - 1];
+      drawMatchScene({ x: lastPt2.x, y: lastPt2.y, angle: -0.6, landed: true, trail: [] }, 0);
+      setTimeout(settle, 250);
       return;
     }
     var start = performance.now();
-    var duration = Math.max(900, result.flightTime * 620) * (slowFactor || 1);
     function frame(now) {
-      var p = Math.min(1, (now - start) / duration);
-      var idx = Math.min(pts.length - 1, Math.floor(p * pts.length));
+      if (settled) return;
+      /* Causa raíz del atasco: el timestamp de requestAnimationFrame puede
+         ser anterior al performance.now() capturado al soltar; p salía
+         negativo, el índice también, pts[idx] era undefined y la excepción
+         mataba la animación sin llamar nunca al callback: botón
+         deshabilitado y partido pillado en la suelta. Se acota p y el
+         índice, y cualquier error de dibujo termina el vuelo igual. */
+      var p = Math.max(0, Math.min(1, (now - start) / duration));
+      var idx = Math.max(0, Math.min(pts.length - 1, Math.floor(p * pts.length)));
       var pt = pts[idx];
-      var next = pts[Math.min(pts.length - 1, idx + 1)];
+      var next = pts[Math.min(pts.length - 1, idx + 1)] || pt;
       var angle = Math.atan2((next.y - pt.y), Math.max(0.01, next.x - pt.x));
-      drawMatchScene({
-        x: pt.x, y: pt.y, angle: angle, landed: p >= 1,
-        trail: pts.slice(Math.max(0, idx - 16), idx)
-      }, now / 1000);
+      try {
+        drawMatchScene({
+          x: pt.x, y: pt.y, angle: angle, landed: p >= 1,
+          trail: pts.slice(Math.max(0, idx - 16), idx)
+        }, now / 1000);
+      } catch (err) { settle(); return; }
       if (p < 1) requestAnimationFrame(frame);
-      else setTimeout(done, 350);
+      else setTimeout(settle, 350);
     }
     requestAnimationFrame(frame);
   }
@@ -1816,6 +1935,7 @@
   });
   $('quit-match').addEventListener('click', function () {
     if (match) match.finished = true;
+    clearMatchTimers();
     cancelAnimationFrame(rafId);
     $('match').classList.add('hidden'); document.body.classList.remove('match-open');
     rival = JF.makeRival(state.division);
@@ -1828,8 +1948,39 @@
     pressDown(e);
   });
   throwBtn.addEventListener('pointerup', pressUp);
-  throwBtn.addEventListener('pointercancel', function () {
-    if (match && match.phase === 'power') match.charging = false;
+  function pressCancel() {
+    if (!match || match.finished || match.animating) return;
+    /* Cancelación del toque (llamada, gesto del sistema, dedo que sale):
+       si estabas cargando, la potencia se fija y se sigue con el ángulo;
+       en ángulo/suelta no se pierde el turno y el botón queda vivo. */
+    if (match.phase === 'power' && match.charging) {
+      match.charging = false;
+      setPhase('angle');
+    } else if (match.phase === 'angle' || match.phase === 'stability') {
+      $('throw-btn').disabled = false;
+      startNeedle();
+    }
+  }
+  throwBtn.addEventListener('pointercancel', pressCancel);
+  throwBtn.addEventListener('lostpointercapture', function () {
+    if (match && match.phase === 'power' && match.charging) pressCancel();
+  });
+  window.addEventListener('blur', pressCancel);
+  document.addEventListener('visibilitychange', function () {
+    if (!match || match.finished) return;
+    if (document.hidden) {
+      /* Al ocultar, no dejamos una carga a medias colgando. */
+      if (match.phase === 'power' && match.charging) pressCancel();
+    } else {
+      /* Al volver, rearma aguja y botón si estamos en fase de habilidad;
+         si estábamos en vuelo, el fallback/watchdog lo completa. */
+      if (match.phase === 'power' || match.phase === 'angle' || match.phase === 'stability') {
+        match.animating = false;
+        $('throw-btn').disabled = false;
+        startNeedle();
+        drawMatchScene(null, performance.now() / 1000);
+      }
+    }
   });
   document.addEventListener('keydown', function (e) {
     if ($('match').classList.contains('hidden')) return;

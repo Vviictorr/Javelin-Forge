@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Javelin Forge — Cartas y jabalina</title>
 <meta name="description" content="Forja tu jabalina con cartas, gana ligas y lanza más lejos que nadie.">
-<meta name="theme-color" content="#10151f">
+<meta name="theme-color" content="#1b2a6b">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon.svg">
@@ -53,7 +53,7 @@
       <div class="mode-box">
         <div class="mode-chips" id="mode-chips" role="tablist" aria-label="Modo de juego"></div>
         <p class="muted small" id="mode-desc"></p>
-        <button id="play-btn" class="btn btn-big" type="button">Jugar partido</button>
+        <button id="play-btn" class="btn btn-big play-btn" type="button">¡JUGAR!</button>
       </div>
     </div>
     <div class="card venue-card">
@@ -139,7 +139,7 @@
   </section>
 
   <section id="view-packs" class="view hidden">
-    <h2 class="section-title">Sobres</h2>
+    <h2 class="section-title">¡Abre sobres!</h2>
     <p class="muted">Se ganan jugando: monedas de partidos y misiones. Sin dinero real, nunca.</p>
     <div id="pack-list" class="pack-list"></div>
   </section>
@@ -172,7 +172,7 @@
   </section>
 
   <section id="view-league" class="view hidden">
-    <h2 class="section-title">Liga</h2>
+    <h2 class="section-title">Tu liga</h2>
     <div class="card">
       <div class="league-head"><span id="league-icon"></span>
         <div><h3 id="league-name">Liga de Barro</h3><p class="muted" id="league-progress-text"></p></div>
@@ -234,7 +234,7 @@
         <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
       </div>
       <p class="muted small" id="install-hint"></p>
-      <p class="version">Javelin Forge v2.4 · 11 dic 2026</p>
+      <p class="version">Javelin Forge v2.5 · 11 dic 2026</p>
     </div>
   </section>
 </main>
@@ -253,6 +253,12 @@
     <div class="score-box"><small>Tú</small><b id="score-you">—</b><span id="throws-you" class="throws"></span></div>
     <div class="match-mid"><b id="match-round">Lanzamiento 1 de 3</b><span id="wind-label">Calma</span></div>
     <div class="score-box"><small id="score-rival-name">Rival</small><b id="score-rival">—</b><span id="throws-rival" class="throws"></span></div>
+  </div>
+  <div id="vs-splash" class="vs-splash hidden" aria-hidden="true">
+    <div class="vs-side vs-you-side"><span class="vs-name" id="vs-you">TÚ</span></div>
+    <div class="vs-badge">VS</div>
+    <div class="vs-side vs-rival-side"><span class="vs-name" id="vs-rival">Rival</span></div>
+    <div class="vs-venue" id="vs-venue"></div>
   </div>
   <canvas id="match-canvas" width="960" height="460"></canvas>
   <div id="match-message" class="match-message" aria-live="polite"></div>

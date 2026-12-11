@@ -538,3 +538,75 @@ misiones, sobre gratis y pase — en 3 semillas:
   desde `file://`). Capturas en `~/workspace/javelin-forge-capturas-v2-4/`.
 - **No probado**: tacto y vibración en el móvil real de Víctor ni
   instalación PWA.
+
+
+## v2.5 · Lavado de cara de videojuego y arreglo del atasco en la suelta
+
+Petición de Víctor: que parezca más un videojuego y no una app de finanzas,
+estilo Clash Royale, y arreglar el fallo por el que a veces se quedaba
+pillado en la suelta de la jabalina y había que abandonar.
+
+### El atasco: causa raíz y arreglo
+
+- **Causa raíz reproducida en navegador**: el timestamp que entrega
+  `requestAnimationFrame` puede ser anterior al `performance.now()`
+  capturado al soltar. El progreso del vuelo salía negativo, el índice de
+  puntos también, `pts[idx]` era `undefined` y la excepción mataba la
+  animación sin llamar nunca al callback: `animating` quedaba activo, el
+  botón deshabilitado y el partido pillado en la suelta. La prueba en
+  Chromium lo cazó como `TypeError: Cannot read properties of undefined
+  (reading 'y')` en el frame del vuelo.
+- **Arreglo**: progreso e índice acotados a 0–1 y al rango de puntos, y
+  cualquier error de dibujo termina el vuelo igual (`settle()` una sola
+  vez).
+- **Red de seguridad completa**, para que ningún estado se quede sin
+  salida: el vuelo tiene temporizador de respaldo si
+  `requestAnimationFrame` se pausa (pantalla apagada, cambio de app,
+  notificación); watchdog cada 500 ms con decisión pura en `core.js`
+  (`throwWatchdog`, probada en Node) que completa el vuelo o el turno del
+  rival si pasan 6 s, o rearma el botón si quedó deshabilitado en fase de
+  habilidad; callbacks del vuelo y del rival protegidos con try/catch que
+  siempre programan el siguiente paso; temporizadores del partido con
+  token para que abandonar o empezar otro no resucite callbacks viejos;
+  `pointercancel`/`lostpointercapture`/blur fijan la potencia y siguen
+  con el ángulo en vez de perder el turno; al ocultar la pestaña no queda
+  una carga colgando y al volver se rearma aguja y botón. Abandonar sigue
+  siempre disponible.
+- Guardado `javelinforge2` intacto y copias v2.4 importables.
+
+### Lavado de cara (espíritu Clash Royale, sin copiar nada de Supercell)
+
+- Arena azul con patrón diagonal, paneles con marco grueso y sombra de
+  volumen, títulos gruesos con contorno y ligera inclinación.
+- Botón **¡JUGAR!** enorme, verde, con pulso; botones en general gordos,
+  con degradado, borde inferior y hundimiento al tocar.
+- **Sorpresa: pantalla VS** al empezar cada partido (TÚ contra el rival,
+  estadio y modo), que se va sola y nunca bloquea el lanzamiento.
+- Rival como personaje: avatar grande inclinado, nombre con contorno y
+  frase; recursos (monedas/trofeos) como píldoras de juego; barra inferior
+  con iconos grandes y pestaña activa levantada.
+- Cartas con marco grueso, franja de rareza ancha, potencia en medalla
+  dorada y arte sobre cielo/campo; sobres como cofres centrados con icono
+  grande y probabilidades en panel; pase dorado con nivel en medalla y
+  niveles numerados en círculos; estadios como arenas; marcador y medidor
+  de partido de juego, con botón de suelta rojo enorme.
+- Sin dependencias externas; sonido y vibración como estaban; marca y
+  caché v2.5.
+
+### Pruebas v2.5
+
+- Lógica pura en Node: **22/22** (watchdog: vuelo/rival atascados
+  recuperan, fases de habilidad no caducan, botón deshabilitado rearma,
+  terminado no hace nada; guardado y copia v2.4 compatibles; catálogo 112
+  sin duplicados; sobres sin Leyendas; tiro inicial 44,4 m; Liga de Barro
+  ~65 % de victorias con habilidad media en 200 partidos simulados).
+- `node --check` en `core.js`, `game.js` y `sw.js`; servidor local 200 en
+  los 8 archivos con tamaños completos.
+- Chromium real (móvil 412×915 y ordenador 1280×900): partido completo de
+  liga sin atascos incluyendo `pointercancel` en potencia, ocultar/mostrar
+  la pestaña cargando y doble toque tras soltar; un lanzamiento en Diana,
+  Viento extremo y Final a un tiro sin atascos; sobre abierto; **sin
+  errores JS** tras el arreglo (antes del arreglo la misma prueba cazó la
+  excepción del vuelo). Capturas en `~/workspace/javelin-forge-capturas-v2-5/`.
+- **No probado**: tacto y vibración en el móvil real de Víctor ni
+  instalación PWA.

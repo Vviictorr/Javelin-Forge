@@ -1,4 +1,4 @@
-/* Javelin Forge v2.4 · lógica pura del juego (sin DOM).
+/* Javelin Forge v2.5 · lógica pura del juego (sin DOM).
    Se carga como script clásico en el navegador (window.JF) y en Node para
    las pruebas (module.exports). Sin dependencias: funciona en GitHub Pages,
    en el ZIP file:// y sin conexión. */
@@ -1421,9 +1421,47 @@
     return { ok: true, xp: PASS_XP.weeklyMission, levelAfter: r.levelAfter };
   }
 
+
+  /* ---------------- Flujo de lanzamiento y watchdog (v2.5) ----------------
+     Máquina de estados pura del tiro. El fallo que reportó Víctor: a veces
+     el juego se quedaba pillado en la suelta y había que abandonar. La
+     causa: el vuelo dependía solo de requestAnimationFrame (que el móvil
+     pausa al apagar pantalla, cambiar de app o con una notificación) y de
+     una cadena de setTimeout sin red; si el callback del vuelo no llegaba
+     o lanzaba un error, `animating` quedaba activo y el botón deshabilitado
+     para siempre. Aquí vive la decisión pura de recuperación: dado el
+     estado del flujo y la hora, qué debe hacer el watchdog. La interfaz
+     pone los temporizadores; esta función decide y se prueba en Node. */
+  var THROW_PHASES = ['power', 'angle', 'stability', 'flight', 'rival', 'done'];
+  function nextThrowPhase(phase) {
+    var i = THROW_PHASES.indexOf(phase);
+    if (i < 0 || i >= THROW_PHASES.length - 1) return 'done';
+    return THROW_PHASES[i + 1];
+  }
+  /* Plazos máximos por estado animado (ms). Pasado el plazo sin avanzar,
+     el watchdog recupera: completa el vuelo, fuerza el turno del rival o
+     rearma el botón. Los estados de habilidad (power/angle/stability)
+     nunca caducan: el jugador puede pensar lo que quiera. */
+  var THROW_DEADLINES = { flight: 6000, rival: 6000 };
+  function throwWatchdog(flow, nowMs) {
+    if (!flow || flow.finished) return 'none';
+    var phase = flow.phase;
+    if (phase === 'power' || phase === 'angle' || phase === 'stability') {
+      /* Botón deshabilitado o animando en fase de habilidad = atasco. */
+      return (flow.animating || flow.buttonDisabled) ? 'rearm-button' : 'none';
+    }
+    if (phase === 'flight' || phase === 'rival') {
+      var since = isFinite(flow.phaseSince) ? flow.phaseSince : 0;
+      var limit = THROW_DEADLINES[phase] || 6000;
+      if (nowMs - since >= limit) return phase === 'flight' ? 'complete-flight' : 'complete-rival';
+      return 'none';
+    }
+    return 'none';
+  }
+
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '2.4', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '2.5', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;
@@ -1482,6 +1520,8 @@
     PASS_WEEKLY_POOL: PASS_WEEKLY_POOL, passWeeklyMissions: passWeeklyMissions,
     ensurePass: ensurePass, addPassXp: addPassXp,
     recordPassActivity: recordPassActivity, claimPassWeekly: claimPassWeekly,
+    THROW_PHASES: THROW_PHASES, THROW_DEADLINES: THROW_DEADLINES,
+    nextThrowPhase: nextThrowPhase, throwWatchdog: throwWatchdog,
     exportBackup: exportBackup, importBackup: importBackup
   };
   global.JF = api;

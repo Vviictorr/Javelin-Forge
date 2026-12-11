@@ -1,8 +1,10 @@
 # Javelin Forge
 
-Juego de cartas y lanzamiento de jabalina. Equipa una carta en cada parte de
-tu equipo, gana partidos en 7 estadios, sube de liga y completa el pase de
-temporada de cada mes.
+Juego de cartas y lanzamiento de jabalina con aspecto de videojuego de
+móvil: arena azul, botón ¡JUGAR! enorme, pantalla VS contra tu rival,
+cartas con marco grueso y cofres de sobres. Equipa una carta en cada parte
+de tu equipo, gana partidos en 7 estadios, sube de liga y completa el pase
+de temporada de cada mes.
 
 ## Cómo se juega
 

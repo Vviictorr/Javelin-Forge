@@ -392,3 +392,361 @@ main{max-width:1060px;margin:0 auto;padding:16px}
 @media(prefers-reduced-motion:reduce){
   *{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+
+/* ============================================================
+   v2.5 · Lavado de cara: videojuego, no app de finanzas.
+   Espíritu Clash Royale sin copiar nada de Supercell: azul
+   arena, botones gordos con volumen, marcos gruesos, títulos
+   con contorno, recursos como en un juego y cartas que parecen
+   cartas. Todo CSS propio, sin dependencias.
+   ============================================================ */
+:root{
+  --bg:#16215c; --surface:#22306e; --surface2:#2b3d86; --line:#101a45;
+  --text:#ffffff; --muted:#c3cdf5; --accent:#57d93d; --accent-dark:#2f9e1f;
+  --track:#ff4757; --gold:#ffc91f; --danger:#ff5d73; --radius:18px;
+  --ink:#0d1440; --blue:#2e6ff2; --blue-dark:#1b4fb8; --orange:#ff9f1a;
+  --font:"Trebuchet MS","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --font-cond:"Arial Black","Trebuchet MS","Segoe UI",system-ui,sans-serif;
+}
+body{
+  background:
+    radial-gradient(900px 480px at 50% -120px, rgba(84,140,255,.55), transparent 65%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 26px, transparent 26px 52px),
+    linear-gradient(180deg,#1b2a6b,#131d4e 60%,#0f173f);
+  padding-bottom:104px;
+}
+h1,h2,h3,.section-title,.brand strong,.btn-big,.score-box b,.pass-level-badge{
+  font-family:var(--font-cond); font-weight:900;
+}
+.section-title{
+  font-size:2rem; color:#fff; letter-spacing:.01em;
+  text-shadow:0 3px 0 var(--ink),0 5px 14px rgba(0,0,0,.45);
+  transform:rotate(-1deg); transform-origin:left center;
+}
+.card{
+  background:linear-gradient(180deg,#2a3a85,#22306e);
+  border:3px solid var(--ink); border-radius:20px;
+  box-shadow:0 6px 0 rgba(6,10,38,.85), inset 0 2px 0 rgba(255,255,255,.22);
+  padding:18px; margin-bottom:16px;
+}
+.card h2,.card h3{color:#fff; text-shadow:0 2px 0 rgba(13,20,64,.8)}
+.muted{color:var(--muted)}
+.eyebrow{color:var(--gold); text-shadow:0 1px 0 var(--ink)}
+
+/* Cabecera de juego: recursos gordos */
+.topbar{
+  background:linear-gradient(180deg,#24357e,#1a2764);
+  border-bottom:4px solid var(--ink);
+  box-shadow:0 4px 18px rgba(0,0,0,.4);
+}
+.brand-icon{
+  width:46px;height:46px;border-radius:14px;color:#fff;
+  background:linear-gradient(180deg,#ff7a45,#ff4757);
+  border:3px solid var(--ink); box-shadow:0 4px 0 var(--ink);
+  transform:rotate(-4deg);
+}
+.brand strong{font-size:1.35rem;color:#fff;text-shadow:0 2px 0 var(--ink);letter-spacing:.01em}
+.brand small{color:var(--gold);font-weight:800}
+.pill{
+  background:linear-gradient(180deg,#3a4da3,#2b3d86);
+  border:3px solid var(--ink); border-radius:999px; padding:6px 14px 6px 10px;
+  box-shadow:0 3px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.25);
+  font-size:1.02rem;
+}
+.pill .ic{width:24px;height:24px}
+.pill.coin .ic{color:var(--gold)} .pill.trophy .ic{color:#ffd94d}
+.icon-btn{
+  background:linear-gradient(180deg,#3a4da3,#2b3d86); color:#fff;
+  border:3px solid var(--ink); border-radius:14px; width:44px;height:44px;
+  box-shadow:0 3px 0 var(--ink);
+}
+.icon-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+
+/* Botones jugosos con volumen */
+.btn{
+  background:linear-gradient(180deg,#7be95c,#45c62c); color:#fff;
+  border:3px solid var(--ink); border-radius:16px; padding:13px 22px;
+  font-weight:900; text-shadow:0 2px 0 rgba(20,80,10,.55);
+  box-shadow:0 6px 0 #1e6b12, inset 0 2px 0 rgba(255,255,255,.45);
+  transition:transform .07s ease, filter .12s ease, box-shadow .07s ease;
+}
+.btn:hover{filter:brightness(1.07)}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #1e6b12, inset 0 2px 0 rgba(255,255,255,.35)}
+.btn:disabled{opacity:.45;filter:grayscale(.5)}
+.btn-big{font-size:1.25rem;padding:17px 30px;border-radius:18px;letter-spacing:.02em}
+.btn-ghost{
+  background:linear-gradient(180deg,#4a63c9,#3350b8); color:#fff;
+  box-shadow:0 5px 0 #16265e, inset 0 2px 0 rgba(255,255,255,.35);
+  text-shadow:0 2px 0 rgba(10,20,70,.6);
+}
+.btn-ghost:active{box-shadow:0 1px 0 #16265e}
+.btn-gold{
+  background:linear-gradient(180deg,#ffe066,#ffb703); color:#5c3d00;
+  text-shadow:0 1px 0 rgba(255,255,255,.6);
+  box-shadow:0 6px 0 #a86e00, inset 0 2px 0 rgba(255,255,255,.6);
+}
+.btn-gold:active{box-shadow:0 2px 0 #a86e00}
+.btn-danger{background:linear-gradient(180deg,#ff7a8a,#e83a52);color:#fff;
+  box-shadow:0 5px 0 #8f1d30;text-shadow:0 2px 0 rgba(90,10,25,.55)}
+
+/* Inicio: estadio protagonista + JUGAR enorme */
+.hero{border:4px solid var(--ink);border-radius:24px;overflow:hidden;
+  box-shadow:0 8px 0 rgba(6,10,38,.9), inset 0 2px 0 rgba(255,255,255,.25);padding:0}
+.hero canvas{display:block;width:100%}
+.hero-text{
+  border-top:4px solid var(--ink);
+  background:linear-gradient(180deg,#2f4396,#22306e);
+}
+.hero-text h1{color:#fff;text-shadow:0 3px 0 var(--ink);font-size:clamp(1.7rem,5vw,2.5rem)}
+.hero-stats span{
+  background:rgba(13,20,64,.55);border:3px solid var(--ink);border-radius:999px;
+  padding:7px 14px;font-weight:800;box-shadow:inset 0 2px 0 rgba(255,255,255,.2);
+}
+.hero-stats b{color:var(--gold)}
+.rival-card{position:relative;overflow:hidden}
+.rival-card::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(420px 200px at 12% 0%,rgba(255,71,87,.35),transparent 65%);
+}
+.rival-avatar{
+  width:92px;height:92px;border-radius:26px;transform:rotate(-3deg);
+  background:linear-gradient(180deg,#ff8a5c,#e83a52);color:#fff;
+  border:4px solid var(--ink);box-shadow:0 6px 0 var(--ink);
+  font-family:var(--font-cond);font-size:2rem;text-shadow:0 3px 0 rgba(90,10,25,.6);
+}
+.rival-card h2{font-size:1.8rem;color:#fff;text-shadow:0 3px 0 var(--ink)}
+.rival-phrase{color:#ffd9de;font-weight:700}
+.mode-chip{
+  background:linear-gradient(180deg,#4a63c9,#3350b8);color:#fff;
+  border:3px solid var(--ink);border-radius:14px;padding:10px 14px;font-weight:900;
+  box-shadow:0 4px 0 #16265e;text-shadow:0 1px 0 rgba(10,20,70,.6);min-height:48px;
+}
+.mode-chip.active{background:linear-gradient(180deg,#ffe066,#ffb703);color:#5c3d00;
+  text-shadow:none;box-shadow:0 4px 0 #a86e00;transform:rotate(-1deg) scale(1.04)}
+.play-btn{
+  font-size:clamp(1.7rem,6vw,2.3rem)!important;padding:20px 34px!important;
+  border-radius:22px!important;letter-spacing:.03em;
+  background:linear-gradient(180deg,#8bf36a,#3fbf27)!important;
+  box-shadow:0 9px 0 #1e6b12, inset 0 3px 0 rgba(255,255,255,.55)!important;
+  animation:playPulse 1.6s ease-in-out infinite;
+}
+.play-btn:active{transform:translateY(6px);box-shadow:0 3px 0 #1e6b12!important;animation:none}
+@keyframes playPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+
+/* Estadios como arenas */
+.venue-chip{
+  background:linear-gradient(180deg,#33479c,#27387f);color:#fff;
+  border:3px solid var(--ink);border-radius:16px;padding:10px;
+  box-shadow:0 5px 0 rgba(6,10,38,.85);min-height:92px;
+}
+.venue-chip.active{border-color:var(--gold);box-shadow:0 5px 0 rgba(6,10,38,.85),0 0 0 3px rgba(255,201,31,.5);
+  transform:rotate(-1deg) scale(1.03)}
+.venue-swatch{height:34px;border-radius:10px;border:3px solid var(--ink)}
+.venue-name{color:#fff;text-shadow:0 2px 0 var(--ink)}
+.venue-meta{color:var(--muted);font-weight:700}
+.goal,.mission,.equipped-mini div,.stat-bar,.achievement,.profile-grid div,.compare-line{
+  background:rgba(13,20,64,.5);border:3px solid rgba(13,20,64,.9);border-radius:16px;
+}
+.goal{padding:13px}.goal-icon{color:var(--gold)}
+.mission{padding:12px 14px;margin-bottom:9px}
+.mission:last-child{border-bottom:3px solid rgba(13,20,64,.9)}
+.daily-card{background:linear-gradient(180deg,#7a4fd0,#5b35b8)}
+.event-card{background:linear-gradient(180deg,#d06a2d,#b84a1d)}
+.daily-card h3,.event-card h3{color:#fff;text-shadow:0 3px 0 rgba(40,15,80,.65);font-size:1.45rem}
+.streak-card{background:linear-gradient(180deg,#e8590c,#c2410c)}
+.streak-card>span{color:#ffe066;filter:drop-shadow(0 3px 0 rgba(90,30,0,.6))}
+.progress{height:16px;background:rgba(13,20,64,.75);border:3px solid var(--ink);border-radius:999px}
+.progress>div{background:linear-gradient(180deg,#8bf36a,#3fbf27);border-radius:999px}
+.event-progress>div{background:linear-gradient(180deg,#ffe066,#ffb703)}
+
+/* Cartas de juego de verdad */
+#javelin-canvas{background:linear-gradient(180deg,#7ec8ff,#3f8fe8);border:4px solid var(--ink);border-radius:18px}
+.filter-btn{background:linear-gradient(180deg,#4a63c9,#3350b8);color:#fff;border:3px solid var(--ink);
+  border-radius:14px;font-weight:900;box-shadow:0 4px 0 #16265e;min-height:48px}
+.filter-btn.active{background:linear-gradient(180deg,#ffe066,#ffb703);color:#5c3d00;box-shadow:0 4px 0 #a86e00}
+.card-grid{gap:16px}
+.game-card{
+  border:4px solid var(--ink);border-top:10px solid var(--rc);border-radius:20px;
+  background:linear-gradient(180deg,#35499f,#26377f);
+  box-shadow:0 7px 0 rgba(6,10,38,.9), inset 0 2px 0 rgba(255,255,255,.25);
+  padding:14px 14px 48px;min-height:224px;
+  transition:transform .12s ease;
+}
+.game-card:hover{transform:translateY(-4px) rotate(-.6deg);border-color:var(--ink)}
+.game-card.equipped{box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 0 4px var(--accent)}
+.game-card .slot{color:var(--gold)}
+.game-card .name{color:#fff;font-size:1.06rem;text-shadow:0 2px 0 var(--ink)}
+.game-card .power{
+  background:linear-gradient(180deg,#ffe066,#ffb703);color:#5c3d00;
+  border:3px solid var(--ink);border-radius:999px;padding:3px 11px;font-size:1rem;
+  box-shadow:0 3px 0 var(--ink);top:10px;right:10px;
+}
+.card-art{height:96px;border:3px solid var(--ink);border-radius:14px;
+  background:linear-gradient(180deg,#8fd4ff 55%,#58b84d 55%)}
+.card-topstats span{background:rgba(13,20,64,.65);border:2px solid var(--ink);border-radius:999px;color:#fff}
+.game-card .badge{background:var(--accent);color:#0d3d05;border:3px solid var(--ink);border-radius:999px;
+  box-shadow:0 3px 0 var(--ink);transform:rotate(-3deg)}
+.game-card .upgrade-dot{background:var(--gold);color:#5c3d00;border:3px solid var(--ink);border-radius:999px}
+.game-card .badge-new{background:var(--track);color:#fff}
+.game-card.edition-dorada{
+  background:linear-gradient(180deg,#8a6a14,#5c4708);border-color:var(--ink);
+  border-top:10px solid var(--gold);box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 22px rgba(255,201,31,.55);
+}
+.rarity-chip{border:3px solid var(--rc);background:rgba(13,20,64,.55);font-weight:900}
+.set-row{border-top:3px solid rgba(13,20,64,.8)}
+.search-box,.filter-row select{background:rgba(13,20,64,.6);border:3px solid var(--ink);border-radius:14px;color:#fff}
+.filter-row select{color:#fff}
+
+/* Cofres/sobres con presencia */
+.pack{
+  border:4px solid var(--ink);border-top:12px solid var(--pc);border-radius:22px;
+  background:linear-gradient(180deg,#35499f,#26377f);
+  box-shadow:0 8px 0 rgba(6,10,38,.9), inset 0 2px 0 rgba(255,255,255,.25);
+  padding:20px;align-items:center;text-align:center;
+}
+.pack .pack-icon{color:var(--pc);filter:drop-shadow(0 4px 0 rgba(6,10,38,.8))}
+.pack .pack-icon .ic{width:76px;height:76px}
+.pack h3{color:#fff;font-size:1.4rem;text-shadow:0 3px 0 var(--ink)}
+.pack .odds{text-align:left;background:rgba(13,20,64,.5);border-radius:14px;padding:10px 12px;width:100%}
+.pack-stage .ic{width:96px;height:96px}
+.reveal-back{
+  border:4px solid var(--ink);border-radius:20px;color:#fff;
+  background:repeating-linear-gradient(45deg,#3350b8 0 16px,#27387f 16px 32px);
+  box-shadow:0 7px 0 rgba(6,10,38,.9);min-height:224px;
+}
+.reveal-back .ic{width:56px;height:56px;color:var(--gold)}
+
+/* Pase como camino de recompensas */
+.pass-head-card{background:linear-gradient(180deg,#8a6a14,#6b520d);border-top:4px solid var(--ink)}
+.pass-level-badge{background:linear-gradient(180deg,#ffe066,#ffb703);color:#5c3d00;
+  border:3px solid var(--ink);border-radius:999px;box-shadow:0 4px 0 var(--ink);
+  padding:9px 18px;font-size:1.05rem;transform:rotate(-2deg)}
+.pass-progress{height:22px}.pass-progress>div{background:linear-gradient(180deg,#ffe066,#ffb703)}
+.pass-track-head{color:var(--gold);border-bottom:3px solid rgba(13,20,64,.8)}
+.pass-row{border-bottom:3px solid rgba(13,20,64,.55)}
+.pass-row.next{background:rgba(255,201,31,.16);border-radius:16px}
+.pass-row-level{color:#fff;background:rgba(13,20,64,.6);border:3px solid var(--ink);
+  border-radius:999px;width:44px;height:44px;align-self:center;justify-self:center;
+  font-family:var(--font-cond)}
+.pass-row.next .pass-row-level{background:var(--gold);color:#5c3d00}
+.pass-cell{background:rgba(13,20,64,.5);border:3px solid rgba(13,20,64,.9);border-radius:16px}
+.pass-cell.ready{border-color:var(--gold);box-shadow:0 0 16px rgba(255,201,31,.45)}
+.pass-reward-icon{color:var(--gold)}
+
+/* Liga y perfil */
+.division-row{
+  background:linear-gradient(180deg,#2a3a85,#22306e);border:3px solid var(--ink);
+  border-radius:18px;box-shadow:0 5px 0 rgba(6,10,38,.85);padding:15px 18px;
+}
+.division-row.current{border-color:var(--gold);transform:rotate(-.5deg) scale(1.01)}
+.achievement.unlocked{border-color:var(--gold)}
+.profile-grid b{color:var(--gold)}
+
+/* Navegación inferior de juego */
+.bottom-nav{
+  background:linear-gradient(180deg,#24357e,#16225e);
+  border-top:4px solid var(--ink);box-shadow:0 -6px 22px rgba(0,0,0,.45);
+  padding:8px 6px calc(8px + env(safe-area-inset-bottom));
+}
+.nav-btn{color:#aebcf2;font-weight:900;font-size:.78rem;border-radius:16px;min-height:58px;gap:3px}
+.nav-btn .ic{width:28px;height:28px}
+.nav-btn.active{
+  color:#fff;background:linear-gradient(180deg,#4a63c9,#3350b8);
+  border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);
+  transform:translateY(-6px) rotate(-1deg);
+}
+.nav-btn.active .ic{color:var(--gold)}
+.nav-badge{background:var(--track);border:2px solid #fff;min-width:22px;height:22px}
+
+/* Partido: marcador y medidor de juego */
+.overlay{background:linear-gradient(180deg,#1b2a6b,#101a4a)}
+.score-box{
+  background:linear-gradient(180deg,#2f4396,#22306e);border:4px solid var(--ink);
+  border-radius:20px;box-shadow:0 6px 0 rgba(6,10,38,.9);padding:10px 14px;
+}
+.score-box small{color:var(--gold);font-weight:900;text-transform:uppercase}
+.score-box b{font-size:1.9rem;color:#fff;text-shadow:0 3px 0 var(--ink)}
+.match-mid b{color:#fff;text-shadow:0 2px 0 var(--ink);font-family:var(--font-cond)}
+#wind-label{background:rgba(13,20,64,.65);border:3px solid var(--ink);color:#fff;font-weight:900}
+#match-canvas{border:4px solid var(--ink);border-radius:22px;box-shadow:0 8px 0 rgba(6,10,38,.9)}
+.match-message{font-family:var(--font-cond);color:#fff;text-shadow:0 3px 0 var(--ink);font-size:1.35rem}
+.meter{height:38px;background:rgba(13,20,64,.8);border:4px solid var(--ink);border-radius:999px}
+.meter-zone{background:rgba(87,217,61,.55);border-left:3px solid #57d93d;border-right:3px solid #57d93d}
+.meter-fill{background:linear-gradient(180deg,#ffe066,#ff9f1a)}
+.meter-needle{width:8px;background:#fff;border:2px solid var(--ink);border-radius:99px}
+.meter-label{color:#fff;text-shadow:0 2px 0 var(--ink)}
+.throw-btn{
+  font-size:1.6rem!important;padding:20px!important;border-radius:22px!important;
+  background:linear-gradient(180deg,#ff8a5c,#e83a52)!important;
+  box-shadow:0 9px 0 #8f1d30, inset 0 3px 0 rgba(255,255,255,.5)!important;
+  text-shadow:0 3px 0 rgba(90,10,25,.6)!important;
+}
+.throw-btn:active{transform:translateY(6px);box-shadow:0 3px 0 #8f1d30!important}
+.throw-btn:disabled{filter:grayscale(.6);opacity:.55}
+
+/* VS splash (sorpresa v2.5) */
+.vs-splash{
+  position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;pointer-events:none;
+  background:radial-gradient(700px 420px at 50% 42%,rgba(84,140,255,.5),transparent 70%),
+    linear-gradient(180deg,rgba(16,26,74,.88),rgba(13,20,64,.94));
+  animation:vsIn .28s ease both;
+}
+.vs-splash.vs-out{opacity:0;transition:opacity .3s ease}
+@keyframes vsIn{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:scale(1)}}
+.vs-side{
+  font-family:var(--font-cond);color:#fff;text-align:center;max-width:92vw;
+  padding:14px 34px;border:4px solid var(--ink);border-radius:22px;
+  box-shadow:0 8px 0 rgba(6,10,38,.9);
+}
+.vs-you-side{background:linear-gradient(180deg,#57d93d,#2f9e1f);transform:rotate(-2deg);
+  animation:vsLeft .35s ease both}
+.vs-rival-side{background:linear-gradient(180deg,#ff7a8a,#e83a52);transform:rotate(2deg);
+  animation:vsRight .35s ease both}
+@keyframes vsLeft{from{transform:translateX(-60px) rotate(-6deg);opacity:0}to{transform:translateX(0) rotate(-2deg);opacity:1}}
+@keyframes vsRight{from{transform:translateX(60px) rotate(6deg);opacity:0}to{transform:translateX(0) rotate(2deg);opacity:1}}
+.vs-name{font-size:clamp(1.6rem,7vw,2.6rem);text-shadow:0 3px 0 rgba(13,20,64,.65);
+  overflow-wrap:break-word}
+.vs-badge{
+  font-family:var(--font-cond);font-size:clamp(2.4rem,10vw,4rem);color:var(--gold);
+  text-shadow:0 4px 0 var(--ink),0 8px 22px rgba(0,0,0,.5);
+  animation:vsPop .4s ease both;
+}
+@keyframes vsPop{0%{transform:scale(.4) rotate(-14deg)}70%{transform:scale(1.18) rotate(4deg)}100%{transform:scale(1) rotate(-3deg)}}
+.vs-venue{color:var(--muted);font-weight:900;text-shadow:0 2px 0 var(--ink)}
+
+/* Modal y toast de juego */
+.modal-overlay{background:rgba(8,12,44,.82)}
+.modal-box{
+  background:linear-gradient(180deg,#2f4396,#22306e);border:4px solid var(--ink);
+  border-radius:26px;box-shadow:0 10px 0 rgba(6,10,38,.95);
+  animation:modalPop .25s ease both;
+}
+@keyframes modalPop{from{transform:scale(.92) translateY(14px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.modal-box h2{color:#fff;text-shadow:0 3px 0 var(--ink);font-size:1.9rem}
+.toast{
+  background:linear-gradient(180deg,#35499f,#26377f);color:#fff;
+  border:3px solid var(--ink);border-radius:999px;font-weight:900;
+  box-shadow:0 6px 0 rgba(6,10,38,.9);bottom:118px;
+}
+.view{animation:viewIn .25s ease both}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+@media(max-width:560px){
+  .rival-avatar{width:72px;height:72px;font-size:1.5rem}
+  .nav-btn{font-size:.68rem;min-height:56px}
+  .nav-btn .ic{width:25px;height:25px}
+  .card-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .game-card{min-height:210px}
+  .match-message{font-size:1.12rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .play-btn,.vs-splash,.vs-badge,.vs-you-side,.vs-rival-side,.modal-box{animation:none!important}
+}
+@media(max-width:560px){
+  .brand strong{display:block;font-size:.92rem}
+  .brand small{display:none}
+  .brand-icon{width:40px;height:40px}
+  .pill{padding:5px 10px 5px 8px;font-size:.92rem}
+  .icon-btn{width:40px;height:40px}
+}

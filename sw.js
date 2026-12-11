@@ -1,6 +1,6 @@
 /* Javelin Forge · service worker network-first.
    Regla de cada ronda: subir CACHE y la marca de versión visible en la app. */
-const CACHE = 'javelin-forge-v2-4';
+const CACHE = 'javelin-forge-v2-5';
 const LOCAL_FILES = ['./', './index.html', './core.js', './game.js', './styles.css', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {

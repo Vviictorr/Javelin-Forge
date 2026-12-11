@@ -347,16 +347,16 @@ main{max-width:1060px;margin:0 auto;padding:16px}
 #quit-match{margin-top:10px}
 
 /* ---------- Modal, toast, confeti ---------- */
-.modal-overlay{background:rgba(6,8,13,.8);justify-content:center;z-index:60}
+.modal-overlay{background:rgba(6,8,13,.8);justify-content:center;z-index:95}
 .modal-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;
   padding:24px;width:min(560px,100%);max-height:88vh;overflow-y:auto;text-align:center}
 .modal-box h2{margin:.2rem 0 .8rem;text-transform:uppercase;letter-spacing:.04em}
 .toast{
-  position:fixed;left:50%;transform:translateX(-50%);bottom:104px;z-index:80;
+  position:fixed;left:50%;transform:translateX(-50%);bottom:104px;z-index:96;
   background:var(--surface2);color:var(--text);border:1px solid var(--line);border-radius:12px;
   padding:11px 18px;font-weight:700;max-width:92vw;width:max-content;text-align:center;line-height:1.35;
 }
-#confetti-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90}
+#confetti-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:97}
 
 /* ---------- Móvil ---------- */
 @media(max-width:560px){
@@ -882,3 +882,169 @@ h1,h2,h3,.section-title,.brand strong,.btn-big,.score-box b,.pass-level-badge{
   #match .match-mid{font-size:.82rem}
   .match-tutorial{top:19%}
 }
+
+/* ============================================================
+   v2.8 · salida del partido arreglada y pulido de videojuego
+   El resultado y la confirmación de abandono viven DENTRO de
+   #match (el elemento a pantalla completa): antes el resultado
+   era un modal fuera, tapado por el partido (z 80 > 60) e
+   invisible en pantalla completa real; solo se veía Abandonar.
+   ============================================================ */
+.match-sheet{
+  position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 10px);
+  background:rgba(8,12,44,.72);backdrop-filter:blur(3px);
+  touch-action:pan-y;overflow:hidden;
+}
+.match-sheet.hidden{display:none!important}
+.match-sheet-box{
+  width:min(560px,100%);max-height:100%;overflow-y:auto;overscroll-behavior:contain;
+  background:linear-gradient(180deg,#2f4396,#22306e);border:4px solid var(--ink);
+  border-radius:26px;box-shadow:0 10px 0 rgba(6,10,38,.95);
+  padding:18px 18px 14px;text-align:center;color:#fff;
+  animation:modalPop .25s ease both;scrollbar-width:thin;
+}
+.match-sheet-box h2{color:#fff;text-shadow:0 3px 0 var(--ink);margin:.2rem 0 .7rem}
+/* Botones de salida siempre a la vista, aunque el resultado sea largo. */
+.result-actions{
+  position:sticky;bottom:-14px;margin:14px -18px -14px;padding:12px 18px 16px;
+  display:flex;flex-direction:column;gap:10px;
+  background:linear-gradient(180deg,rgba(34,48,110,0),#22306e 26%);
+}
+.result-actions .btn{width:100%;min-height:56px;font-size:1.08rem;touch-action:manipulation}
+.result-actions .result-again{
+  font-size:1.35rem;min-height:68px;
+  background:linear-gradient(180deg,#7be95c,#35a81f);
+  box-shadow:0 8px 0 #1e6b12, inset 0 3px 0 rgba(255,255,255,.5);
+  text-shadow:0 2px 0 rgba(20,80,10,.55);
+}
+.result-actions .result-again:active{transform:translateY(5px);box-shadow:0 3px 0 #1e6b12}
+.result-actions .result-home{
+  background:linear-gradient(180deg,#4a63c9,#3350b8);
+  box-shadow:0 6px 0 var(--ink), inset 0 3px 0 rgba(255,255,255,.35);
+}
+.result-venue{margin:6px 0 0;font-weight:900;color:rgba(255,255,255,.92);
+  text-shadow:0 2px 0 rgba(10,20,70,.55);font-size:.92rem}
+.result-rival-phrase{font-weight:800;color:#cfe0ff;margin:.2rem 0 .6rem}
+.result-throws{width:100%;border-collapse:separate;border-spacing:0 6px;margin:4px 0 2px}
+.result-throws th,.result-throws td{
+  background:rgba(13,20,64,.55);padding:8px 10px;font-weight:900;color:#fff;
+}
+.result-throws thead th{background:transparent;color:var(--gold);text-transform:uppercase;
+  font-size:.8rem;letter-spacing:.05em;padding-bottom:0}
+.result-throws tbody th{border-radius:12px 0 0 12px;text-align:left;color:#aebcf2;white-space:nowrap}
+.result-throws tbody td:last-child{border-radius:0 12px 12px 0}
+.result-throws td.best-cell{color:var(--gold)}
+.result-throws td.foul-cell{color:#ff8a9a}
+.result-body{line-height:1.45}
+.result-rewards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0 4px}
+.reward-chip{
+  display:inline-flex;align-items:center;gap:7px;padding:10px 16px;border-radius:999px;
+  background:rgba(13,20,64,.72);border:3px solid var(--ink);font-weight:900;font-size:1.05rem;
+  animation:rewardIn .5s ease both;
+}
+.reward-chip b{color:var(--gold);font-size:1.25rem}
+.reward-chip.loss-chip b{color:#ff8a9a}
+.result-league{margin-top:12px;text-align:left}
+/* Al terminar, fuera controles de juego: solo resultado y su salida. */
+#match.finished .throw-btn,#match.finished .meter-wrap,#match.finished #quit-match,
+#match.finished .match-message,#match.finished .match-tutorial,#match.finished .rival-bubble{
+  display:none!important;
+}
+/* HUD sin solapes: Abandonar pequeño abajo a la izquierda y el botón de
+   gesto con sitio propio (antes se pisaban y el texto se cortaba). */
+#quit-match{min-height:44px;padding:8px 14px;font-size:.92rem;touch-action:manipulation}
+#match .throw-btn{
+  width:min(560px,calc(100vw - 150px));left:calc(50% + 58px);
+  white-space:normal;line-height:1.12;
+}
+#match .throw-btn:active{transform:translateX(-50%) translateY(6px)}
+#match .score-box b{white-space:nowrap}
+#match .match-mid{overflow:hidden}
+@media (max-width:480px){
+  #match .throw-btn{width:calc(100vw - 138px);left:calc(50% + 55px);font-size:.98rem}
+  .match-sheet-box{padding:14px 14px 10px}
+  .result-actions{margin:12px -14px -10px;padding:10px 14px 14px}
+  .result-banner h2{font-size:1.9rem}
+}
+@media (max-height:520px){ /* apaisado: resultado compacto, salida visible */
+  .match-sheet{align-items:stretch}
+  .result-banner{padding:10px 10px 8px;margin-bottom:8px}
+  .result-banner h2{font-size:1.6rem}
+  .result-actions{flex-direction:row;flex-wrap:wrap}
+  .result-actions .result-again{flex:1 1 46%}
+  .result-actions .result-home{flex:1 1 40%}
+  .result-actions .btn{min-height:52px}
+}
+/* Barra de liga en Inicio y en el resultado */
+.home-league{margin-top:14px;text-align:left}
+.home-league-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  font-weight:900;color:#dbe6ff;font-size:.92rem;margin-bottom:6px}
+.home-league-head b{color:var(--gold)}
+.home-league-bar{height:18px;border:3px solid var(--ink);border-radius:999px;
+  background:rgba(10,16,52,.75);overflow:hidden}
+.home-league-bar>div{height:100%;border-radius:999px;
+  background:linear-gradient(180deg,#ffe066,#ffb703);transition:width .5s ease}
+/* Piedad de los sobres a la vista */
+.pity-card h3{margin-top:0}
+.pity-row{display:grid;grid-template-columns:104px 1fr;gap:6px 12px;align-items:center;margin:12px 0}
+.pity-name{font-weight:900;text-shadow:0 2px 0 var(--ink)}
+.pity-bar{margin-top:0}
+.pity-label{grid-column:2;font-weight:800;color:#dbe6ff;font-size:.9rem}
+.pity-row.ready .pity-label{color:var(--gold)}
+.pity-row.ready .pity-bar{animation:readyPulse 1s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){
+  .match-sheet-box,.reward-chip,.pity-row.ready .pity-bar{animation:none!important}
+  .home-league-bar>div{transition:none}
+}
+
+/* v2.8 · compactado tras revisar capturas reales: recompensas del
+   resultado a la vista sin scroll, HUD sin textos cortados y cabecera
+   sin marca truncada en móvil. */
+.result-box .result-banner{padding:12px 12px 10px;margin-bottom:8px}
+.result-box .result-banner h2{font-size:1.85rem;margin:0 0 4px}
+.result-box .result-score{font-size:1.02rem;gap:10px}
+.result-box .result-score b{font-size:1.18rem}
+.result-box .result-venue{font-size:.86rem;margin-top:4px}
+.result-rival-phrase{margin:.1rem 0 .4rem}
+.result-throws{border-spacing:0 4px}
+.result-throws th,.result-throws td{padding:6px 10px}
+.result-body{margin:.55rem 0;line-height:1.38}
+.result-rewards{margin:8px 0 2px}
+.reward-chip{padding:8px 14px}
+.result-league{margin-top:9px}
+.result-actions{gap:8px;padding-top:10px}
+.result-actions .btn{min-height:52px}
+.result-actions .result-again{min-height:62px;font-size:1.25rem}
+.result-actions .result-replay{min-height:48px;font-size:.98rem}
+#match .score-box{padding:6px 8px}
+#match .score-box .throws{font-size:.76rem;min-height:1em}
+#match .match-mid b{font-size:.92rem;white-space:nowrap}
+#wind-label{white-space:nowrap;padding:3px 10px;font-size:.86rem}
+#match .throw-btn{height:68px;min-height:68px}
+@media (max-width:560px){
+  .topbar{padding:8px 10px;gap:6px}
+  .brand{gap:6px;min-width:0}
+  .brand-icon{width:36px;height:36px;flex:none}
+  .brand strong{font-size:.82rem;white-space:nowrap}
+  .wallet{gap:6px}
+  .pill{padding:5px 9px 5px 7px;font-size:.9rem}
+  .icon-btn{width:38px;height:38px;flex:none}
+}
+
+/* v2.8 · chips de recompensa en una fila y cabecera sin truncar */
+.reward-chip{padding:7px 13px;font-size:.98rem;gap:6px}
+.reward-chip b{font-size:1.12rem}
+.result-rewards{gap:8px;flex-wrap:nowrap}
+.result-league .home-league-head{font-size:.86rem}
+@media (max-width:430px){
+  .brand strong{display:none}
+  .pill{font-size:.86rem}
+  .icon-btn{width:36px;height:36px}
+}
+@media (max-width:480px){
+  #match .match-top{grid-template-columns:78px 1fr 86px;gap:6px}
+  #match .score-box b{font-size:1rem}
+}
+#match .score-box small{font-size:.78rem;letter-spacing:.02em}
+#match .match-mid b{font-size:.88rem}

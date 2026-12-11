@@ -743,3 +743,114 @@ rival lanzando, resultado y otro partido, apaisado 844×390 y ordenador
 (844/844 y 390/390). La pantalla completa real no se concede en headless:
 pendiente de confirmar en el móvil de Víctor, junto al tacto del gesto.
 Capturas en `~/workspace/javelin-forge-capturas-v2-7/`.
+
+
+## v2.8 · Salida del partido arreglada y pulido de videojuego
+
+Víctor reportó: «cuando me meto a partida, cuando acaba tengo que darle a
+abandonar para salir de ella», y pidió mejorar más cosas. Rama local
+`mejora-v2.8` desde `origin/main` (v2.7 fusionada y en vivo), sin push ni
+fusión. Guardado `javelinforge2` compatible sin campos nuevos: nadie
+pierde progreso y las copias v2.7 importan (la copia nueva se marca 2.8).
+Marca visible y caché `v2.8`. Equilibrio y curva larga v2.6 intactos
+(umbrales, trofeos y premios sin tocar; ~457 partidos al Olimpo).
+
+### El error de salida: causa raíz reproducida y arreglo
+
+- **Causa raíz reproducida en Chromium con pantalla completa real
+  concedida**: al acabar el partido, el resultado era un modal **fuera**
+  de `#match`. Pero `#match` ocupa todo el viewport con z-index 80
+  frente a 60 del modal, así que el resultado quedaba tapado detrás del
+  partido; y en pantalla completa real es peor: el navegador solo
+  renderiza lo que hay dentro del elemento en fullscreen, así que el
+  modal ni existía en pantalla. Lo único visible y tocable era
+  «Abandonar partido». La reproducción lo midió: modal z 60, partido
+  z 80, y en el centro del botón «Otro partido» el elemento superior era
+  el canvas 3D. Las pruebas v2.7 no lo cazaron porque comprobaban el
+  resultado en el DOM, no qué había encima de sus botones.
+- **Arreglo**: el resultado vive ahora **dentro** de `#match`, como
+  panel propio con salida clara y siempre a la vista (botones fijos al
+  pie del panel, aunque el texto sea largo): **Jugar otra partida**
+  (verde, grande), **Volver a Inicio** (sale de pantalla completa) y
+  **Repetición a cámara lenta** si hubo tiro válido. Al acabar,
+  «Abandonar» desaparece y los controles de juego se ocultan.
+- **Flujo puro probado en Node** (`matchFlowNext`, `canQuitMatch`,
+  `matchResultActions`, `matchSummary` en `core.js`): jugando se puede
+  abandonar con confirmación (también dentro del partido); en el
+  resultado, Abandonar/Escape/tocar fuera no cierran ni atrapan nada;
+  la repetición vuelve al resultado (antes te echaba a Inicio sin
+  preguntar); si el partido acaba mientras dudas en la confirmación de
+  abandono, manda el resultado. Vale para victoria, derrota y empate, y
+  para liga, Diana, Viento extremo, Final a un tiro, reto diario y
+  evento semanal: todos terminan en el mismo panel.
+- El confeti y el toast se mudan dentro de `#match` durante el partido
+  (en pantalla completa real tampoco se veían) y vuelven al body al
+  salir; de paso, modal/toast/confeti suben de z-index por encima del
+  partido como defensa extra.
+- Dos atascos cazados de paso: con teclado, Espacio no fijaba el ángulo
+  (creaba un arrastre fantasma de 0 px y se trataba como toque suelto);
+  y la carrera solo terminaba por `requestAnimationFrame`, así que si
+  el navegador pausaba la animación la fase se quedaba pillada — ahora
+  también termina por temporizador, respetando las pausas por ocultar
+  la pestaña o confirmar el abandono. El watchdog v2.5 sigue cubriendo
+  vuelo y turno rival.
+
+### Mejoras sorpresa (espíritu Clash Royale, sin copiar assets)
+
+- **Resultado de videojuego**: banner de victoria/derrota/empate con
+  marcador, frase final del rival, tabla de tiros por ronda con el
+  mejor de cada uno destacado (★) y las faltas marcadas, recompensas
+  con conteo animado de monedas y chips de trofeos, y barra de liga
+  con los trofeos que te faltan para la siguiente. Silbato final,
+  confeti visible en pantalla completa y sonido de cofre.
+- **Comentario en vivo** tras cada tiro («¡Gran lanzamiento! 65,20 m.
+  Te pones por delante por 4,85 m», «A 2,00 m de la marca de tu
+  rival», falta de línea/cola, récord, cercanía en Diana) y mensajes
+  del turno rival con la diferencia. El rival reacciona más: cuando
+  casi le pillas, cuando va por delante, cuando va por detrás y al
+  acabar el partido. Silbato al empezar y en el tiro decisivo, murmullo
+  de grada en faltas y tiros grandes.
+- **Marcas en el campo 3D**: línea roja «A batir» con la mejor marca
+  del rival y línea verde «Tu mejor», con banderas y distancia, para
+  saber dónde clavar la jabalina; bandera y anillo dorado donde aterriza.
+- **Inicio más vivo**: barra de liga bajo el botón ¡JUGAR! con trofeos
+  y distancia a la siguiente liga (o al siguiente prestigio).
+- **Sobres más claros**: tarjeta «Cartas garantizadas» con los tres
+  contadores de piedad (épica/legendaria/mítica), cuánto falta para
+  cada garantía y en qué estadio se desbloquea cada rareza.
+- **HUD sin solapes** (cazado en capturas): Abandonar pequeño sin pisar
+  el botón de gesto, textos de botón que ya no se cortan, marcador con
+  un decimal y nombre corto del rival, cabecera sin marca truncada en
+  móvil.
+
+### Pruebas v2.8
+
+- Lógica pura en Node: **69/69** (flujo de salida completo: resultado
+  inmune a Abandonar/Escape/cerrar, repetición que vuelve al resultado,
+  confirmación que cede si el partido acaba; resumen victoria/derrota/
+  empate en los 4 modos con faltas y Diana; comentario en vivo; barra
+  de liga y prestigio; piedad con estadio y garantía; guardado y copia
+  v2.7 compatibles sin perder progreso, copia 2.8 ida y vuelta;
+  umbrales/trofeos v2.6 intactos; buen gesto inicial ~43 m y techo
+  mítico por debajo de 98,48 m; catálogo 112, sobres sin Leyendas ni
+  cartas futuras, watchdog).
+- `node --check` en core/game/sw; servidor local 200 en los 8 archivos;
+  manifest válido.
+- Chromium real con pantalla completa concedida, móvil 390×844 y
+  ordenador 1280×800: partidos completos de liga (con cancelar y
+  confirmar abandono, Escape en el resultado, repetición que vuelve al
+  resultado, Jugar otra y abandono confirmado), Diana, Viento extremo,
+  Final a un tiro, evento semanal, derrota en el Olimpo y partido con
+  teclado en ordenador, terminando y saliendo por Volver a Inicio y por
+  Jugar otra partida **sin usar Abandonar**; en todos, los botones de
+  salida eran el elemento superior tocable, Abandonar no se enseñaba al
+  acabar, Volver salía de pantalla completa y no hubo errores JS.
+  Capturas revisadas a ojo en `~/workspace/javelin-forge-capturas-v2-8/`
+  (resultado con salida clara, inicio, apuntar 3D con marcas, sobres
+  con piedad y ordenador); de la revisión salieron el compactado del
+  resultado (recompensas a la vista sin scroll) y los arreglos de HUD.
+- **No probado**: tacto, vibración y pantalla completa en el móvil real
+  de Víctor, ni instalación PWA. Pendiente su prueba: al acabar un
+  partido debe ver el resultado con «Jugar otra partida» y «Volver a
+  Inicio» sin tocar Abandonar (Perfil debe decir v2.8 tras fusionar y
+  reabrir la app).

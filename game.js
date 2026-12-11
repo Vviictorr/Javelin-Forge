@@ -1,4 +1,4 @@
-/* Javelin Forge v2.7 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v2.8 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -163,7 +163,21 @@
     },
     pack: function () { noise(0.35, 0.1, 2400, 700); [392, 523, 659].forEach(function (f, i) { setTimeout(function () { beep(f, 0.18, 'triangle', 0.1); }, 120 + i * 90); }); },
     flip: function () { noise(0.12, 0.06, 1800, 900); },
-    rare: function () { beep(1180, 0.4, 'sine', 0.14, 1760); beep(1568, 0.5, 'sine', 0.08, 2093); }
+    rare: function () { beep(1180, 0.4, 'sine', 0.14, 1760); beep(1568, 0.5, 'sine', 0.08, 2093); },
+    /* v2.8: silbato de inicio/final, murmullo de la grada y cofre de
+       recompensas con conteo, como en un juego de móvil de verdad. */
+    whistle: function (long) {
+      beep(2350, long ? 0.55 : 0.22, 'square', 0.045, 2280);
+      noise(long ? 0.5 : 0.2, 0.03, 3200);
+    },
+    gasp: function () { noise(0.7, 0.1, 650, 1150); },
+    reward: function () {
+      [880, 1108, 1318, 1760].forEach(function (f, i) {
+        setTimeout(function () { beep(f, 0.16, 'triangle', 0.09); }, i * 85);
+      });
+      noise(0.5, 0.04, 4200, 2600);
+    },
+    tick: function () { beep(1560, 0.045, 'triangle', 0.035); }
   };
 
   /* ---------- Confeti de celebración ---------- */
@@ -196,6 +210,44 @@
       });
       if (t < 2.7) requestAnimationFrame(frame);
       else ctx.clearRect(0, 0, c.width, c.height);
+    })(start);
+  }
+  /* En pantalla completa real solo se renderiza lo que hay dentro del
+     elemento en fullscreen (#match): el confeti y el toast se mudan
+     dentro durante el partido y vuelven al body al salir. Sin esto, la
+     celebración del resultado era invisible en el móvil (v2.8). */
+  function moveOverlaysIntoMatch() {
+    var m = $('match');
+    if (!m) return;
+    ['confetti-canvas', 'toast'].forEach(function (id) {
+      var el = $(id);
+      if (el && el.parentNode !== m) m.appendChild(el);
+    });
+  }
+  function restoreOverlays() {
+    ['confetti-canvas', 'toast'].forEach(function (id) {
+      var el = $(id);
+      if (el && el.parentNode !== document.body) document.body.appendChild(el);
+    });
+  }
+  /* Conteo animado de recompensas (monedas del resultado). Respeta
+     prefers-reduced-motion: entonces el número aparece de golpe. */
+  function countUp(el, target, prefix) {
+    if (!el) return;
+    var end = Math.round(target) || 0;
+    if (reducedMotion.matches || end <= 0) {
+      el.textContent = (prefix || '') + fmt(end);
+      return;
+    }
+    var start = performance.now(), dur = 850, lastTick = 0;
+    (function frame(now) {
+      var p = Math.min(1, (now - start) / dur);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = (prefix || '') + fmt(end * eased);
+      if (p < 1) {
+        if (now - lastTick > 110) { lastTick = now; sfx.tick(); }
+        requestAnimationFrame(frame);
+      }
     })(start);
   }
 
@@ -624,6 +676,18 @@
     $('mode-desc').textContent = mode.desc +
       (mode.rewardMult > 1 ? ' Premio ×' + String(mode.rewardMult).replace('.', ',') + '.' : '');
     $('play-btn').textContent = selectedMode === 'liga' ? '¡JUGAR!' : '¡JUGAR · ' + mode.name.toUpperCase() + '!';
+    /* Barra de liga bajo el botón: cuánto falta para la siguiente, siempre
+       a la vista como en los juegos de arenas. */
+    var lp = JF.leagueProgress(state.trophies);
+    var hl = $('home-league');
+    if (hl) {
+      hl.innerHTML = '<div class="home-league-head"><span>' + icon('trofeo', 'ic-sm') +
+        esc(lp.divisionName) + ' · ' + fmt(state.trophies) + ' trofeos</span>' +
+        '<span>Te faltan <b>' + fmt(lp.remaining) + '</b> para ' + esc(lp.nextName) + '</span></div>' +
+        '<div class="progress home-league-bar" role="progressbar" aria-label="Progreso de liga" ' +
+        'aria-valuenow="' + lp.pct + '" aria-valuemin="0" aria-valuemax="100">' +
+        '<div style="width:' + lp.pct + '%"></div></div>';
+    }
     /* Reto del día */
     var daily = JF.dailyChallenge(JF.dayKey(), state.division);
     var dailyModeObj = JF.modeById(daily.modeId);
@@ -1111,6 +1175,26 @@
           JF.cardsUnlockedAt(arena + 1).length + ' cartas nuevas</b> en los sobres.'
           : ' Ya tienes todas las cartas desbloqueadas.');
     }
+    /* Piedad a la vista: cuánto falta para cada rareza garantizada. */
+    var pityCard = $('pity-card');
+    if (pityCard) {
+      pityCard.innerHTML = '<h3>Cartas garantizadas</h3>' +
+        '<p class="muted small">Sin sequías eternas: si un sobre no trae la rareza, el contador sube ' +
+        'y al llegar al tope viene garantizada (cuando tu estadio ya la desbloquea).</p>' +
+        JF.pityProgress(state).map(function (p) {
+          var venue = JF.VENUES[p.unlockVenue];
+          var label = !p.unlocked
+            ? 'Se desbloquea en ' + esc(venue.short)
+            : p.guaranteedNext ? '¡Garantizada en tu próximo sobre!'
+            : 'Garantizada en ' + p.remaining + (p.remaining === 1 ? ' sobre' : ' sobres') + ' como máximo';
+          return '<div class="pity-row' + (p.guaranteedNext ? ' ready' : '') + '">' +
+            '<span class="pity-name" style="color:' + JF.RARITIES[p.rarity].color + '">' + esc(p.name) + '</span>' +
+            '<div class="upgrade-bar pity-bar" role="progressbar" aria-label="Piedad ' + esc(p.name) +
+            '" aria-valuenow="' + p.pct + '" aria-valuemin="0" aria-valuemax="100">' +
+            '<div style="width:' + p.pct + '%"></div><span>' + p.count + '/' + p.goal + ' sobres</span></div>' +
+            '<span class="pity-label">' + label + '</span></div>';
+        }).join('');
+    }
     $('pack-list').innerHTML = JF.PACKS.map(function (pack) {
       var vouchers = (state.packVouchers && state.packVouchers[pack.id]) || 0;
       var rarityVenue = [0, 1, 3, 5, 6];
@@ -1421,6 +1505,104 @@
       }
     } catch (err) { /* ok */ }
   }
+  /* ---------- Flujo de salida del partido (v2.8) ----------
+     Arreglo del error que reportó Víctor: al acabar, el resultado era un
+     modal FUERA de #match. Como #match ocupa todo (z-index 80 frente a 60
+     del modal) y además es el elemento a pantalla completa real —donde
+     solo se renderiza lo que lleva dentro—, el resultado quedaba tapado
+     o ni existía en pantalla y la única salida visible era Abandonar.
+     Ahora resultado y confirmación de abandono viven dentro de #match,
+     Abandonar solo existe a mitad de partido y el flujo puro
+     JF.matchFlowNext decide qué se puede hacer en cada momento. */
+  function setMatchFlow(event) {
+    if (!match) return null;
+    match.flow = JF.matchFlowNext(match.flow || 'playing', event);
+    return match.flow;
+  }
+  function hideMatchSheets() {
+    $('match-result').classList.add('hidden');
+    $('quit-confirm').classList.add('hidden');
+  }
+  function showResultSheet(focusAgain) {
+    $('quit-confirm').classList.add('hidden');
+    $('match-result').classList.remove('hidden');
+    var box = document.querySelector('#match-result .result-box');
+    if (box) box.scrollTop = 0;
+    if (focusAgain !== false) {
+      var btn = $('result-again');
+      if (btn) btn.focus();
+    }
+  }
+  /* Salir a Inicio: única puerta de salida además de Jugar otra partida.
+     Sale de pantalla completa, devuelve confeti/toast al body y deja la
+     app en Inicio con todo actualizado. */
+  function exitMatchToHome() {
+    if (match) { match.finished = true; match.flow = 'home'; }
+    clearMatchTimers();
+    cancelAnimationFrame(rafId);
+    hideMatchSheets();
+    $('match').classList.add('hidden');
+    $('match').classList.remove('finished');
+    document.body.classList.remove('match-open');
+    exitMatchFullscreen();
+    restoreOverlays();
+    tutorialHint(null);
+    rival = JF.makeRival(state.division);
+    renderAll();
+    showView('home');
+    var play = $('play-btn');
+    if (play) play.focus();
+  }
+  function playAgainFromResult() {
+    if (!match || (match.flow !== 'result' && match.flow !== 'replay')) return;
+    var wasEvent = !!match.event;
+    setMatchFlow('again');
+    dailyMode = false;
+    hideMatchSheets();
+    sfx.click();
+    startMatch(null, wasEvent);
+  }
+  function replayFromResult() {
+    if (!match || match.flow !== 'result' || !match.bestResult || match.bestResult.foul) return;
+    var token = match.token;
+    setMatchFlow('replay');
+    $('match-result').classList.add('hidden');
+    $('match-message').textContent = 'Repetición a cámara lenta: ' + fmtM(match.bestResult.distance);
+    sfx.click();
+    animateFlight(match.bestResult, function () {
+      /* Al acabar la repetición se vuelve al resultado (antes te echaba
+         a Inicio sin preguntar). Si ya saliste o empezaste otro partido,
+         este callback viejo no resucita nada. */
+      if (!match || match.token !== token || match.flow !== 'replay') return;
+      setMatchFlow('replay-done');
+      $('match-message').textContent = JF.throwGrade(match.bestResult.distance) +
+        ' ' + fmtM(match.bestResult.distance);
+      showResultSheet();
+    }, 2.1);
+  }
+  function askQuitMatch() {
+    if (!match || !JF.canQuitMatch(match.flow || 'playing')) return;
+    setMatchFlow('quit');
+    match._confirmAt = performance.now();
+    $('quit-confirm').classList.remove('hidden');
+    var stay = $('quit-stay');
+    if (stay) stay.focus();
+    sfx.click();
+  }
+  function cancelQuitMatch() {
+    if (!match || match.flow !== 'confirm-quit') return;
+    setMatchFlow('cancel-quit');
+    $('quit-confirm').classList.add('hidden');
+    /* La carrera no corre mientras dudabas: se desplaza su reloj. */
+    if (match.phase === 'power' && match.runStart && match._confirmAt) {
+      var pausedFor = performance.now() - match._confirmAt;
+      match.runStart += pausedFor;
+      match.runDeadline += pausedFor;
+      match.runTaps = match.runTaps.map(function (t) { return t + pausedFor; });
+    }
+    match._confirmAt = 0;
+    sfx.click();
+  }
   function startMatch(daily, isEvent) {
     var ev = isEvent ? JF.weeklyEvent(new Date(), state.division) : null;
     var mode = JF.modeById(ev ? ev.modeId : selectedMode);
@@ -1430,7 +1612,7 @@
       phase: 'power', power: 0, angle: 38, stability: 1, aimOffset: 0,
       runTaps: [], runStart: 0, runDeadline: 0, drag: null, swipe: null,
       wind: JF.venueWind(venue, mode.id), charging: false, chargeDir: 1, needle: 0, needleDir: 1,
-      animating: false, finished: false,
+      animating: false, finished: false, flow: 'playing',
       modeId: mode.id, mode: mode, throwsTotal: mode.throws,
       target: mode.id === 'diana'
         ? (daily && daily.target ? daily.target : JF.dianaTarget(state.division)) : null,
@@ -1440,11 +1622,15 @@
       token: ++matchSeq, phaseSince: Date.now(), flightDone: null, rivalDone: null
     };
     clearMatchTimers();
+    hideMatchSheets();
+    $('match').classList.remove('finished');
+    $('quit-match').classList.remove('hidden');
     $('match').classList.remove('hidden');
     document.body.classList.add('match-open');
+    moveOverlaysIntoMatch();
     enterMatchFullscreen();
     resizeMatchCanvas();
-    $('score-rival-name').textContent = rival.name;
+    $('score-rival-name').textContent = rival.name.split(' ')[0];
     updateScore();
     setPhase('power');
     drawMatchScene(null, 0);
@@ -1468,7 +1654,7 @@
     }
     vs.classList.remove('hidden');
     vs.classList.remove('vs-out');
-    sfx.cheer(false); buzz(30);
+    sfx.whistle(false); sfx.cheer(false); buzz(30);
     matchTimeout(function () {
       vs.classList.add('vs-out');
       setTimeout(function () { vs.classList.add('hidden'); }, 320);
@@ -1480,9 +1666,15 @@
     youBig: ['«¡Qué tiro! Me toca responder…»', '«Vale, eso ha dolido.»', '«¡La grada está contigo!»'],
     youFoul: ['«¡Falta! Gracias por el regalo.»', '«La línea no perdona.»'],
     youSmall: ['«Eso lo supero yo.»', '«Calentando, ¿eh?»'],
+    youClose: ['«Uy, por poco. No te relajes.»', '«Casi me pillas… casi.»'],
     rivalBig: ['«¡Así se lanza!»', '«¿Has visto eso?»'],
+    rivalLead: ['«Voy por delante. A ver qué haces ahora.»', '«Esa es la marca a batir.»'],
+    rivalBehind: ['«No me vale. Necesito más.»', '«Todavía queda partido, tranquilo.»'],
     rivalFoul: ['«¡No! ¡La línea!»', '«Se me ha ido…»'],
-    decisive: ['«Último tiro. Todo o nada.»', '«Aquí se decide el partido.»']
+    decisive: ['«Último tiro. Todo o nada.»', '«Aquí se decide el partido.»'],
+    endWin: ['«Buen partido. Hoy mando yo.»', '«La próxima será otra historia… o no.»'],
+    endLoss: ['«Me has ganado bien. La revancha, cuando quieras.»', '«Vale… hoy eras tú.»'],
+    endDraw: ['«Empate. Esto pide revancha.»', '«Ni tú ni yo. A repetir.»']
   };
   function rivalReact(kind) {
     var bubble = $('rival-bubble');
@@ -1504,9 +1696,10 @@
     var valid = arr.filter(function (t) { return !t.foul; }).map(function (t) { return t.distance; });
     return valid.length ? Math.max.apply(null, valid) : 0;
   }
+  function fmtM1(n) { return n ? n.toFixed(1).replace('.', ',') + ' m' : '—'; }
   function updateScore() {
-    $('score-you').textContent = fmtM(bestOf(match.you));
-    $('score-rival').textContent = fmtM(bestOf(match.rivalThrows));
+    $('score-you').textContent = fmtM1(bestOf(match.you));
+    $('score-rival').textContent = fmtM1(bestOf(match.rivalThrows));
     $('throws-you').textContent = match.you.map(function (t) {
       return t.foul ? '✖' : t.distance.toFixed(1).replace('.', ',');
     }).join(' · ');
@@ -1514,10 +1707,10 @@
       return t.foul ? '✖' : t.distance.toFixed(1).replace('.', ',');
     }).join(' · ');
     $('match-round').textContent = match.round < match.throwsTotal
-      ? 'Lanzamiento ' +
+      ? 'Tiro ' +
         (match.round + 1) + ' de ' + match.throwsTotal +
         (match.target ? ' · ' + String(match.target).replace('.', ',') + ' m' : '')
-      : 'Resultado';
+      : 'Resultado final';
     $('wind-label').textContent = windText(match.wind);
     var mid = document.querySelector('.match-mid');
     if (mid) mid.classList.toggle('decisive', isDecisiveThrow());
@@ -1549,8 +1742,8 @@
       $('meter-title').textContent = '1 · Carrera — toca rápido y con ritmo';
       $('meter-value').textContent = '0 toques';
       zone.style.left = '72%'; zone.style.width = '20%';
-      btn.textContent = '¡Corre! Toca, toca, toca';
-      if (isDecisiveThrow()) rivalReact('decisive');
+      btn.textContent = '¡Corre! Toca, toca';
+      if (isDecisiveThrow()) { rivalReact('decisive'); sfx.whistle(false); buzz([40, 60, 40]); }
       $('match-message').textContent = (isDecisiveThrow() ? '¡Último lanzamiento! ' : '') +
         match.venue.name + '. ' + (match.target
         ? 'Objetivo: ' + String(match.target).replace('.', ',') + ' m (pasarte penaliza doble). '
@@ -1563,7 +1756,7 @@
       var pct = (match.angle - 20) / 32 * 100;
       $('meter-fill').style.width = pct + '%';
       $('meter-needle').style.left = pct + '%';
-      btn.textContent = 'Arrastra y suelta para fijar';
+      btn.textContent = 'Arrastra y suelta';
       tutorialHint('2 · Arrastra arriba/abajo para el ángulo (ideal 36–40°) y a los lados para no desviarte. Suelta para fijar.');
     } else if (phase === 'stability') {
       $('meter-title').textContent = '3 · Suelta — desliza hacia arriba de un golpe';
@@ -1585,6 +1778,21 @@
     $('meter-value').textContent = run.taps + ' toques · ' + Math.round(run.power * 100) + '%';
     buzz(25);
     setPhase('angle');
+  }
+  /* La carrera también termina por temporizador, no solo por
+     requestAnimationFrame: si el navegador pausa la animación (pestaña
+     en segundo plano, ahorro de energía), la fase no se queda pillada.
+     Si el reloj se desplazó (ocultar la pestaña, confirmar abandono),
+     se reprograma para el nuevo final. */
+  function scheduleRunEnd() {
+    if (!match || match.phase !== 'power' || !match.runStart) return;
+    var token = match.token;
+    var wait = Math.max(30, match.runDeadline - performance.now() + 40);
+    setTimeout(function () {
+      if (!match || match.token !== token || match.finished || match.phase !== 'power') return;
+      if (performance.now() < match.runDeadline - 30) { scheduleRunEnd(); return; }
+      finishRun();
+    }, wait);
   }
   function startNeedle() {
     cancelAnimationFrame(rafId);
@@ -1611,7 +1819,7 @@
      deslizar para soltar. Vale en la escena y en el botón grande; con
      teclado: Espacio toca/fija y las flechas apuntan. */
   function pressDown(e) {
-    if (!match || match.animating || match.finished) return;
+    if (!match || match.animating || match.finished || (match.flow && match.flow !== 'playing')) return;
     if (e && e.preventDefault) e.preventDefault();
     var now = performance.now();
     var x = e && e.clientX != null ? e.clientX : 0;
@@ -1621,6 +1829,7 @@
         match.runStart = now;
         match.runDeadline = now + RUN_WINDOW_MS;
         sfx.charge();
+        scheduleRunEnd();
       }
       match.runTaps.push(now);
       match.charging = true;
@@ -1634,7 +1843,7 @@
     }
   }
   function pressMove(e) {
-    if (!match || match.animating || match.finished) return;
+    if (!match || match.animating || match.finished || (match.flow && match.flow !== 'playing')) return;
     var x = e && e.clientX != null ? e.clientX : 0;
     var y = e && e.clientY != null ? e.clientY : 0;
     if (match.phase === 'angle' && match.drag) {
@@ -1653,7 +1862,7 @@
     }
   }
   function pressUp(e) {
-    if (!match || match.animating || match.finished) return;
+    if (!match || match.animating || match.finished || (match.flow && match.flow !== 'playing')) return;
     if (e && e.preventDefault) e.preventDefault();
     var now = performance.now();
     var x = e && e.clientX != null ? e.clientX : 0;
@@ -1666,7 +1875,8 @@
          levantar el dedo del último toque de la carrera no salta el
          apuntado. */
       if (!match.drag && !(e && e.code === 'Space')) return;
-      if (match.drag && Math.hypot(x - match.drag.x, y - match.drag.y) < 24) {
+      if (match.drag && !(e && e.code === 'Space') &&
+          Math.hypot(x - match.drag.x, y - match.drag.y) < 24) {
         /* Un toque suelto apuntando no fija: hay que arrastrar. */
         match.drag = null;
         return;
@@ -1682,7 +1892,7 @@
       var sw = match.swipe;
       match.swipe = null;
       if (!sw && !(e && e.code === 'Space')) return;
-      if (sw && (e.clientY != null)) {
+      if (sw && !(e && e.code === 'Space') && (e.clientY != null)) {
         var dy = sw.y - y, dx = x - sw.x;
         var dt = Math.max(30, now - sw.t);
         var dist = Math.sqrt(dx * dx + dy * dy);
@@ -1734,6 +1944,8 @@
     };
     animateFlight(result, match.flightDone);
     function onFlightDone() {
+      var bestBefore = bestOf(match.you);
+      var rivalBest = bestOf(match.rivalThrows);
       match.you.push(result);
       if (!result.foul && (!match.bestResult || result.distance > match.bestResult.distance)) {
         match.bestResult = result;
@@ -1741,23 +1953,30 @@
       match.excitement = result.foul ? 0.1 : Math.min(1, result.distance / 80);
       match.crowd = match.excitement;
       rivalReact(result.foul ? 'youFoul'
-        : result.distance >= Math.max(55, bestOf(match.rivalThrows)) ? 'youBig' : 'youSmall');
+        : result.distance >= Math.max(55, rivalBest) ? 'youBig'
+        : rivalBest > 0 && rivalBest - result.distance <= 2 ? 'youClose' : 'youSmall');
       if (!result.foul && result.distance >= 65) confetti(70);
       state.throws += 1; bumpMission('throws', 1);
+      var isRecord = !result.foul && result.distance > state.record && state.record > 0;
+      /* Comentario en vivo (v2.8): qué ha pasado y cómo queda el partido. */
+      var comment = JF.throwCommentary({
+        distance: result.distance, foul: result.foul, isRecord: isRecord,
+        modeId: match.modeId, target: match.target,
+        rivalBest: rivalBest, bestBefore: bestBefore
+      });
+      $('match-message').textContent = (result.foul ? '✖ ' : '') + comment.headline +
+        (comment.detail ? ' ' + comment.detail : '');
       if (result.foul) {
-        state.fouls += 1; sfx.foul(); buzz([80, 40, 80]);
-        $('match-message').textContent = result.foul === 'linea'
-          ? '✖ ¡Falta! Has pisado la línea.' : '✖ ¡Falta! La jabalina cayó de cola.';
+        state.fouls += 1; sfx.gasp(); sfx.foul(); buzz([80, 40, 80]);
       } else {
         sfx.land();
-        var isRecord = result.distance > state.record && state.record > 0;
         if (result.distance > state.record) state.record = result.distance;
+        if (result.distance >= 65) sfx.gasp();
         sfx.cheer(result.distance >= 65 || isRecord);
         if (isRecord) { confetti(160); buzz([30, 50, 30, 50, 90]); }
         else buzz(25);
         if (result.distance > 55) { bumpMission('big55', 1); JF.recordPassActivity(state, 'big55', 1); }
         if (result.distance > 65) bumpMission('big65', 1);
-        $('match-message').textContent = JF.throwGrade(result.distance) + ' ' + fmtM(result.distance);
       }
       save(); updateScore();
       matchTimeout(rivalTurn, 1100);
@@ -1809,12 +2028,22 @@
           (Math.random() - 0.5) * 6) * 100) / 100;
       }
       match.rivalThrows.push(t);
-      if (t.foul) { sfx.foul(); rivalReact('rivalFoul'); $('match-message').textContent = '✖ ' + match.rival.name + ' hace falta.'; }
+      if (t.foul) { sfx.gasp(); sfx.foul(); rivalReact('rivalFoul'); $('match-message').textContent = '✖ ' + match.rival.name + ' hace falta. Tu turno.'; }
       else {
         sfx.land();
         match.excitement = Math.min(1, t.distance / 85); match.crowd = match.excitement;
-        if (t.distance >= 60) { sfx.cheer(t.distance >= 75); rivalReact('rivalBig'); }
-        $('match-message').textContent = match.rival.name + ': ' + fmtM(t.distance);
+        var yourBest = bestOf(match.you), rivalBestNow = bestOf(match.rivalThrows);
+        if (t.distance >= 60) sfx.cheer(t.distance >= 75);
+        rivalReact(t.distance >= 65 ? 'rivalBig'
+          : rivalBestNow > yourBest ? 'rivalLead'
+          : yourBest - rivalBestNow >= 5 ? 'rivalBehind' : 'rivalBig');
+        $('match-message').textContent = match.rival.name + ': ' + fmtM(t.distance) +
+          (match.modeId === 'diana' ? '.'
+            : rivalBestNow > yourBest
+              ? ' Va por delante por ' + fmtM(rivalBestNow - yourBest) + '.'
+              : yourBest > rivalBestNow
+                ? ' Sigues por delante por ' + fmtM(yourBest - rivalBestNow) + '.'
+                : ' Empate a ' + fmtM(yourBest) + '.');
       }
       match.round += 1;
       match.animating = false;
@@ -1829,18 +2058,19 @@
     if (!match || match.finished) return;
     match.finished = true;
     match.phase = 'done';
+    /* Flujo v2.8: de jugando (o de la confirmación de abandono) se pasa
+       siempre al resultado dentro del partido. Abandonar desaparece. */
+    setMatchFlow('finish');
+    $('quit-confirm').classList.add('hidden');
+    $('match').classList.add('finished');
+    $('quit-match').classList.add('hidden');
+    tutorialHint(null);
     clearMatchTimers();
     cancelAnimationFrame(rafId);
-    var you = bestOf(match.you), them = bestOf(match.rivalThrows);
-    var youScore = you, themScore = them;
-    if (match.modeId === 'diana') {
-      youScore = Math.max.apply(null, match.you.map(function (t) {
-        return JF.dianaScore(t.foul ? 0 : t.distance, match.target);
-      }));
-      themScore = Math.max.apply(null, match.rivalThrows.map(function (t) {
-        return JF.dianaScore(t.foul ? 0 : t.distance, match.target);
-      }));
-    }
+    var coinsBefore = state.coins;
+    var summary = JF.matchSummary(match.you, match.rivalThrows, match.modeId, match.target);
+    var you = summary.you.best, them = summary.rival.best;
+    var youScore = summary.you.score, themScore = summary.rival.score;
     var div = JF.DIVISIONS[state.division];
     var venueMult = match.venue ? match.venue.rewardMult : 1;
     state.matches += 1;
@@ -1956,38 +2186,59 @@
     if (youScore > themScore) buzz([30, 50, 30, 50, 90]);
     save();
     rival = JF.makeRival(state.division);
-    showModal('<div class="result-banner ' +
-      (youScore > themScore ? 'win' : youScore === themScore ? 'draw' : 'loss') + '">' +
-      '<h2>' + (youScore > themScore ? '¡VICTORIA!' : title.toUpperCase()) + '</h2>' +
+    /* Resultado dentro del partido (v2.8): banner, tabla de tiros,
+       recompensas con conteo y barra de liga. Los botones de salida son
+       fijos en index.html (Jugar otra partida / Volver a Inicio /
+       Repetición) y quedan siempre a la vista, sin depender de
+       Abandonar, que ya ni se enseña. */
+    var totalCoins = Math.max(0, state.coins - coinsBefore);
+    var endPool = RIVAL_REACT[summary.outcome === 'win' ? 'endLoss'
+      : summary.outcome === 'loss' ? 'endWin' : 'endDraw'];
+    var endPhrase = endPool[Math.floor(Math.random() * endPool.length)];
+    var lpNow = JF.leagueProgress(state.trophies);
+    function throwCell(t, isBest) {
+      if (!t) return '<td class="muted">—</td>';
+      if (t.foul) return '<td class="foul-cell">✖ Falta</td>';
+      return '<td' + (isBest ? ' class="best-cell"' : '') + '>' +
+        (isBest ? '★ ' : '') + fmtM(t.distance) + '</td>';
+    }
+    var throwsTable = '<table class="result-throws"><thead><tr><th></th><th>Tú</th><th>' +
+      esc(match.rival.name.split(' ')[0]) + '</th></tr></thead><tbody>' +
+      summary.rounds.map(function (r) {
+        return '<tr><th>' + (match.throwsTotal > 1 ? 'Tiro ' + r.round : 'Tu tiro') + '</th>' +
+          throwCell(r.you, r.youBest) + throwCell(r.rival, r.rivalBest) + '</tr>';
+      }).join('') + '</tbody></table>' +
+      (match.modeId === 'diana'
+        ? '<p class="muted small">Objetivo: ' + String(match.target).replace('.', ',') +
+          ' m · pasarte penaliza el doble.</p>' : '');
+    $('result-content').innerHTML =
+      '<div class="result-banner ' + summary.outcome + '">' +
+      '<h2 id="result-title">' + (summary.outcome === 'win' ? '¡VICTORIA!' : title.toUpperCase()) + '</h2>' +
       '<div class="result-score"><span>Tú <b>' + fmtM(you) + '</b></span><span class="result-vs">VS</span>' +
-      '<span>' + esc(match.rival.name.split(' ')[0]) + ' <b>' + fmtM(them) + '</b></span></div></div>' +
-      '<p>' + body + '</p>' +
-      '<p class="result-rewards">Recompensa: <b>+' + fmt(coins) + ' monedas</b>' +
-      (trophies ? ' · <b>+' + trophies + ' trofeos</b>' : '') +
-      (trophyLoss ? ' · <b>−' + trophyLoss + ' trofeos</b>' : '') + '</p>' +
-      '<div class="btn-row" style="justify-content:center">' +
-      '<button class="btn btn-big" type="button" id="again-btn">Otro partido</button>' +
-      (match.bestResult && !match.bestResult.foul
-        ? '<button class="btn btn-ghost" type="button" id="replay-btn">Repetición</button>' : '') +
-      '<button class="btn btn-ghost" type="button" id="home-btn">Inicio</button></div>');
-    if (youScore > themScore) confetti(promoted ? 220 : 130);
-    var wasEvent = !!match.event;
-    $('again-btn').addEventListener('click', function () {
-      closeModal(); dailyMode = false; startMatch(null, wasEvent);
-    });
-    var replayBtn = $('replay-btn');
-    if (replayBtn) replayBtn.addEventListener('click', function () {
-      closeModal();
-      $('match-message').textContent = 'Repetición a cámara lenta: ' + fmtM(match.bestResult.distance);
-      animateFlight(match.bestResult, function () {
-        $('match-message').textContent = JF.throwGrade(match.bestResult.distance) +
-          ' ' + fmtM(match.bestResult.distance);
-        setTimeout(function () { $('match').classList.add('hidden'); document.body.classList.remove('match-open'); exitMatchFullscreen(); renderAll(); }, 900);
-      }, 2.1);
-    });
-    $('home-btn').addEventListener('click', function () {
-      closeModal(); $('match').classList.add('hidden'); document.body.classList.remove('match-open'); exitMatchFullscreen(); renderAll();
-    });
+      '<span>' + esc(match.rival.name.split(' ')[0]) + ' <b>' + fmtM(them) + '</b></span></div>' +
+      '<p class="result-venue">' + esc(match.venue.name) + ' · ' + esc(match.mode.name) + '</p></div>' +
+      '<p class="result-rival-phrase">' + esc(match.rival.name.split(' ')[0]) + ': ' + esc(endPhrase) + '</p>' +
+      throwsTable +
+      '<p class="result-body">' + body + '</p>' +
+      '<div class="result-rewards"><span class="reward-chip coin-chip">' + icon('moneda', 'ic-sm') +
+      '<b id="result-coins">+0</b> monedas</span>' +
+      (trophies ? '<span class="reward-chip">' + icon('trofeo', 'ic-sm') + '<b>+' + trophies + '</b> trofeos</span>' : '') +
+      (trophyLoss ? '<span class="reward-chip loss-chip">' + icon('trofeo', 'ic-sm') + '<b>−' + trophyLoss + '</b> trofeos</span>' : '') +
+      '</div>' +
+      '<div class="result-league"><div class="home-league-head"><span>' +
+      esc(lpNow.divisionName) + ' · ' + fmt(state.trophies) + ' trofeos</span>' +
+      '<span>Te faltan <b>' + fmt(lpNow.remaining) + '</b> para ' + esc(lpNow.nextName) + '</span></div>' +
+      '<div class="progress home-league-bar" role="progressbar" aria-label="Progreso de liga" ' +
+      'aria-valuenow="' + lpNow.pct + '" aria-valuemin="0" aria-valuemax="100">' +
+      '<div style="width:' + lpNow.pct + '%"></div></div></div>';
+    var actions = JF.matchResultActions(!!(match.bestResult && !match.bestResult.foul));
+    $('result-replay').classList.toggle('hidden', actions.indexOf('replay') < 0);
+    updateScore();
+    showResultSheet();
+    sfx.whistle(true);
+    if (summary.outcome === 'win') { confetti(promoted ? 220 : 130); sfx.reward(); }
+    else if (summary.outcome === 'draw') sfx.reward();
+    countUp($('result-coins'), totalCoins, '+');
     renderAll();
   }
 
@@ -2202,6 +2453,34 @@
       poly([{ x: match.target, y: 3.4, z: 0 }, { x: match.target + 2.4, y: 3.0, z: 0 },
             { x: match.target, y: 2.6, z: 0 }], '#ffd24a');
     }
+    /* Marcas a batir sobre el campo (v2.8): la del rival en rojo y tu
+       mejor en verde, con bandera y distancia, para saber de un vistazo
+       dónde tienes que clavar la jabalina. */
+    if (match && !match.target) {
+      var marks = [
+        { d: bestOf(match.rivalThrows), color: '#ff5d73', label: 'A batir ', side: -1 },
+        { d: bestOf(match.you), color: '#3ddc97', label: 'Tu mejor ', side: 1 }
+      ];
+      marks.forEach(function (mk) {
+        if (!(mk.d > 0)) return;
+        var mz = mk.d * sector;
+        line3({ x: mk.d, y: 0.07, z: -mz }, { x: mk.d, y: 0.07, z: mz }, mk.color, 0.16);
+        var fz = mz * 0.55 * (mk.side || 1);
+        line3({ x: mk.d, y: 0, z: fz }, { x: mk.d, y: 2.6, z: fz }, '#ffffff', 0.07);
+        poly([{ x: mk.d, y: 2.6, z: fz }, { x: mk.d + 1.9, y: 2.28, z: fz },
+              { x: mk.d, y: 1.96, z: fz }], mk.color);
+        var mp = proj({ x: mk.d, y: 3.2, z: fz });
+        if (mp && mp.x > 0 && mp.x < W && mp.y > 0 && mp.y < H) {
+          ctx.font = '900 ' + Math.max(13, Math.min(28, mp.s * 0.55)) + 'px system-ui';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,14,48,.85)';
+          var mkText = mk.label + mk.d.toFixed(1).replace('.', ',') + ' m';
+          ctx.strokeText(mkText, mp.x, mp.y);
+          ctx.fillStyle = mk.color;
+          ctx.fillText(mkText, mp.x, mp.y);
+        }
+      });
+    }
     /* Trayectoria prevista al apuntar */
     if (match && match.phase === 'angle' && !flight) {
       var statsAim = JF.teamStats(state);
@@ -2317,6 +2596,18 @@
       ctx.textAlign = 'center';
       ctx.fillText(flight.x.toFixed(1).replace('.', ',') + ' m', W / 2, H * 0.16 + 37);
       if (flight.landed) {
+        /* Bandera y anillo donde ha clavado la jabalina (v2.8). */
+        line3({ x: flight.x, y: 0, z: jz }, { x: flight.x, y: 2.4, z: jz }, '#ffffff', 0.08);
+        poly([{ x: flight.x, y: 2.4, z: jz }, { x: flight.x + 1.8, y: 2.1, z: jz },
+              { x: flight.x, y: 1.8, z: jz }], '#ffd24a');
+        var ringP = proj({ x: flight.x, y: 0.06, z: jz });
+        if (ringP) {
+          ctx.strokeStyle = 'rgba(255,210,74,.95)'; ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(ringP.x, ringP.y, Math.max(14, ringP.s * 1.1),
+            Math.max(5, ringP.s * 0.3), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         for (var dd = 0; dd < 14; dd++) {
           var dp = proj({ x: flight.x + Math.sin(dd * 2.4) * 0.8, y: Math.abs(Math.cos(dd * 1.7)) * 0.7, z: jz + Math.cos(dd * 1.9) * 0.5 });
           if (!dp) continue;
@@ -2494,7 +2785,7 @@
       '<li><b>3 · Suelta:</b> desliza hacia arriba, rápido y recto. Mira el viento antes: a favor empuja, en contra frena, y si la jabalina cae de cola es falta.</li>' +
       '<li><b>Cartas por estadio:</b> como las arenas de Clash Royale, cada carta se desbloquea en un estadio y los sobres solo dan cartas de tu estadio o anteriores. La barrita de cada carta enseña las copias que te faltan para mejorarla.</li>' +
       '<li><b>Equipo:</b> una carta por parte (punta, asta, encordado, cola, botas, guante y zapatillas). Las botas bloquean al final de la carrera; las zapatillas mandan en la aproximación. Las copias repetidas suben el nivel hasta 10 o se venden por fragmentos para fabricar la carta que te falta.</li>' +
-      '<li><b>Partido:</b> gana el mejor de 3 tiros. Modos Diana, Viento extremo y Final a un tiro pagan más; cada día hay reto diario, misiones, sobre gratis y premio por racha de entrada.</li>' +
+      '<li><b>Partido:</b> gana el mejor de 3 tiros. La marca roja del campo es la que tienes que batir y la verde, tu mejor tiro. Al acabar verás el resultado con la tabla de tiros y tus recompensas: desde ahí puedes <b>jugar otra partida</b>, ver la repetición o <b>volver a Inicio</b>. Abandonar solo sirve para salir a mitad de partido. Modos Diana, Viento extremo y Final a un tiro pagan más; cada día hay reto diario, misiones, sobre gratis y premio por racha de entrada.</li>' +
       '<li><b>Sobres y logros:</b> todo se gana jugando, sin dinero real. La piedad garantiza épica tras 18 sobres sin ella, y los logros de Perfil pagan monedas una vez.</li>' +
       '<li><b>Conjuntos y evento:</b> 112 cartas en 6 conjuntos; equipar 2+ piezas del mismo da sinergia (hasta +10 %). Completa conjuntos en el álbum o gana 3 partidos del evento semanal para conseguir las Leyendas Doradas, que no salen en sobres.</li>' +
       '<li><b>Estadios y pase:</b> hay 7 estadios que se desbloquean por liga o récord, cada uno con su viento y premio. El pase de temporada cambia cada mes: 30 niveles por jugar, premium solo con monedas del juego.</li>' +
@@ -2569,15 +2860,24 @@
     selectedMode = daily.modeId; dailyMode = true;
     startMatch(daily);
   });
-  $('quit-match').addEventListener('click', function () {
-    if (match) match.finished = true;
-    clearMatchTimers();
-    cancelAnimationFrame(rafId);
-    $('match').classList.add('hidden'); document.body.classList.remove('match-open');
-    exitMatchFullscreen(); tutorialHint(null);
-    rival = JF.makeRival(state.division);
-    renderAll();
+  /* Salida del partido (v2.8): Abandonar solo a mitad de partido y con
+     confirmación; al acabar mandan Jugar otra partida / Volver a Inicio. */
+  $('quit-match').addEventListener('click', askQuitMatch);
+  $('quit-stay').addEventListener('click', cancelQuitMatch);
+  $('quit-yes').addEventListener('click', function () {
+    if (!match || match.flow !== 'confirm-quit') return;
+    setMatchFlow('confirm-quit');
+    sfx.click();
+    exitMatchToHome();
   });
+  $('result-again').addEventListener('click', playAgainFromResult);
+  $('result-home').addEventListener('click', function () {
+    if (!match || (match.flow !== 'result' && match.flow !== 'replay')) return;
+    setMatchFlow('home');
+    sfx.click();
+    exitMatchToHome();
+  });
+  $('result-replay').addEventListener('click', replayFromResult);
   var throwBtn = $('throw-btn');
   throwBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   throwBtn.addEventListener('pointerdown', function (e) {
@@ -2650,8 +2950,18 @@
   });
   document.addEventListener('keydown', function (e) {
     if ($('match').classList.contains('hidden')) return;
+    if (e.key === 'Escape' && match) {
+      /* Escape nunca atrapa: en el resultado no cierra nada (salida con
+         los botones), en la repetición vuelve al resultado, en la
+         confirmación cancela y jugando pregunta si abandonas. */
+      if (match.flow === 'result') { var again = $('result-again'); if (again) again.focus(); }
+      else if (match.flow === 'replay') { setMatchFlow('escape'); showResultSheet(); }
+      else if (match.flow === 'confirm-quit') cancelQuitMatch();
+      else askQuitMatch();
+      return;
+    }
     if (e.code === 'Space' && !e.repeat) { e.preventDefault(); pressDown(e); }
-    if (match && match.phase === 'angle' && e.code.indexOf('Arrow') === 0) {
+    if (match && match.flow === 'playing' && match.phase === 'angle' && e.code.indexOf('Arrow') === 0) {
       e.preventDefault();
       if (e.code === 'ArrowUp') match.angle = Math.min(52, match.angle + 1);
       if (e.code === 'ArrowDown') match.angle = Math.max(20, match.angle - 1);

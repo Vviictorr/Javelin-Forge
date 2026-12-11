@@ -1,259 +1,275 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d1330">
-<meta name="description" content="Javelin Forge: forja tu jabalina con cartas y bate tu récord de lanzamiento.">
-<title>Javelin Forge · Cartas y lanzamiento de jabalina</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.svg">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Javelin Forge">
-<script src="app-core.js"></script>
-<style>
-:root{--bg:#0d1330;--p:#162049;--t:#eef2ff;--m:#93a1d1;--a:#ffd24a;--g:#3ddc97;--c0:#9aa6c7;--c1:#4aa8ff;--c2:#b66dff;--c3:#ffb020}
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-[hidden]{display:none!important}
-html{height:100%;background:radial-gradient(1100px 560px at 50% -10%,#2b3a74,var(--bg))}
-body{height:100%;display:flex;flex-direction:column;max-width:1000px;margin:auto;color:var(--t);font:600 15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;touch-action:manipulation}
-header{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 6px}
-h1{font:900 22px/1 system-ui;letter-spacing:-.5px}h1 span{color:var(--a)}
-.hud{display:flex;gap:8px}.hud span{background:#0b1230;border:1px solid #2b3868;border-radius:20px;padding:4px 12px;font-size:14px}
-main{flex:1;overflow:auto;padding:6px 0 14px}
-h2{font:800 18px system-ui;margin:12px 14px 6px}
-.hint{color:var(--m);font-size:13px;margin:6px 14px}
-.stage{position:relative;margin:4px 14px;border-radius:18px;overflow:hidden;border:1px solid #2b3868}
-canvas{display:block;width:100%;height:min(46vh,430px)}
-.top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:8px 12px;font-size:13px;text-shadow:0 1px 4px #000}
-#msg{position:absolute;left:0;right:0;bottom:30px;text-align:center;font:900 22px system-ui;text-shadow:0 2px 8px #000;padding:0 8px}
-#meter{position:relative;height:24px;margin:12px 14px;background:#0a1128;border-radius:12px;overflow:hidden;border:1px solid #2b3868}
-#fill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#3ddc97,#ffd24a,#ff5d73)}
-#zone{position:absolute;top:0;bottom:0;background:#3ddc9770;border:2px solid var(--g);border-radius:6px}
-#mk{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 10px #fff}
-.btn{background:linear-gradient(#ffd24a,#ff9f1c);color:#2b1a00;border:0;border-radius:14px;padding:12px 18px;font:900 15px system-ui;cursor:pointer;box-shadow:0 4px 0 #b86b00}
-.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b86b00}
-.btn:disabled{filter:grayscale(1);opacity:.5;cursor:not-allowed}
-#act{display:block;width:calc(100% - 28px);margin:0 14px;padding:18px;font-size:20px}
-.grid{display:grid;gap:10px;margin:8px 14px;grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
-.card{--c:var(--c0);position:relative;display:flex;flex-direction:column;gap:4px;text-align:center;padding:12px 8px 8px;border:2px solid var(--c);border-radius:14px;background:linear-gradient(160deg,#27346a,#141c3f);box-shadow:0 0 16px -6px var(--c);cursor:pointer;transition:transform .15s}
-.card:hover{transform:translateY(-3px)}
-.r1{--c:var(--c1)}.r2{--c:var(--c2)}.r3{--c:var(--c3)}
-.card.eq{outline:3px solid var(--g);outline-offset:2px}
-.card.lock{opacity:.45;filter:grayscale(1);cursor:default}
-.lv{position:absolute;top:6px;left:6px;background:var(--c);color:#0b1230;border-radius:8px;padding:0 6px;font-size:11px;font-weight:900}
-.em{font-size:34px}.nm{font-size:13px;font-weight:800}small{color:var(--m);font-size:11px}
-.bar{position:relative;height:14px;background:#0a1128;border-radius:8px;overflow:hidden}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,#3ddc97,#8af7c8)}
-.bar span{position:absolute;inset:0;font-size:10px;line-height:14px}
-.up{font:800 11px system-ui;border:0;border-radius:8px;padding:6px;background:var(--g);color:#06251a;cursor:pointer}
-.up:disabled{background:#2b3868;color:#7f8cba;cursor:not-allowed}
-.stats{margin:8px 14px;display:grid;gap:8px;background:var(--p);border:1px solid #2b3868;border-radius:14px;padding:12px}
-.stats div{display:grid;grid-template-columns:130px 34px 1fr;gap:8px;align-items:center}
-.est{margin:8px 14px;font-size:16px}.est b{color:var(--a);font-size:22px}
-.grid2{display:grid;gap:12px;margin:8px 14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
-.chest{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;background:var(--p);border:1px solid #2b3868;border-radius:16px;padding:20px}
-.big{font-size:58px}
-nav{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0a1029;border-top:1px solid #222c55}
-nav button{flex:1;padding:10px 4px;border:0;border-radius:12px;background:transparent;color:var(--m);font:800 14px system-ui;cursor:pointer}
-nav button.on{background:#222f66;color:var(--t)}
-#tools{display:flex;align-items:center;gap:8px;padding:6px 12px;background:#0a1029;border-top:1px solid #222c55;font-size:12px;color:var(--m)}
-#tools span{flex:1}
-#tools button{border:1px solid #2b3868;border-radius:10px;background:#162049;color:var(--t);padding:7px 10px;font:800 12px system-ui;cursor:pointer}
-#tools button:disabled{opacity:.55;cursor:default}
-#modal{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:14px;background:#000b}
-.pn{width:100%;max-width:600px;max-height:92vh;overflow:auto;text-align:center;background:var(--p);border:1px solid #3a4a8a;border-radius:20px;padding:18px}
-.pn h2{margin:0 0 8px}.pn .grid{margin:10px 0}.pn .btn{margin-top:8px}.big2{font:900 44px system-ui;color:var(--a)}
-.pop{animation:pop .5s both}
-@keyframes pop{from{transform:scale(.3) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
-@media(prefers-reduced-motion:reduce){.pop{animation:none}}
-:focus-visible{outline:3px solid #fff;outline-offset:2px}
-</style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Javelin Forge — Cartas y jabalina</title>
+<meta name="description" content="Forja tu jabalina con cartas, gana ligas y lanza más lejos que nadie.">
+<meta name="theme-color" content="#10151f">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="./styles.css">
+<script src="./core.js"></script>
 </head>
 <body>
-<header><h1>JAVELIN<span>FORGE</span></h1><div class="hud"><span id="coins"></span><span id="bestd"></span></div></header>
-<main>
-<section id="v-play">
-  <div class="stage"><canvas id="cv"></canvas><div class="top"><span id="att"></span><span id="wnd"></span></div><div id="msg"></div></div>
-  <div id="meter"><div id="fill"></div><div id="zone"></div><div id="mk"></div></div>
-  <button class="btn" id="act">▶ CORRER</button>
-  <p class="hint">Tres fases con un solo botón (toque, clic o barra espaciadora): machaca para ganar velocidad, fija el ángulo y suelta dentro de la zona verde. Cada ronda son 3 lanzamientos.</p>
-</section>
-<section id="v-deck" hidden></section>
-<section id="v-chest" hidden></section>
+<header class="topbar">
+  <div class="brand"><span class="brand-icon" data-icon="marca" aria-hidden="true"></span>
+    <div><strong>Javelin Forge</strong><small id="division-label">Liga de Barro</small></div>
+  </div>
+  <div class="wallet" aria-label="Monedas y trofeos">
+    <span class="pill coin"><span data-icon="moneda" aria-hidden="true"></span><b id="coins">0</b></span>
+    <span class="pill trophy"><span data-icon="trofeo" aria-hidden="true"></span><b id="trophies">0</b></span>
+    <button id="help-btn" class="icon-btn" type="button" aria-label="Cómo se juega"><span data-icon="ayuda" aria-hidden="true"></span></button>
+    <button id="sound-btn" class="icon-btn" type="button" aria-label="Activar o silenciar sonido"><span data-icon="sonido" aria-hidden="true"></span></button>
+  </div>
+</header>
+
+<main id="app">
+  <section id="view-home" class="view">
+    <div class="hero card">
+      <canvas id="hero-canvas" width="900" height="300" aria-hidden="true"></canvas>
+      <div class="hero-text">
+        <h1 id="hero-venue">Pista de tierra del barrio</h1>
+        <p>Equipa una carta en cada parte de tu jabalina y gana el partido: mejor de 3 lanzamientos.</p>
+        <div class="hero-stats">
+          <span>Récord <b id="record">0 m</b></span>
+          <span>Equipo <b id="team-power">0</b></span>
+          <span>Victorias <b id="wins">0</b></span>
+        </div>
+      </div>
+    </div>
+    <div class="card rival-card">
+      <div class="rival-main">
+        <div class="rival-avatar" id="rival-avatar" aria-hidden="true"></div>
+        <div>
+          <small class="eyebrow">Próximo rival · <span id="rival-division"></span></small>
+          <h2 id="rival-name">—</h2>
+          <p id="rival-phrase" class="rival-phrase"></p>
+          <p id="rival-info" class="muted"></p>
+          <p id="rival-equip" class="rival-equip"></p>
+        </div>
+      </div>
+      <div class="mode-box">
+        <div class="mode-chips" id="mode-chips" role="tablist" aria-label="Modo de juego"></div>
+        <p class="muted small" id="mode-desc"></p>
+        <button id="play-btn" class="btn btn-big" type="button">Jugar partido</button>
+      </div>
+    </div>
+    <div class="card venue-card">
+      <div class="card-head"><h3>Estadio</h3><span class="muted small" id="venue-count"></span></div>
+      <div id="venue-list" class="venue-list" role="tablist" aria-label="Elegir estadio"></div>
+      <p class="muted small" id="venue-desc"></p>
+    </div>
+    <div class="card goals-card">
+      <h3>Próximos objetivos</h3>
+      <div id="goals" class="goals"></div>
+    </div>
+    <div class="card streak-card" id="streak-card" hidden>
+      <span data-icon="llama" aria-hidden="true"></span>
+      <div><b id="streak-title">Racha diaria</b><p class="muted small" id="streak-text"></p></div>
+    </div>
+    <div class="card daily-card" id="daily-card">
+      <div>
+        <small class="eyebrow">Reto del día</small>
+        <h3 id="daily-title">—</h3>
+        <p class="muted" id="daily-info"></p>
+      </div>
+      <button id="daily-btn" class="btn" type="button">Aceptar reto</button>
+    </div>
+    <div class="card event-card" id="event-card">
+      <div>
+        <small class="eyebrow">Evento semanal · <span id="event-week"></span></small>
+        <h3 id="event-title">—</h3>
+        <p class="muted" id="event-info"></p>
+        <div class="progress event-progress"><div id="event-progress"></div></div>
+      </div>
+      <button id="event-btn" class="btn" type="button">Jugar evento</button>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Misiones de hoy</h3>
+        <div id="missions"></div>
+      </div>
+      <div class="card">
+        <h3>Sobre gratis</h3>
+        <p class="muted" id="free-pack-text">Un sobre Bronce gratis cada día.</p>
+        <button id="free-pack-btn" class="btn" type="button">Abrir sobre gratis</button>
+        <h3 class="mt">Tu equipo</h3>
+        <div id="home-equipped" class="equipped-mini"></div>
+        <button class="btn btn-ghost" type="button" data-goto="cards">Mejorar equipo</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-cards" class="view hidden">
+    <div class="card">
+      <h2>Tu jabalina</h2>
+      <canvas id="javelin-canvas" width="900" height="170" aria-label="Tu jabalina equipada"></canvas>
+      <div id="team-stats" class="stat-bars"></div>
+      <p class="synergy-line" id="synergy-line"></p>
+      <div class="btn-row" style="margin-top:14px">
+        <button id="auto-equip-btn" class="btn" type="button">Auto-equipar mejor equipo</button>
+      </div>
+    </div>
+    <div class="card" id="collection-card">
+      <h3 id="collection-title">Tu colección</h3>
+      <div id="collection-progress"></div>
+      <h4 class="album-title">Álbum de conjuntos</h4>
+      <p class="muted small">Equipar 2 o más piezas del mismo conjunto da sinergia. Completar un conjunto paga monedas y una <b>Leyenda Dorada</b>, la edición especial que no sale en sobres.</p>
+      <div id="set-album"></div>
+    </div>
+    <div class="card card-tools">
+      <label class="search-box"><span data-icon="buscar" aria-hidden="true"></span><input id="card-search" type="search" placeholder="Buscar carta o conjunto…" aria-label="Buscar carta"></label>
+      <div class="filter-row">
+        <label>Rareza <select id="rarity-filter" aria-label="Filtrar por rareza">
+          <option value="todas">Todas</option><option value="0">Común</option><option value="1">Rara</option>
+          <option value="2">Épica</option><option value="3">Legendaria</option><option value="4">Mítica</option>
+        </select></label>
+        <label>Conjunto <select id="set-filter" aria-label="Filtrar por conjunto"><option value="todos">Todos</option></select></label>
+      </div>
+      <div class="filter-row">
+        <button id="only-new-btn" class="btn btn-ghost small-btn" type="button" aria-pressed="false">Solo nuevas</button>
+        <button id="only-fav-btn" class="btn btn-ghost small-btn" type="button" aria-pressed="false">Solo favoritas</button>
+        <span class="muted small" id="card-count"></span>
+      </div>
+    </div>
+    <div class="filters" id="slot-filters" role="tablist" aria-label="Filtrar por parte"></div>
+    <div id="card-grid" class="card-grid"></div>
+  </section>
+
+  <section id="view-packs" class="view hidden">
+    <h2 class="section-title">Sobres</h2>
+    <p class="muted">Se ganan jugando: monedas de partidos y misiones. Sin dinero real, nunca.</p>
+    <div id="pack-list" class="pack-list"></div>
+  </section>
+
+  <section id="view-pass" class="view hidden">
+    <h2 class="section-title">Pase de temporada</h2>
+    <div class="card pass-head-card">
+      <div class="card-head">
+        <div><h3 id="pass-name">Temporada</h3><p class="muted small" id="pass-dates"></p></div>
+        <span class="pass-level-badge" id="pass-level-badge">Nivel 0</span>
+      </div>
+      <div class="progress pass-progress"><div id="pass-progress-bar"></div></div>
+      <p class="muted small" id="pass-progress-text"></p>
+      <p class="small" id="pass-xp-how"></p>
+      <div class="btn-row">
+        <button id="pass-claim-all" class="btn" type="button">Cobrar todo</button>
+        <button id="pass-premium-btn" class="btn btn-gold" type="button">Activar premium</button>
+      </div>
+      <p class="muted small">El premium se paga con monedas ganadas jugando. Sin dinero real, nunca. Al cambiar de mes, lo ganado sin cobrar se cobra solo.</p>
+    </div>
+    <div class="card">
+      <h3>Misiones semanales del pase</h3>
+      <div id="pass-weekly"></div>
+    </div>
+    <div class="card">
+      <h3>Recompensas</h3>
+      <div class="pass-track-head"><span>Nivel</span><span>Gratis</span><span>Premium</span></div>
+      <div id="pass-levels"></div>
+    </div>
+  </section>
+
+  <section id="view-league" class="view hidden">
+    <h2 class="section-title">Liga</h2>
+    <div class="card">
+      <div class="league-head"><span id="league-icon"></span>
+        <div><h3 id="league-name">Liga de Barro</h3><p class="muted" id="league-progress-text"></p></div>
+      </div>
+      <div class="progress"><div id="league-progress"></div></div>
+    </div>
+    <div id="division-list"></div>
+  </section>
+
+  <section id="view-profile" class="view hidden">
+    <h2 class="section-title">Perfil</h2>
+    <div class="card" id="profile-stats"></div>
+    <div class="card">
+      <h3>Título</h3>
+      <p class="muted small" id="title-text">Los títulos se ganan en el pase de temporada.</p>
+      <div class="btn-row" id="title-list"></div>
+    </div>
+    <div class="card">
+      <h3>Logros</h3>
+      <p class="muted small" id="achievements-summary"></p>
+      <div id="achievements" class="achievements"></div>
+    </div>
+    <div class="card">
+      <h3>Tus marcas e historial</h3>
+      <div id="personal-stats"></div>
+      <div id="history"></div>
+    </div>
+    <div class="card">
+      <h3>Ajustes</h3>
+      <div class="btn-row">
+        <button id="haptics-btn" class="btn btn-ghost" type="button" aria-pressed="true">Vibración: sí</button>
+        <button id="help-btn-2" class="btn btn-ghost" type="button">Cómo se juega</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Cómo se juega</h3>
+      <ol class="howto">
+        <li><b>Potencia:</b> mantén pulsado y suelta en la zona verde. Pasarte arriesga falta de línea.</li>
+        <li><b>Ángulo:</b> toca para fijar la aguja; lo ideal ronda 36–40°.</li>
+        <li><b>Suelta:</b> toca en el centro para una suelta limpia. El viento empuja o frena: míralo antes de lanzar.</li>
+        <li>Gana quien tenga el <b>mejor lanzamiento de 3</b>. Con las monedas abre sobres y mejora tus cartas.</li>
+        <li><b>Modos:</b> Diana de distancia, Viento extremo y Final a un tiro pagan más. Cada día hay un <b>reto diario</b> con premio extra.</li>
+        <li>Los sobres tienen <b>piedad</b>: si llevas 12 sin una épica, la siguiente viene garantizada.</li>
+        <li><b>Equipo:</b> 7 partes (punta, asta, encordado, cola, botas, guante y zapatillas) y 112 cartas en 6 conjuntos. Equipar 2+ piezas del mismo conjunto da sinergia (+2 % a +10 %); completar un conjunto en el álbum paga monedas y una <b>Leyenda Dorada</b>.</li>
+        <li><b>Estadios:</b> 7 zonas que se desbloquean por liga o récord, cada una con su viento y su premio.</li>
+        <li><b>Pase de temporada:</b> cada mes, 30 niveles con recompensas por jugar. La vía premium se paga con monedas del juego, nunca con dinero real.</li>
+        <li><b>Fragmentos:</b> vender copias repetidas da fragmentos para fabricar la carta concreta que te falta.</li>
+        <li><b>Evento semanal:</b> rota cada semana (viento, torneo relámpago o diana de oro), paga +50 % y al ganar 3 partidos da monedas y una Leyenda Dorada.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Datos y app</h3>
+      <div class="btn-row">
+        <button id="install-btn" class="btn" type="button">Instalar app</button>
+        <button id="export-btn" class="btn btn-ghost" type="button">Exportar copia</button>
+        <label class="btn btn-ghost file-btn">Importar copia
+          <input id="import-file" type="file" accept=".json,application/json" hidden>
+        </label>
+        <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
+      </div>
+      <p class="muted small" id="install-hint"></p>
+      <p class="version">Javelin Forge v2.4 · 11 dic 2026</p>
+    </div>
+  </section>
 </main>
-<div id="tools"><span id="app-version-label">Javelin Forge v1 · 11 dic 2026</span><button id="install-btn" type="button">📲 Instalar app</button><button id="backup-btn" type="button">💾 Copia</button></div>
-<nav><button data-v="play">🎯 Lanzar</button><button data-v="deck">🃏 Mazo</button><button data-v="chest">🎁 Cofres</button></nav>
-<div id="modal" hidden></div>
-<script>
-const $=s=>document.querySelector(s);
-const SL=['Punta','Asta','Agarre','Cola'],RN=['Común','Rara','Épica','Legendaria'],RC=['#9aa6c7','#4aa8ff','#b66dff','#ffb020'];
-// [ranura, nombre, rareza, icono, potencia, aerodinámica, estabilidad]
-const C=[[0,'Punta de bronce',0,'🪨',3,1,1],[0,'Punta de acero',1,'⚔️',5,2,2],[0,'Punta obsidiana',2,'🔱',7,3,2],
-[1,'Asta de fresno',0,'🌿',2,2,3],[1,'Asta de carbono',1,'⚫',3,4,3],[1,'Asta de titanio',3,'🚀',5,6,4],
-[2,'Cuerda trenzada',0,'🧵',1,1,4],[2,'Cuero táctil',1,'🟤',2,2,5],[2,'Agarre de gel',2,'🫧',3,3,7],
-[3,'Contrapeso de plomo',0,'⚓',2,1,2],[3,'Cinta aerodinámica',1,'🎀',2,4,3],[3,'Cola fénix',3,'🔥',4,6,5]];
-const NEED=[2,4,8,16],COST=[20,50,150,400],FREE=12e4,K='javelinforge1';
-let S=(()=>{try{const s=JSON.parse(localStorage.getItem(K));if(s&&s.cards)return s}catch(e){}
-const cards={};[0,3,6,9].forEach(i=>cards[i]={n:2,l:1});return{coins:200,cards,build:[0,3,6,9],best:0,chest:0}})();
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
-const st=(i,k)=>C[i][4+k]*(1+.3*(S.cards[i].l-1));
-const tot=k=>S.build.reduce((a,i)=>a+st(i,k),0);
-const hud=()=>{$('#coins').textContent='🪙 '+S.coins;$('#bestd').textContent='🏆 '+S.best.toFixed(1)+' m'};
 
-/* ---------- Física ---------- */
-function step(j,h){const rx=j.vx+j.wd,sp=Math.hypot(rx,j.vy);j.vx-=j.k*sp*rx*h;j.vy-=(9.81+j.k*sp*j.vy)*h;j.x+=j.vx*h;j.y+=j.vy*h}
-function mkJ(run,ang,q,wind){const a=ang*Math.PI/180,v=(11+15*run)*(1+tot(0)/150)*q;
-return{x:0,y:2,vx:v*Math.cos(a),vy:v*Math.sin(a),k:.0035*(1-.5*Math.min(tot(1),60)/60),wd:wind*(1-.7*Math.min(tot(2),60)/60),tr:[]}}
-const est=()=>{const j=mkJ(.9,38,1,0);while(j.y>0)step(j,.01);return j.x};
-const sweet=()=>.06+tot(2)*.0022;
+<nav class="bottom-nav" aria-label="Navegación principal">
+  <button type="button" data-view="home" class="nav-btn active"><span data-icon="inicio"></span>Inicio</button>
+  <button type="button" data-view="cards" class="nav-btn"><span data-icon="cartas"></span>Cartas</button>
+  <button type="button" data-view="packs" class="nav-btn"><span data-icon="sobre"></span>Sobres</button>
+  <button type="button" data-view="pass" class="nav-btn"><span data-icon="pase"></span>Pase<span class="nav-badge hidden" id="pass-badge"></span></button>
+  <button type="button" data-view="league" class="nav-btn"><span data-icon="trofeo"></span>Liga</button>
+  <button type="button" data-view="profile" class="nav-btn"><span data-icon="perfil"></span>Perfil</button>
+</nav>
 
-/* ---------- Cartas ---------- */
-function card(i,ro){const c=C[i],h=S.cards[i];
-if(!h)return `<div class="card r${c[2]} lock"><div class="em">🔒</div><div class="nm">${c[1]}</div><small>${SL[c[0]]} · ${RN[c[2]]}</small></div>`;
-const mx=h.l>=5,nd=NEED[h.l-1],ok=!mx&&h.n>=nd&&S.coins>=COST[h.l-1];
-return `<div class="card r${c[2]}${S.build[c[0]]===i?' eq':''}" data-i="${i}"><span class="lv">Nv ${h.l}</span><div class="em">${c[3]}</div><div class="nm">${c[1]}</div><small>${SL[c[0]]} · ${RN[c[2]]}</small><small>⚡${st(i,0).toFixed(0)} 🌬️${st(i,1).toFixed(0)} 🛡️${st(i,2).toFixed(0)}</small><div class="bar"><i style="width:${mx?100:Math.min(100,h.n/nd*100)}%"></i><span>${mx?'MÁX':h.n+'/'+nd}</span></div>${mx||ro?'':`<button class="up" data-u="${i}" ${ok?'':'disabled'}>Mejorar 🪙${COST[h.l-1]}</button>`}</div>`}
-const reveal=o=>`<div class="grid">${o.map((i,k)=>`<div class="pop" style="animation-delay:${k*.25}s">${card(i,1)}</div>`).join('')}</div>`;
-function modal(h,cb){const m=$('#modal');m.innerHTML=`<div class="pn">${h}<button class="btn" id="ok">Continuar</button></div>`;m.hidden=false;$('#ok').onclick=()=>{m.hidden=true;cb&&cb()}}
-function deck(){const T=['⚡ Potencia','🌬️ Aerodinámica','🛡️ Estabilidad'];
-$('#v-deck').innerHTML=`<h2>Tu jabalina</h2><div class="grid">${S.build.map(i=>card(i)).join('')}</div>
-<div class="stats">${T.map((n,k)=>`<div><span>${n}</span><b>${tot(k).toFixed(0)}</b><div class="bar"><i style="width:${Math.min(100,tot(k)*2.2)}%"></i></div></div>`).join('')}</div>
-<p class="est">Alcance estimado sin viento: <b>${est().toFixed(0)} m</b></p>
-<h2>Colección</h2><p class="hint">Toca una carta para equiparla. Las copias salen de cofres y de premios de ronda; con copias y monedas subes el nivel. Potencia = velocidad, aerodinámica = menos rozamiento, estabilidad = menos viento y zona de suelta más ancha.</p>
-<div class="grid">${C.map((_,i)=>card(i)).join('')}</div>`}
-$('#v-deck').onclick=e=>{const u=e.target.closest('[data-u]');
-if(u){if(!u.disabled){const i=+u.dataset.u,h=S.cards[i];h.n-=NEED[h.l-1];S.coins-=COST[h.l-1];h.l++;save();hud();deck()}return}
-const c=e.target.closest('[data-i]');if(c){const i=+c.dataset.i;S.build[C[i][0]]=i;save();deck()}};
+<div id="match" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Partido">
+  <div class="match-top">
+    <div class="score-box"><small>Tú</small><b id="score-you">—</b><span id="throws-you" class="throws"></span></div>
+    <div class="match-mid"><b id="match-round">Lanzamiento 1 de 3</b><span id="wind-label">Calma</span></div>
+    <div class="score-box"><small id="score-rival-name">Rival</small><b id="score-rival">—</b><span id="throws-rival" class="throws"></span></div>
+  </div>
+  <canvas id="match-canvas" width="960" height="460"></canvas>
+  <div id="match-message" class="match-message" aria-live="polite"></div>
+  <div class="meter-wrap">
+    <div class="meter-label"><span id="meter-title">Potencia</span><b id="meter-value"></b></div>
+    <div class="meter" id="meter"><div class="meter-zone" id="meter-zone"></div><div class="meter-fill" id="meter-fill"></div><div class="meter-needle" id="meter-needle"></div></div>
+  </div>
+  <button id="throw-btn" class="btn btn-big throw-btn" type="button">Mantén para cargar</button>
+  <button id="quit-match" class="btn btn-ghost small-btn" type="button">Abandonar partido</button>
+</div>
 
-/* ---------- Cofres ---------- */
-function roll(){const r=Math.random()*100,q=r<58?0:r<85?1:r<96?2:3,p=C.map((_,i)=>i).filter(i=>C[i][2]===q);return p[Math.random()*p.length|0]}
-function give(n){const o=[];for(let k=0;k<n;k++){const i=roll();o.push(i);if(S.cards[i])S.cards[i].n++;else S.cards[i]={n:1,l:1}}return o}
-function chestView(){const l=Math.max(0,S.chest+FREE-Date.now()),s=Math.ceil(l/1e3);
-$('#v-chest').innerHTML=`<h2>Cofres</h2><div class="grid2">
-<div class="chest"><div class="big">🎁</div><b>Cofre gratuito</b><small>2 cartas y monedas · uno cada 2 minutos</small><button class="btn" data-o="f" ${l?'disabled':''}>${l?`Listo en ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Abrir cofre'}</button></div>
-<div class="chest"><div class="big">🧰</div><b>Cofre del herrero</b><small>4 cartas</small><button class="btn" data-o="b" ${S.coins<120?'disabled':''}>Comprar 🪙120</button></div></div>
-<p class="hint">Probabilidades por carta: común 58 % · rara 27 % · épica 11 % · legendaria 4 %.</p>`}
-$('#v-chest').onclick=e=>{const b=e.target.closest('[data-o]');if(!b||b.disabled)return;let o,mo=0;
-if(b.dataset.o==='f'){S.chest=Date.now();o=give(2);mo=30+Math.random()*30|0}else{S.coins-=120;o=give(4)}
-S.coins+=mo;save();hud();chestView();modal(`<h2>¡Cofre abierto!</h2>${mo?`<p>+🪙${mo}</p>`:''}${reveal(o)}`)};
-setInterval(()=>{if(!$('#v-chest').hidden&&$('#modal').hidden)chestView()},1000);
+<div id="modal" class="overlay modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Ventana">
+  <div class="modal-box" id="modal-box"></div>
+</div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
-/* ---------- Modo lanzamiento ---------- */
-const cv=$('#cv'),g=cv.getContext('2d');let W=400,H=300;
-const G={ph:'idle',t:0,run:0,ang:8,m:0,att:0,res:[],wind:0,jv:null,cam:-8,vw:24,fc:0,qt:''};
-function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
-addEventListener('resize',fit);
-const msg=t=>$('#msg').textContent=t;
-const vib=()=>navigator.vibrate&&navigator.vibrate(12);
-function setP(p,b,m){G.ph=p;$('#act').textContent=b;msg(m)}
-function mt(f,m,z,w){$('#fill').style.width=f==null?'0':f*100+'%';const k=$('#mk'),zn=$('#zone');
-k.hidden=m==null;if(m!=null)k.style.left=m*100+'%';zn.hidden=z==null;if(z!=null){zn.style.left=z*100+'%';zn.style.width=w*100+'%'}}
-function info(){$('#att').textContent='Intento '+Math.min(G.att+1,3)+' de 3';$('#wnd').textContent='Viento '+Math.abs(G.wind).toFixed(1)+' m/s '+(G.wind>0?'◀ en contra':'▶ a favor')}
-function newThrow(){G.wind=Math.round((Math.random()*10-5)*10)/10;G.run=0;G.t=0;G.ang=8;G.jv=null;mt();setP('idle','▶ CORRER','Toca para empezar la carrera');info()}
-function act(){vib();const p=G.ph;
-if(p==='idle'){G.t=0;G.run=.1;setP('run','¡MACHACA! 👟','¡Toca lo más rápido que puedas!')}
-else if(p==='run')G.run=Math.min(1,G.run+.07);
-else if(p==='angle'){G.t=0;setP('rel','¡LANZAR!','Suelta dentro de la zona verde')}
-else if(p==='rel')release();
-else if(p==='done')G.att>=3?endRound():newThrow()}
-function release(){const w=sweet(),e=Math.abs(G.m-.5),q=e<=w?1:Math.max(.6,1-(e-w)*.9);
-G.jv=mkJ(G.run,G.ang,q,G.wind);G.fc=0;G.qt=q===1?'¡Perfecto!':q>.85?'Buena suelta':'Suelta torpe';mt();setP('fly','…',G.qt)}
-function land(){const j=G.jv,d=j.x;j.y=0;G.res.push(d);G.att++;const rec=d>S.best;if(rec){S.best=d;save();hud()}
-setP('done',G.att>=3?'VER RESULTADOS':'SIGUIENTE LANZAMIENTO',(rec?'🏆 ¡Récord! ':'')+d.toFixed(1)+' m');info();vib()}
-function endRound(){G.ph='wait';const b=Math.max(...G.res),c=Math.round(b*1.5),o=give(1);S.coins+=c;save();hud();
-modal(`<h2>Ronda terminada</h2><p class="big2">${b.toFixed(1)} m</p><p class="hint">${G.res.map(x=>x.toFixed(1)+' m').join(' · ')}</p><p>+🪙${c} y una carta de premio</p>${reveal(o)}`,()=>{G.att=0;G.res=[];newThrow()})}
-function tick(dt){const p=G.ph,j=G.jv;G.t+=dt;
-if(p==='run'){G.run=Math.max(0,G.run-.3*dt);mt(G.run);if(G.t>3.2){G.t=0;setP('angle','FIJAR ÁNGULO','Fija el ángulo: la zona verde es la ideal')}}
-else if(p==='angle'){G.ang=15+45*(.5+.5*Math.sin(G.t*3.2-1.57));mt(null,(G.ang-15)/45,.4,.22)}
-else if(p==='rel'){const x=G.t*1.5%2;G.m=x>1?2-x:x;const w=sweet();mt(null,G.m,.5-w,2*w)}
-else if(p==='fly'){for(let n=0;n<4;n++){step(j,dt/4);if(j.y<=0){land();break}}
-if(++G.fc%3===0)j.tr.push([j.x,j.y]);if(G.ph==='fly')msg(G.qt+' · '+j.x.toFixed(1)+' m')}
-const far=p==='fly'||p==='done';G.vw+=((far?60:24)-G.vw)*Math.min(1,dt*3);
-const tc=far&&j?Math.max(-8,j.x-G.vw*.45):-8;G.cam+=(tc-G.cam)*Math.min(1,dt*5)}
-function jav(px,py,a,u){g.save();g.translate(px,py);g.rotate(-a);g.lineCap='round';const col=k=>RC[C[S.build[k]][2]];
-g.lineWidth=Math.max(2,u*.09);g.strokeStyle=col(1);g.beginPath();g.moveTo(-1.3*u,0);g.lineTo(1.3*u,0);g.stroke();
-g.lineWidth=Math.max(3,u*.16);g.strokeStyle=col(3);g.beginPath();g.moveTo(-1.3*u,0);g.lineTo(-.95*u,0);g.stroke();
-g.strokeStyle=col(2);g.lineWidth=Math.max(3,u*.14);g.beginPath();g.moveTo(-.1*u,0);g.lineTo(.25*u,0);g.stroke();
-g.fillStyle=col(0);g.beginPath();g.moveTo(1.45*u,0);g.lineTo(1.1*u,-.1*u);g.lineTo(1.1*u,.1*u);g.fill();g.restore()}
-function draw(){const u=W/G.vw,gy=H*.78,X=x=>(x-G.cam)*u,Y=y=>gy-y*u,p=G.ph,j=G.jv;
-const gr=g.createLinearGradient(0,0,0,gy);gr.addColorStop(0,'#16224d');gr.addColorStop(1,'#ff9a6b');g.fillStyle=gr;g.fillRect(0,0,W,H);
-g.fillStyle='#ffe6a8';g.beginPath();g.arc(W*.8,H*.28,H*.08,0,7);g.fill();
-g.fillStyle='#26386e';g.beginPath();g.moveTo(0,gy);for(let x=0;x<=W;x+=16)g.lineTo(x,gy-H*.14-Math.sin((x+G.cam*u*.25)/70)*H*.05);g.lineTo(W,gy);g.fill();
-g.fillStyle='#1a2552';g.fillRect(0,gy-H*.07,W,H*.07);
-for(let x=-((G.cam*u)%14);x<W;x+=14){const n=x/14|0;g.fillStyle=['#ffd24a','#ff5d73','#4aa8ff','#3ddc97'][n&3];g.fillRect(x,gy-H*.06+(n&1)*7,5,5)}
-g.fillStyle='#b5482f';g.fillRect(0,gy,W,H-gy);g.fillStyle='#d9633f';g.fillRect(0,gy,W,4);
-g.textAlign='center';g.font='600 11px system-ui';g.fillStyle='#fff';
-for(let m=Math.ceil(G.cam/10)*10;X(m)<W;m+=10){g.fillRect(X(m)-1,gy,2,9);if(m>0)g.fillText(m+' m',X(m),gy+24)}
-g.fillRect(X(0)-2,gy-4,4,16);
-if(S.best>0){const x=X(S.best);g.strokeStyle='#ffd24a';g.setLineDash([6,5]);g.beginPath();g.moveTo(x,gy-H*.3);g.lineTo(x,gy);g.stroke();g.setLineDash([]);g.fillStyle='#ffd24a';g.fillText('🏆 '+S.best.toFixed(1),x,gy-H*.3-6)}
-G.res.forEach((d,i)=>{const x=X(d),last=i===G.res.length-1&&p==='done';g.fillStyle=last?'#3ddc97':'#ffffffaa';g.fillRect(x-1,gy-u*2,2,u*2);g.fillRect(x,gy-u*2,u*.9,u*.55);g.font='800 12px system-ui';g.fillText(d.toFixed(1),x,gy+40)});
-const xa=p==='idle'?-6:p==='run'?-6+Math.min(G.t,3.2)*1.9:0,ax=X(xa),sw=p==='run'?Math.sin(G.t*(8+G.run*16)):0;
-g.strokeStyle='#fff';g.lineWidth=Math.max(2,u*.16);g.lineCap='round';g.beginPath();g.moveTo(ax,Y(.95));g.lineTo(ax,Y(1.6));
-g.moveTo(ax,Y(.95));g.lineTo(ax+sw*u*.5,Y(0));g.moveTo(ax,Y(.95));g.lineTo(ax-sw*u*.5,Y(0));g.stroke();
-g.fillStyle='#ffd9b3';g.beginPath();g.arc(ax,Y(1.85),u*.25,0,7);g.fill();
-if(!j||p==='idle'||p==='run'||p==='angle'||p==='rel')jav(ax+.35*u,Y(1.55),(p==='angle'||p==='rel'?G.ang:8)*Math.PI/180,u);
-if(j){j.tr.forEach(t=>{g.fillStyle='#ffffff88';g.beginPath();g.arc(X(t[0]),Y(t[1]),2,0,7);g.fill()});jav(X(j.x),Y(j.y),Math.atan2(j.vy,j.vx),u)}}
-let last=0;function loop(ts){const dt=Math.min(.05,(ts-last)/1e3||0);last=ts;if(!$('#v-play').hidden){tick(dt);draw()}requestAnimationFrame(loop)}
-$('#v-play').onpointerdown=e=>{e.preventDefault();act()};
-addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='Enter')&&!e.repeat&&!$('#v-play').hidden&&$('#modal').hidden){e.preventDefault();act()}});
-
-/* ---------- Navegación (persistida: al recargar sigues donde estabas) ---------- */
-let curView='play';
-function saveNav(){try{localStorage.setItem(JavelinCore.NAV_KEY,JavelinCore.serializeNavState(curView))}catch(e){}}
-function show(v){if(!JavelinCore.isValidView(v))v='play';curView=v;saveNav();
-document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
-document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-if(v==='deck')deck();if(v==='chest')chestView();if(v==='play'){fit();if(['run','angle','rel'].includes(G.ph))newThrow()}}
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-addEventListener('pagehide',()=>{saveNav();save()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){saveNav();save()}});
-
-/* ---------- Instalar como app (sin barra del navegador) ---------- */
-const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: minimal-ui)').matches||navigator.standalone===true;
-function installState(){return JavelinCore.getInstallState({standalone:standalone(),hasPrompt:!!window.__jfInstallPrompt,protocol:location.protocol})}
-function paintInstall(){const b=$('#install-btn'),s=installState();
-b.textContent=s==='installed'?'✅ App instalada':'📲 Instalar app';b.disabled=s==='installed'}
-document.addEventListener('jf-install-ready',paintInstall);
-document.addEventListener('jf-installed',paintInstall);
-$('#install-btn').onclick=async()=>{const s=installState();
-if(s==='ready'){const p=window.__jfInstallPrompt;window.__jfInstallPrompt=null;await p.prompt();paintInstall();return}
-modal(s==='file'
-?`<h2>Instalar Javelin Forge</h2><p class="hint">Desde el archivo local no se puede instalar. Abre el enlace web de la app en Chrome y pulsa «Instalar app».</p>`
-:`<h2>Instalar Javelin Forge</h2><p class="hint">En el menú del navegador elige <b>«Instalar app»</b>, no «Añadir a pantalla de inicio»: esa opción solo crea un acceso directo que se sigue abriendo en el navegador, con su barra. Si ya tienes un acceso directo viejo, bórralo antes y vuelve a instalar. Si Brave te sigue enseñando su interfaz, prueba con Chrome.</p>`)};
-
-/* ---------- Copia de seguridad (todo tu progreso) ---------- */
-$('#backup-btn').onclick=()=>{const m=$('#modal');
-m.innerHTML=`<div class="pn"><h2>Copia de seguridad</h2>
-<p class="hint">Guarda todo tu progreso: monedas, cartas, jabalina equipada, récord y cofre. Importar sustituye el progreso actual por el de la copia.</p>
-<button class="btn" id="bk-exp">Exportar copia</button>
-<button class="btn" id="bk-imp">Importar copia</button>
-<input type="file" id="bk-file" accept="application/json,.json" hidden>
-<p class="hint" id="bk-msg"></p>
-<button class="btn" id="ok">Continuar</button></div>`;m.hidden=false;
-$('#ok').onclick=()=>m.hidden=true;
-$('#bk-exp').onclick=()=>{const blob=new Blob([JSON.stringify(JavelinCore.makeBackup(S),null,2)],{type:'application/json'});
-const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='javelin-forge-copia.json';a.click();
-setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('#bk-msg').textContent='Copia exportada.'};
-$('#bk-imp').onclick=()=>$('#bk-file').click();
-$('#bk-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-try{const r=JavelinCore.validateBackup(JSON.parse(await f.text()));
-if(!r.ok){$('#bk-msg').textContent=r.error;return}
-S=r.data;save();hud();show(curView);$('#bk-msg').textContent='Copia importada: progreso restaurado.'}
-catch(err){$('#bk-msg').textContent='Ese archivo no es una copia válida de Javelin Forge.'}}};
-
-/* ---------- Service worker: actualización real, sin versión vieja pegada ---------- */
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
-const hadController=!!navigator.serviceWorker.controller;let reloaded=false;
-navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloaded){reloaded=true;location.reload()}});
-navigator.serviceWorker.register('./sw.js').then(reg=>{reg.update();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update()})}).catch(()=>{})}
-
-hud();paintInstall();
-show(JavelinCore.parseNavState((()=>{try{return localStorage.getItem(JavelinCore.NAV_KEY)}catch(e){return null}})()).view);
-newThrow();requestAnimationFrame(loop);
-</script>
+<script src="./game.js"></script>
 </body>
 </html>

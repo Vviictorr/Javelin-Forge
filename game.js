@@ -1,0 +1,2008 @@
+/* Javelin Forge v2.4 · interfaz y partido. La lógica pura vive en core.js. */
+(function () {
+  'use strict';
+  var JF = window.JF;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var fmt = function (n) { return Math.round(n).toLocaleString('es-ES'); };
+  var fmtM = function (n) { return n ? n.toFixed(2).replace('.', ',') + ' m' : '—'; };
+
+
+  /* ---------- Iconos propios (SVG, sin emojis) ---------- */
+  var ICON_PATHS = {
+    marca: '<path d="M5 19 L17 7"/><path d="M17 7 l3-3-1 5z" fill="currentColor" stroke="none"/><path d="M5 19 l4-1-3-3z" fill="currentColor" stroke="none"/>',
+    moneda: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.2c.6-.8 4.4-.8 5 .4.5 1-.4 1.7-2.5 2s-3 1-2.5 2c.6 1.2 4.4 1.2 5 .4"/>',
+    trofeo: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8 20h8M10 17h4l.6 3H9.4z"/>',
+    ayuda: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5A2.6 2.6 0 1 1 12 12.4V14"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+    sonido: '<path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/>',
+    silencio: '<path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M16 10l5 5M21 10l-5 5"/>',
+    inicio: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+    cartas: '<rect x="5" y="4" width="12" height="16" rx="2"/><path d="M9 4l8 2-3 14"/>',
+    sobre: '<path d="M6 8h12l-1 12H7z"/><path d="M6 8l2-4h8l2 4M9 12h6"/>',
+    pase: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/>',
+    perfil: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5"/>',
+    buscar: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    llama: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.6 2.2-5C10 9.4 10.6 11 12 11.6 11.4 8.8 11.6 5.8 12 3z"/>',
+    diana: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+    viento: '<path d="M3 8h10a3 3 0 1 0-3-3M3 13h14a3 3 0 1 1-3 3M3 18h7"/>',
+    rayo: '<path d="M13 2L5 13h5l-1.5 9L17 11h-5z"/>',
+    estadio: '<path d="M4 20V10M20 20V10M4 10c2.7-2 5.3-3 8-3s5.3 1 8 3M4 14c2.7-1.6 5.3-2.4 8-2.4s5.3.8 8 2.4M2 20h20"/>',
+    medalla: '<circle cx="12" cy="14" r="5.5"/><path d="M8.5 9.5L6 3h4l2 4 2-4h4l-2.5 6.5"/>',
+    diamante: '<path d="M7 4h10l3 5-8 11L4 9z"/><path d="M4 9h16M12 20L8.5 9l2-5M12 20l3.5-11-2-5"/>',
+    globo: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.3 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.3-3.8-8.5s1.2-6.1 3.8-8.5z"/>',
+    corona: '<path d="M4 18h16M4 18L3 8l6 4 3-7 3 7 6-4-1 10z"/>',
+    origen: '<path d="M12 21v-8"/><path d="M12 13c0-4 3-6.5 7-6.5 0 4-2.5 6.5-7 6.5zM12 10C12 6.5 9.5 4.5 6 4.5c0 3.5 2 5.5 6 5.5z"/>',
+    forja: '<path d="M14 4l6 6M11 7l6 6-3 3-6-6z"/><path d="M8 13L3 18l3 3 5-5"/>',
+    conjunto: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    evento: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+    cohete: '<path d="M12 3c3 2.4 4.5 6 4.5 10l-4.5 4.5L7.5 13C7.5 9 9 5.4 12 3z"/><circle cx="12" cy="9" r="1.8"/><path d="M7.5 13L4 17l3.5-.5M16.5 13L20 17l-3.5-.5"/>',
+    estrella: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>',
+    dados: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
+    candado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    fragmento: '<path d="M12 3l5 7-5 11L7 10z"/><path d="M7 10h10M12 3L9.5 10 12 21l2.5-11z"/>',
+    punta: '<path d="M4 20L17 7"/><path d="M17 7l3.5-3.5L19 10z" fill="currentColor" stroke="none"/>',
+    asta: '<path d="M3 21L21 3"/><path d="M8 16l2 2M13 11l2 2"/>',
+    encordado: '<path d="M3 21L21 3"/><path d="M9 12l3 3M11.5 9.5l3 3M14 7l3 3"/>',
+    cola: '<path d="M7 17L21 3"/><path d="M7 17l-3.5-.5L6 13M7 17l-.5 3.5L10 18"/>',
+    botas: '<path d="M7 3v10l9 3.5V20H7z"/><path d="M7 20v1.5M12 20v1.5M16 20v1.5"/>',
+    guante: '<path d="M8 21v-9a2.5 2.5 0 0 1 5 0V7a2.5 2.5 0 0 1 5 0v6a7 7 0 0 1-7 8z"/>',
+    zapatillas: '<path d="M3 17c4-.5 7-2 9.5-5l2 2.5c2 .8 4.2 1.3 6.5 1.5v3H3z"/><path d="M6 19v2M11 19v2M16 19v2"/>'
+  };
+  function icon(name, cls) {
+    return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ' +
+      'aria-hidden="true">' + (ICON_PATHS[name] || ICON_PATHS.estrella) + '</svg>';
+  }
+  function hydrateIcons(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll('[data-icon]'), function (el) {
+      el.innerHTML = icon(el.dataset.icon);
+    });
+  }
+
+  /* ---------- Estado ---------- */
+  var state;
+  try { state = JF.sanitizeState(JSON.parse(localStorage.getItem(JF.SAVE_KEY) || 'null')); }
+  catch (e) { state = JF.defaultState(); }
+  function save() {
+    try { localStorage.setItem(JF.SAVE_KEY, JSON.stringify(state)); } catch (e) { /* sin espacio */ }
+  }
+  var rival = JF.makeRival(state.division);
+  var selectedMode = 'liga';
+  var dailyMode = false;
+  var slotFilter = 'todas';
+  var cardSearch = '', rarityFilter = 'todas', setFilter = 'todos';
+  var onlyNew = false, onlyFav = false;
+  var eventMode = false;
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3200);
+  }
+
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /* Vibración háptica opcional (ajuste en Perfil, guardado en el estado). */
+  function buzz(pattern) {
+    if (state.haptics === false) return;
+    try {
+      if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) {
+        navigator.vibrate(pattern);
+      }
+    } catch (e) { /* sin vibración */ }
+  }
+  /* Logros recién desbloqueados: paga core, aquí solo se anuncia. */
+  function announceAchievements(fresh) {
+    if (!fresh || !fresh.length) return;
+    var total = fresh.reduce(function (a, x) { return a + x.reward; }, 0);
+    toast(fresh.length > 2
+      ? fresh.length + ' logros desbloqueados (+' + total + ' monedas). Míralos en Perfil'
+      : fresh.map(function (x) { return x.name; }).join(' · ') +
+        ' (+' + total + ' monedas)');
+    buzz([30, 50, 30, 50, 90]);
+    sfx.rare();
+  }
+
+  /* ---------- Sonido (WebAudio generado, sin archivos) ---------- */
+  var audioCtx = null;
+  function beep(freq, dur, type, vol, slideTo) {
+    if (!state.sound) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || 'sine'; o.frequency.value = freq;
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) { /* sin audio */ }
+  }
+  function noise(dur, vol, filterFreq, slideTo) {
+    if (!state.sound) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var len = Math.floor(audioCtx.sampleRate * dur);
+      var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      var src = audioCtx.createBufferSource(); src.buffer = buf;
+      var filter = audioCtx.createBiquadFilter(); filter.type = 'bandpass';
+      filter.frequency.value = filterFreq || 800; filter.Q.value = 0.8;
+      if (slideTo) filter.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+      var g = audioCtx.createGain();
+      g.gain.setValueAtTime(vol || 0.1, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      src.connect(filter); filter.connect(g); g.connect(audioCtx.destination);
+      src.start();
+    } catch (e) { /* sin audio */ }
+  }
+  var sfx = {
+    click: function () { beep(660, 0.07, 'triangle', 0.06); },
+    charge: function () { beep(220, 0.35, 'sawtooth', 0.04, 520); noise(0.3, 0.03, 300, 700); },
+    steps: function () { noise(0.09, 0.05, 220); },
+    throwIt: function () { beep(900, 0.5, 'sine', 0.08, 240); noise(0.55, 0.09, 1400, 300); },
+    land: function () { beep(120, 0.22, 'sine', 0.18, 55); noise(0.18, 0.12, 180); },
+    foul: function () { beep(200, 0.35, 'square', 0.07, 120); noise(0.4, 0.05, 500, 240); },
+    cheer: function (big) {
+      noise(big ? 1.4 : 0.8, big ? 0.16 : 0.09, 900, 1300);
+      if (big) [784, 988, 1175].forEach(function (f, i) {
+        setTimeout(function () { beep(f, 0.25, 'triangle', 0.1); }, 120 + i * 110);
+      });
+    },
+    win: function () {
+      [523, 659, 784, 1046, 1318].forEach(function (f, i) {
+        setTimeout(function () { beep(f, 0.26, 'triangle', 0.12); }, i * 120);
+      });
+      noise(1.2, 0.12, 1000, 1500);
+    },
+    pack: function () { noise(0.35, 0.1, 2400, 700); [392, 523, 659].forEach(function (f, i) { setTimeout(function () { beep(f, 0.18, 'triangle', 0.1); }, 120 + i * 90); }); },
+    flip: function () { noise(0.12, 0.06, 1800, 900); },
+    rare: function () { beep(1180, 0.4, 'sine', 0.14, 1760); beep(1568, 0.5, 'sine', 0.08, 2093); }
+  };
+
+  /* ---------- Confeti de celebración ---------- */
+  function confetti(n) {
+    var c = $('confetti-canvas');
+    if (!c || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    c.width = innerWidth; c.height = innerHeight;
+    var ctx = c.getContext('2d');
+    var colors = ['#ffd24a', '#3ddc97', '#4aa8ff', '#ff4d6d', '#b06bff', '#ffffff'];
+    var parts = [];
+    for (var i = 0; i < (n || 120); i++) {
+      parts.push({
+        x: Math.random() * c.width, y: -20 - Math.random() * c.height * 0.35,
+        vx: (Math.random() - 0.5) * 2.4, vy: 2.2 + Math.random() * 3.2,
+        w: 5 + Math.random() * 7, h: 8 + Math.random() * 8,
+        rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.25,
+        color: colors[i % colors.length]
+      });
+    }
+    var start = performance.now();
+    (function frame(now) {
+      var t = (now - start) / 1000;
+      ctx.clearRect(0, 0, c.width, c.height);
+      parts.forEach(function (pt) {
+        pt.x += pt.vx; pt.y += pt.vy; pt.rot += pt.vr;
+        ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot);
+        ctx.fillStyle = pt.color; ctx.globalAlpha = Math.max(0, 1 - t / 2.6);
+        ctx.fillRect(-pt.w / 2, -pt.h / 2, pt.w, pt.h);
+        ctx.restore();
+      });
+      if (t < 2.7) requestAnimationFrame(frame);
+      else ctx.clearRect(0, 0, c.width, c.height);
+    })(start);
+  }
+
+  /* ---------- Dibujo: estadio y jabalina ---------- */
+  var VENUE_ART = {
+    barrio:       { sky: ['#7fb2dd', '#cfe3f2'], stand: '#8a6f55', standH: 0.1, crowd: 90,
+                    grass: ['#7d9b4e', '#5d7a38'], runway: '#b08968', dirt: true },
+    municipal:    { sky: ['#5b93d6', '#bcd9f2'], stand: '#44507a', standH: 0.16, crowd: 170,
+                    grass: ['#4c9a52', '#2f7038'], runway: '#c65b3a' },
+    universitaria:{ sky: ['#6aa3d8', '#c9e2f4'], stand: '#5a6b8c', standH: 0.14, crowd: 150,
+                    grass: ['#55a35c', '#357a3e'], runway: '#b85438', buildings: true },
+    costa:        { sky: ['#4f9fd8', '#d8f0f8'], stand: '#3f6b8a', standH: 0.12, crowd: 130,
+                    grass: ['#5aa860', '#3a7d42'], runway: '#c65b3a', sea: true },
+    nacional:     { sky: ['#4a84cc', '#b8d4f0'], stand: '#2e3a63', standH: 0.22, crowd: 300,
+                    grass: ['#44924e', '#2a6b34'], runway: '#c25436', banners: true },
+    nocturno:     { sky: ['#0d1526', '#24304d'], stand: '#1c2742', standH: 0.2, crowd: 260,
+                    grass: ['#2e6b3c', '#1e4d2a'], runway: '#a34a30', night: true },
+    olimpico:     { sky: ['#3f7fc9', '#cfe6f8'], stand: '#33406e', standH: 0.24, crowd: 340,
+                    grass: ['#3f9450', '#276b34'], runway: '#c25436', arches: true }
+  };
+  function drawStadium(ctx, W, H, camX, camScale, time, excitement, venue) {
+    var art = VENUE_ART[venue && venue.id] || VENUE_ART.municipal;
+    var sky = ctx.createLinearGradient(0, 0, 0, H * 0.72);
+    sky.addColorStop(0, art.sky[0]); sky.addColorStop(1, art.sky[1]);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H * 0.72);
+    if (art.night) {
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      for (var st = 0; st < 70; st++) {
+        ctx.fillRect((st * 173) % W, (st * 97) % (H * 0.3), 2, 2);
+      }
+      ctx.fillStyle = '#e8ecf4';
+      ctx.beginPath(); ctx.arc(W * 0.86, H * 0.12, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = art.sky[0];
+      ctx.beginPath(); ctx.arc(W * 0.86 + 8, H * 0.11, 14, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(255,236,170,.95)';
+      ctx.beginPath(); ctx.arc(W * 0.88, H * 0.13, 24, 0, Math.PI * 2); ctx.fill();
+    }
+    if (art.sea) {
+      ctx.fillStyle = '#2e7fb8'; ctx.fillRect(0, H * 0.3, W, H * 0.1);
+      ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 2;
+      for (var wv = 0; wv < 5; wv++) {
+        ctx.beginPath();
+        for (var wx = 0; wx <= W; wx += 26) {
+          var wy = H * (0.32 + wv * 0.016) + Math.sin(wx / 34 + (time || 0) * 2 + wv) * 2.4;
+          if (wx === 0) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
+        }
+        ctx.stroke();
+      }
+    }
+    if (art.buildings) {
+      ctx.fillStyle = 'rgba(70,88,120,.55)';
+      [0.04, 0.2, 0.68, 0.84].forEach(function (bx, bi) {
+        var bw = W * 0.11, bh = H * (0.16 + (bi % 3) * 0.045);
+        ctx.fillRect(W * bx, H * 0.42 - bh, bw, bh);
+        ctx.fillStyle = 'rgba(255,240,190,.8)';
+        for (var wy2 = 0; wy2 < 4; wy2++) for (var wx2 = 0; wx2 < 3; wx2++) {
+          if ((wx2 + wy2 + bi) % 2) ctx.fillRect(W * bx + 8 + wx2 * (bw / 3.4), H * 0.42 - bh + 8 + wy2 * (bh / 4.6), 7, 9);
+        }
+        ctx.fillStyle = 'rgba(70,88,120,.55)';
+      });
+    }
+    if (art.dirt) {
+      /* casas bajas y árboles tras la valla */
+      ctx.fillStyle = 'rgba(120,96,74,.8)';
+      [0.06, 0.3, 0.58, 0.82].forEach(function (hx) {
+        ctx.fillRect(W * hx, H * 0.34, W * 0.13, H * 0.12);
+        ctx.beginPath();
+        ctx.moveTo(W * hx - 5, H * 0.34); ctx.lineTo(W * hx + W * 0.065, H * 0.27);
+        ctx.lineTo(W * hx + W * 0.13 + 5, H * 0.34); ctx.closePath();
+        ctx.fillStyle = 'rgba(150,84,58,.9)'; ctx.fill();
+        ctx.fillStyle = 'rgba(120,96,74,.8)';
+      });
+      [0.22, 0.48, 0.74].forEach(function (tx) {
+        ctx.fillStyle = '#5d7a38';
+        ctx.beginPath(); ctx.arc(W * tx, H * 0.36, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6e5136'; ctx.fillRect(W * tx - 3, H * 0.38, 6, H * 0.08);
+      });
+    }
+    /* grada */
+    var standTop = H * (0.56 - art.standH);
+    ctx.fillStyle = art.stand; ctx.fillRect(0, standTop, W, H * 0.56 - standTop);
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    for (var row = 1; row < 5; row++) {
+      ctx.fillRect(0, standTop + (H * 0.56 - standTop) * row / 5, W, 2);
+    }
+    var bounce = (excitement || 0) * 3;
+    var crowdColors = ['#d8d3c3', '#b8544a', '#4a7a5c', '#e8e4da', '#54688c', '#c9a24a'];
+    for (var i = 0; i < art.crowd; i++) {
+      ctx.fillStyle = crowdColors[i % crowdColors.length];
+      var px = ((i * 2654435761) >>> 0) % W;
+      var py = standTop + 6 + (((i * 2654435761) >>> 8) % Math.max(8, (H * 0.56 - standTop) - 14)) -
+        Math.abs(Math.sin((time || 0) * 6 + i)) * bounce;
+      ctx.globalAlpha = 0.85; ctx.fillRect(px, py, 4, 5);
+    }
+    ctx.globalAlpha = 1;
+    if (art.banners) {
+      ['#b8544a', '#e8e4da', '#54688c'].forEach(function (bc, bi) {
+        ctx.fillStyle = bc;
+        ctx.fillRect(W * (0.14 + bi * 0.3), standTop + 4, W * 0.18, 13);
+      });
+    }
+    if (art.arches) {
+      ctx.strokeStyle = 'rgba(240,244,250,.9)'; ctx.lineWidth = 5;
+      [0.16, 0.5, 0.84].forEach(function (ax) {
+        ctx.beginPath(); ctx.arc(W * ax, standTop + 2, W * 0.13, Math.PI, 0); ctx.stroke();
+      });
+      /* pebetero */
+      ctx.fillStyle = '#8a93a8'; ctx.fillRect(W * 0.5 - 4, standTop - 34, 8, 30);
+      ctx.fillStyle = '#e8762e';
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5, standTop - 58 + Math.sin((time || 0) * 9) * 3);
+      ctx.quadraticCurveTo(W * 0.5 + 11, standTop - 42, W * 0.5, standTop - 34);
+      ctx.quadraticCurveTo(W * 0.5 - 11, standTop - 42, W * 0.5, standTop - 58);
+      ctx.fill();
+    }
+    if (state.cosmetics && state.cosmetics.goldBanner) {
+      ctx.fillStyle = '#c9a24a';
+      ctx.fillRect(W * 0.34, H * 0.52, W * 0.32, 12);
+      ctx.fillStyle = '#3a2c08'; ctx.font = '700 10px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('JAVELIN FORGE', W * 0.5, H * 0.52 + 10);
+    }
+    /* focos */
+    if (art.night || art.arches) {
+      [0.07, 0.93].forEach(function (fx) {
+        var grd = ctx.createRadialGradient(W * fx, H * 0.09, 4, W * fx, H * 0.09, H * 0.5);
+        grd.addColorStop(0, 'rgba(255,244,200,.55)'); grd.addColorStop(1, 'rgba(255,244,200,0)');
+        ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H * 0.62);
+        ctx.fillStyle = '#39415a'; ctx.fillRect(W * fx - 3, H * 0.09, 6, H * 0.3);
+        ctx.fillStyle = '#fff3c4';
+        for (var fl = 0; fl < 4; fl++) ctx.fillRect(W * fx - 14 + fl * 8, H * 0.055, 6, 6);
+      });
+    }
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, H * 0.52, W, H * 0.04);
+    /* campo */
+    var groundY = H * 0.86;
+    var grass = ctx.createLinearGradient(0, H * 0.56, 0, H);
+    grass.addColorStop(0, art.grass[0]); grass.addColorStop(1, art.grass[1]);
+    ctx.fillStyle = grass; ctx.fillRect(0, H * 0.56, W, H * 0.44);
+    ctx.fillStyle = art.dirt ? 'rgba(150,116,80,.35)' : 'rgba(255,255,255,.06)';
+    var stripeW = 10 * camScale;
+    var offset = -((camX * camScale) % (stripeW * 2));
+    for (var sx = offset; sx < W; sx += stripeW * 2) ctx.fillRect(sx, H * 0.56, stripeW, H * 0.44);
+    /* pasillo de lanzamiento */
+    ctx.fillStyle = art.runway;
+    var runwayY = groundY - 4;
+    ctx.fillRect(0, runwayY, Math.max(0, (0 - camX) * camScale + 90), 10);
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.fillRect(0, runwayY, Math.max(0, (0 - camX) * camScale + 90), 2);
+    /* arco de falta en 0 m */
+    var foulX = (0 - camX) * camScale + 90;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(foulX - 3, runwayY - 16, 6, 26);
+    /* marcas de distancia */
+    ctx.font = '700 14px system-ui'; ctx.textAlign = 'center';
+    for (var m = 10; m <= 100; m += 10) {
+      var mx = (m - camX) * camScale + 90;
+      if (mx < -40 || mx > W + 40) continue;
+      ctx.fillStyle = m % 20 === 0 ? 'rgba(255,236,170,.95)' : 'rgba(255,255,255,.8)';
+      ctx.fillRect(mx - 1.5, groundY - 2, 3, 14);
+      ctx.fillText(m + '', mx, groundY + 30);
+    }
+    return groundY;
+  }
+  function rarityColor(r) { return JF.RARITIES[Math.max(0, Math.min(4, Math.round(r)))].color; }
+  function drawJavelin(ctx, x, y, angleRad, len, rarity) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-angleRad);
+    var grad = ctx.createLinearGradient(-len / 2, 0, len / 2, 0);
+    grad.addColorStop(0, '#8a93a8'); grad.addColorStop(0.55, rarityColor(rarity)); grad.addColorStop(1, '#eef2ff');
+    ctx.strokeStyle = grad; ctx.lineWidth = Math.max(3, len * 0.045); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-len / 2, 0); ctx.lineTo(len / 2, 0); ctx.stroke();
+    /* encordado */
+    ctx.strokeStyle = '#20264a'; ctx.lineWidth = Math.max(4, len * 0.07);
+    ctx.beginPath(); ctx.moveTo(-len * 0.06, 0); ctx.lineTo(len * 0.08, 0); ctx.stroke();
+    /* punta */
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(len / 2 + len * 0.09, 0); ctx.lineTo(len / 2 - 2, -len * 0.035); ctx.lineTo(len / 2 - 2, len * 0.035);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function drawAthlete(ctx, x, groundY, pose, t) {
+    /* pose: 'run' | 'throw' | 'watch' | 'celebrate' */
+    var h = 92, hipY = groundY - h * 0.52, headY = groundY - h;
+    ctx.strokeStyle = '#17204a'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    var run = pose === 'run' ? Math.sin(t * 14) : 0;
+    /* piernas */
+    ctx.beginPath();
+    ctx.moveTo(x, hipY);
+    ctx.lineTo(x + (pose === 'run' ? run * 26 : 16), groundY - (pose === 'run' ? Math.max(0, -run) * 16 : 0));
+    ctx.moveTo(x, hipY);
+    ctx.lineTo(x + (pose === 'run' ? -run * 26 : -14), groundY - (pose === 'run' ? Math.max(0, run) * 16 : 0));
+    ctx.stroke();
+    /* zapatillas */
+    ctx.fillStyle = '#f2f2f2';
+    var shoe1x = x + (pose === 'run' ? run * 26 : 16);
+    var shoe1y = groundY - (pose === 'run' ? Math.max(0, -run) * 16 : 0);
+    var shoe2x = x + (pose === 'run' ? -run * 26 : -14);
+    var shoe2y = groundY - (pose === 'run' ? Math.max(0, run) * 16 : 0);
+    ctx.fillRect(shoe1x - 4, shoe1y - 5, 15, 5);
+    ctx.fillRect(shoe2x - 4, shoe2y - 5, 15, 5);
+    ctx.fillStyle = '#c63a2e';
+    ctx.fillRect(shoe1x + 6, shoe1y - 5, 5, 5);
+    ctx.fillRect(shoe2x + 6, shoe2y - 5, 5, 5);
+    /* torso */
+    ctx.strokeStyle = '#c63a2e'; ctx.lineWidth = 13;
+    ctx.beginPath(); ctx.moveTo(x, hipY); ctx.lineTo(x + (pose === 'throw' ? 12 : 4), headY + 18); ctx.stroke();
+    /* cabeza */
+    ctx.fillStyle = '#f2c49b';
+    ctx.beginPath(); ctx.arc(x + (pose === 'throw' ? 14 : 6), headY + 6, 11, 0, Math.PI * 2); ctx.fill();
+    /* brazos */
+    ctx.strokeStyle = '#f2c49b'; ctx.lineWidth = 8;
+    ctx.beginPath();
+    if (pose === 'celebrate') {
+      ctx.moveTo(x + 4, headY + 22); ctx.lineTo(x - 18, headY - 8);
+      ctx.moveTo(x + 4, headY + 22); ctx.lineTo(x + 26, headY - 10);
+    } else if (pose === 'throw') {
+      ctx.moveTo(x + 10, headY + 22); ctx.lineTo(x + 34, headY + 2);
+      ctx.moveTo(x + 10, headY + 22); ctx.lineTo(x - 16, headY + 34);
+    } else {
+      ctx.moveTo(x + 4, headY + 22); ctx.lineTo(x + 26, headY + 6);
+      ctx.moveTo(x + 4, headY + 22); ctx.lineTo(x - 14, headY + 38);
+    }
+    ctx.stroke();
+  }
+  var heroAnim = null;
+  function drawHero() {
+    var c = $('hero-canvas'), ctx = c.getContext('2d');
+    if (reducedMotion.matches) {
+      /* Sin animación: un fotograma fijo del estadio. */
+      var gy = drawStadium(ctx, c.width, c.height, -6, 8, 0, 0.25, JF.currentVenue(state));
+      drawAthlete(ctx, 120, gy, 'throw', 0);
+      drawJavelin(ctx, 430, gy - 190, 0.35, 104, JF.equippedRarity(state));
+      return;
+    }
+    function frame(now) {
+      if ($('view-home').classList.contains('hidden')) { heroAnim = null; return; }
+      var t = (now % 4200) / 4200; /* ciclo de vuelo de 4,2 s */
+      var groundY = drawStadium(ctx, c.width, c.height, -6, 8, now / 1000, t > 0.82 ? 1 : 0.25, JF.currentVenue(state));
+      drawAthlete(ctx, 120, groundY, t < 0.12 ? 'run' : 'throw', now / 1000);
+      /* trayectoria punteada */
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.setLineDash([8, 9]);
+      ctx.beginPath();
+      for (var i = 0; i <= 40; i++) {
+        var u = i / 40, px = 170 + u * 560, py = (groundY - 108) - Math.sin(u * Math.PI) * 120 + u * 96;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+      if (t >= 0.1) {
+        var u2 = Math.min(1, (t - 0.1) / 0.72);
+        var jx = 170 + u2 * 560;
+        var jy = (groundY - 108) - Math.sin(u2 * Math.PI) * 120 + u2 * 96;
+        var ang = Math.atan2(-Math.cos(u2 * Math.PI) * 120 * Math.PI + 96, 560);
+        /* estela */
+        for (var k = 1; k <= 7; k++) {
+          var uu = Math.max(0, u2 - k * 0.022);
+          ctx.fillStyle = 'rgba(255,210,74,' + (0.34 - k * 0.045) + ')';
+          ctx.beginPath();
+          ctx.arc(170 + uu * 560, (groundY - 108) - Math.sin(uu * Math.PI) * 120 + uu * 96, 7 - k * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        drawJavelin(ctx, jx, jy, -ang, 104, JF.equippedRarity(state));
+        if (u2 >= 1) {
+          ctx.fillStyle = '#ffd24a'; ctx.font = '900 30px system-ui'; ctx.textAlign = 'center';
+          ctx.fillText(state.record ? fmtM(state.record) : '¡Tu turno!', jx, groundY - 34);
+        }
+      } else {
+        drawJavelin(ctx, 168, groundY - 104, 0.62, 110, JF.equippedRarity(state));
+      }
+      heroAnim = requestAnimationFrame(frame);
+    }
+    if (!heroAnim) heroAnim = requestAnimationFrame(frame);
+  }
+  function drawEquippedJavelin() {
+    var c = $('javelin-canvas'), ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    var slotX = { cola: 0.1, zapatillas: 0.22, botas: 0.34, guante: 0.46, encordado: 0.58, asta: 0.72, punta: 0.9 };
+    drawJavelin(ctx, c.width / 2, c.height / 2 - 8, 0.06, c.width * 0.78, JF.equippedRarity(state));
+    ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center';
+    JF.SLOTS.forEach(function (slot) {
+      var card = JF.CARD_BY_ID[state.equipped[slot.id]];
+      var x = c.width * (slotX[slot.id] || 0.5);
+      ctx.fillStyle = JF.RARITIES[card.rarity].color;
+      ctx.beginPath(); ctx.arc(x, c.height / 2 - 8 - Math.tan(0.06) * (x - c.width / 2), 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f2f5ff';
+      ctx.fillText(slot.name, x, c.height - (slot.id === 'guante' || slot.id === 'asta' || slot.id === 'zapatillas' ? 30 : 12));
+    });
+  }
+
+  /* ---------- Render general ---------- */
+  function renderWallet() {
+    $('coins').textContent = fmt(state.coins);
+    $('trophies').textContent = fmt(state.trophies);
+    $('division-label').textContent = JF.DIVISIONS[state.division].name +
+      (state.equippedTitle && JF.TITLE_BY_ID[state.equippedTitle]
+        ? ' · ' + JF.TITLE_BY_ID[state.equippedTitle].name : '');
+    $('sound-btn').innerHTML = icon(state.sound ? 'sonido' : 'silencio');
+  }
+  /* Ilustración de cada parte dibujada en SVG, teñida por la rareza. */
+  function cardArt(card) {
+    var c = card.edition === 'dorada' ? '#ffd24a' : JF.RARITIES[card.rarity].color;
+    var common = 'stroke="' + c + '" stroke-width="5" stroke-linecap="round" fill="none"';
+    var art = {
+      punta: '<path d="M14 62 L86 30 L96 26 L88 40 L30 70 Z" fill="' + c + '" opacity=".9"/>' +
+             '<path d="M30 70 L14 62 L44 56" ' + common + '/>',
+      asta: '<path d="M10 74 L92 22" ' + common + ' stroke-width="7"/>' +
+            '<path d="M10 74 L92 22" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".65"/>',
+      encordado: '<path d="M12 70 L92 26" ' + common + ' stroke-width="6"/>' +
+             [0, 1, 2, 3, 4, 5].map(function (i) {
+               var x = 38 + i * 6, y = 56 - i * 3.4;
+               return '<path d="M' + (x - 4) + ' ' + (y + 7) + ' L' + (x + 4) + ' ' + (y - 7) + '" stroke="#20264a" stroke-width="5" stroke-linecap="round"/>';
+             }).join(''),
+      cola: '<path d="M16 66 L90 28" ' + common + ' stroke-width="6"/>' +
+            '<path d="M16 66 L6 44 M16 66 L30 46 M16 66 L4 70" stroke="' + c + '" stroke-width="5" stroke-linecap="round"/>',
+      botas: '<path d="M30 18 L30 52 L74 52 L86 64 L86 70 L30 70 Z" fill="' + c + '" opacity=".95"/>' +
+             '<path d="M30 34 L46 34 M30 44 L46 44" stroke="rgba(0,0,0,.35)" stroke-width="4"/>' +
+             '<path d="M38 70 l0 7 M56 70 l0 7 M74 70 l0 7" stroke="#e8ecf4" stroke-width="4" stroke-linecap="round"/>',
+      zapatillas: '<path d="M12 62 C30 60 44 52 56 38 L66 48 C76 54 86 56 94 57 L94 66 L12 66 Z" fill="' + c + '" opacity=".95"/>' +
+             '<path d="M14 66 L94 66" stroke="#e8ecf4" stroke-width="5" stroke-linecap="round"/>' +
+             '<path d="M24 66 l0 7 M44 66 l0 7 M64 66 l0 7 M84 66 l0 7" stroke="#e8ecf4" stroke-width="3.6" stroke-linecap="round"/>' +
+             '<path d="M30 58 C44 56 58 50 70 42" stroke="rgba(255,255,255,.85)" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+             '<path d="M52 44 l6 5 M58 39 l6 5" stroke="rgba(0,0,0,.4)" stroke-width="3.4" stroke-linecap="round"/>',
+      guante: '<path d="M38 74 L38 40 a7 7 0 0 1 14 0 L52 30 a7 7 0 0 1 14 0 L66 44 a14 14 0 0 1 12 12 L74 74 Z" fill="' + c + '" opacity=".92"/>'
+    };
+    return '<svg class="card-art" viewBox="0 0 104 88" aria-hidden="true">' +
+      '<path d="M0 78 L104 78" stroke="rgba(255,255,255,.35)" stroke-width="2"/>' +
+      '<path d="M8 84 L96 84" stroke="rgba(255,255,255,.16)" stroke-width="2"/>' +
+      (card.edition === 'dorada'
+        ? '<circle cx="52" cy="44" r="40" fill="none" stroke="#ffd24a" stroke-width="2.4" stroke-dasharray="5 5" opacity=".9"/>' +
+          '<path d="M38 16 L46 8 L52 17 L58 8 L66 16 L63 23 L41 23 Z" fill="#c9a24a"/>'
+        : '') +
+      (art[card.slot] || art.asta) + '</svg>';
+  }
+  function cardHTML(card, opts) {
+    opts = opts || {};
+    var owned = state.owned[card.id];
+    var level = owned ? owned.level : 1;
+    var rarity = JF.RARITIES[card.rarity];
+    var slot = JF.SLOTS.filter(function (s) { return s.id === card.slot; })[0];
+    var equipped = state.equipped[card.slot] === card.id;
+    var up = owned ? JF.canUpgrade(state, card.id) : { ok: false };
+    var topStats = JF.STATS.slice().sort(function (a, b) {
+      return card.stats[b] - card.stats[a];
+    }).slice(0, 3);
+    var cs = JF.cardStatsAt(card, level);
+    var tag = opts.static ? 'div' : 'button';
+    var set = JF.SET_BY_ID[card.set];
+    var isFav = !!(state.favorites && state.favorites[card.id]);
+    var isNewCard = opts.isNew || !!(state.newCards && state.newCards[card.id]);
+    return '<' + tag + (opts.static ? '' : ' type="button"') + ' class="game-card rarity-' + card.rarity +
+      (owned ? '' : ' locked') + (equipped ? ' equipped' : '') +
+      (card.edition === 'dorada' ? ' edition-dorada' : '') +
+      '" data-card="' + card.id + '" aria-label="' + esc(card.name) + ', ' +
+      (card.edition === 'dorada' ? 'Leyenda Dorada' : rarity.name) + ', conjunto ' + esc(set.name) + '"' +
+      ' style="--rc:' + (card.edition === 'dorada' ? '#ffd24a' : rarity.color) +
+      ';--glow:' + (card.edition === 'dorada' ? 'rgba(255,210,74,.75)' : rarity.glow) + '">' +
+      '<span class="power">' + JF.cardPowerAt(card, level) + '</span>' +
+      '<span class="slot">' + esc(slot.name) + '</span>' +
+      cardArt(card) +
+      '<span class="card-stars" aria-hidden="true">' + '★'.repeat(card.rarity + 1) + '</span><br>' +
+      '<span class="name">' + esc(card.name) + '</span><br>' +
+      '<span class="rarity">' + (card.edition === 'dorada' ? 'Leyenda Dorada' : rarity.name) + '</span>' +
+      '<span class="card-set" style="--sc:' + set.color + '">' + icon(set.icon, 'ic-sm') + esc(set.name) +
+      (card.kind ? ' · ' + esc(card.kind) : '') + '</span>' +
+      '<span class="card-topstats">' + topStats.map(function (k) {
+        return '<span>' + JF.STAT_NAMES[k].slice(0, 4) + ' ' + String(cs[k]).replace('.', ',') + '</span>';
+      }).join('') + '</span>' +
+      '<div class="meta">' + (owned
+        ? 'Nivel ' + level + (owned.copies ? ' · ' + owned.copies + ' copia' + (owned.copies > 1 ? 's' : '') : '')
+        : 'Sin desbloquear') + '</div>' +
+      (equipped ? '<span class="badge">EQUIPADA</span>' : '') +
+      (up.ok ? '<span class="upgrade-dot">Mejorar</span>' : '') +
+      (isNewCard && owned ? '<span class="badge badge-new">¡NUEVA!</span>' : '') +
+      (isFav ? '<span class="badge badge-fav" aria-hidden="true">' + icon('estrella', 'ic-sm') + '</span>' : '') +
+      '</' + tag + '>';
+  }
+  function renderHome() {
+    var stats = JF.teamStats(state);
+    var venue = JF.currentVenue(state);
+    $('hero-venue').textContent = venue.name;
+    $('record').textContent = fmtM(state.record);
+    $('team-power').textContent = stats.total;
+    $('wins').textContent = state.wins;
+    $('rival-name').textContent = rival.name;
+    $('rival-division').textContent = JF.DIVISIONS[state.division].name;
+    $('rival-phrase').textContent = rival.phrase || '';
+    var mode = JF.modeById(selectedMode);
+    var reward = Math.round(JF.DIVISIONS[state.division].reward * mode.rewardMult * venue.rewardMult);
+    $('rival-info').textContent = (rival.styleName ? rival.styleName + '. ' + rival.styleDesc + ' ' : '') +
+      'En ' + venue.short + '. Suele lanzar entre ' + Math.round(rival.skill * 0.85) + ' y ' +
+      Math.round(rival.skill * 1.05) + ' m. Premio: ' + reward + ' monedas y ' +
+      JF.DIVISIONS[state.division].trophies + ' trofeos.';
+    var er = JF.RARITIES[rival.equipRarity || 0];
+    $('rival-equip').innerHTML = 'Su jabalina: <b style="color:' + er.color + '">' + er.name +
+      '</b> · Potencia de equipo ' + (rival.equipPower || '—') +
+      ' · La tuya: <b>' + stats.total + '</b>';
+    $('rival-avatar').style.borderColor = er.color;
+    $('rival-avatar').textContent = rival.name.split(' ').map(function (w) {
+      return w.charAt(0);
+    }).slice(0, 2).join('').toUpperCase();
+    $('mode-chips').innerHTML = JF.MODES.map(function (m) {
+      return '<button type="button" role="tab" class="mode-chip' +
+        (m.id === selectedMode ? ' active' : '') + '" data-mode="' + m.id + '">' +
+        icon(m.icon, 'ic-sm') + esc(m.name) + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'), function (btn) {
+      btn.addEventListener('click', function () {
+        selectedMode = btn.dataset.mode; dailyMode = false; sfx.click(); renderHome();
+      });
+    });
+    $('mode-desc').textContent = mode.desc +
+      (mode.rewardMult > 1 ? ' Premio ×' + String(mode.rewardMult).replace('.', ',') + '.' : '');
+    $('play-btn').textContent = '' + (selectedMode === 'liga' ? 'Jugar partido' : mode.name);
+    /* Reto del día */
+    var daily = JF.dailyChallenge(JF.dayKey(), state.division);
+    var dailyModeObj = JF.modeById(daily.modeId);
+    var dailyDone = state.dailyDoneDay === JF.dayKey();
+    $('daily-title').textContent = dailyModeObj.name +
+      (daily.target ? ' · Objetivo ' + String(daily.target).replace('.', ',') + ' m' : '');
+    $('daily-info').textContent = dailyDone
+      ? 'Reto de hoy completado. Mañana, otro.'
+      : 'Gana este modo hoy y llévate +' + daily.bonus + ' monedas extra.';
+    $('daily-btn').disabled = dailyDone;
+    $('daily-btn').textContent = dailyDone ? '✔ Hecho hoy' : 'Aceptar reto';
+    /* Evento semanal rotativo */
+    var ev = JF.weeklyEvent(new Date(), state.division);
+    var es = JF.ensureEventState(state);
+    $('event-week').textContent = 'semana ' + ev.week.split('-W')[1];
+    $('event-title').textContent = ev.name;
+    $('event-info').textContent = ev.desc + ' Victorias esta semana: ' +
+      Math.min(es.wins, ev.goalWins) + '/' + ev.goalWins + '. ' +
+      (es.claimed ? 'Premio de esta semana ya cobrado ✔. El lunes, evento nuevo.'
+        : 'Al llegar a ' + ev.goalWins + ': +' + fmt(ev.coinReward) + ' monedas y una Leyenda Dorada.');
+    $('event-progress').style.width = Math.min(100, es.wins / ev.goalWins * 100) + '%';
+    $('event-btn').textContent = es.claimed ? 'Seguir jugando el evento' : 'Jugar evento';
+    var syn = stats.synergy;
+    $('home-equipped').innerHTML =
+      (syn && syn.pct ? '<div class="synergy-mini">Sinergia ' +
+        esc(JF.SET_BY_ID[syn.setId].name) +
+        ' ×' + syn.count + ' · +' + syn.pct + ' % a todo</div>' : '') +
+      JF.SLOTS.map(function (slot) {
+      var card = JF.CARD_BY_ID[state.equipped[slot.id]];
+      return '<div><small class="muted">' + esc(slot.name) + '</small><b style="color:' +
+        JF.RARITIES[card.rarity].color + '">' + esc(card.name) + '</b></div>';
+    }).join('');
+    renderVenues();
+    renderGoals();
+    renderMissions();
+    var today = JF.dayKey();
+    var freeReady = state.lastPackDay !== today;
+    $('free-pack-btn').disabled = !freeReady;
+    $('free-pack-text').textContent = freeReady
+      ? 'Tu sobre Bronce gratis de hoy está listo.'
+      : 'Ya abriste el de hoy. Mañana tienes otro.';
+    var streak = state.dailyStreak || { count: 0 };
+    $('streak-card').hidden = !streak.count;
+    if (streak.count) {
+      $('streak-title').textContent = 'Racha diaria: ' + streak.count +
+        (streak.count === 1 ? ' día' : ' días') + ' ';
+      $('streak-text').textContent = 'Vuelve mañana para seguirla: el premio de entrada sube ' +
+        'hasta 100 monedas. Si fallas un día, la racha empieza de nuevo.';
+    }
+    drawHero();
+  }
+
+  function renderVenues() {
+    var current = JF.currentVenue(state);
+    var recommended = JF.recommendedVenue(state);
+    var unlocked = JF.unlockedVenues(state).length;
+    $('venue-count').textContent = unlocked + ' de ' + JF.VENUES.length + ' desbloqueados';
+    $('venue-list').innerHTML = JF.VENUES.map(function (v) {
+      var open = JF.venueUnlocked(state, v);
+      var sel = v.id === current.id;
+      return '<button type="button" role="tab" class="venue-chip venue-' + v.id +
+        (sel ? ' active' : '') + (open ? '' : ' locked') + '" data-venue="' + v.id + '"' +
+        (open ? '' : ' disabled') + ' aria-label="' + esc(v.name) +
+        (open ? '' : ', bloqueado') + '">' +
+        '<span class="venue-swatch" aria-hidden="true"></span>' +
+        '<span class="venue-name">' + esc(v.short) + '</span>' +
+        '<span class="venue-meta">' + (open
+          ? (sel ? 'Jugando aquí' : v.id === recommended.id ? 'Recomendado' : 'Premio ×' +
+              String(v.rewardMult).replace('.', ','))
+          : icon('candado', 'ic-sm') + JF.DIVISIONS[v.unlockDivision].name.replace('Liga de ', '').replace('Liga del ', '') +
+            ' o ' + v.unlockRecord + ' m') + '</span></button>';
+    }).join('');
+    $('venue-desc').textContent = current.desc +
+      (state.venueWins && state.venueWins[current.id]
+        ? ' Victorias aquí: ' + state.venueWins[current.id] + '.' : '');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-venue]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var v = JF.venueById(btn.dataset.venue);
+        if (!v || !JF.venueUnlocked(state, v)) return;
+        state.venueId = v.id; sfx.click(); save(); renderAll();
+        toast('Estadio: ' + v.name);
+      });
+    });
+  }
+  function renderGoals() {
+    var goals = [];
+    if (state.division < JF.DIVISIONS.length - 1) {
+      var nextDiv = JF.DIVISIONS[state.division + 1];
+      goals.push({ icon: 'trofeo', text: 'Sube a ' + nextDiv.name,
+        sub: 'Te faltan ' + Math.max(0, JF.trophiesForDivision(state.division + 1) - state.trophies) + ' trofeos' });
+    } else {
+      goals.push({ icon: 'corona', text: 'Prestigio ' + (JF.prestigeForTrophies(state.trophies) + 1),
+        sub: 'Te faltan ' + Math.max(0, JF.nextPrestigeAt(state.trophies) - state.trophies) + ' trofeos' });
+    }
+    var nextVenue = JF.VENUES.filter(function (v) { return !JF.venueUnlocked(state, v); })[0];
+    if (nextVenue) {
+      goals.push({ icon: 'estadio', text: 'Desbloquea ' + nextVenue.name,
+        sub: JF.DIVISIONS[nextVenue.unlockDivision].name + ' o récord de ' + nextVenue.unlockRecord + ' m' });
+    }
+    var album = JF.setAlbum(state).filter(function (r) { return !r.complete; })
+      .sort(function (a, b) { return (b.owned / b.total) - (a.owned / a.total); })[0];
+    if (album) {
+      goals.push({ icon: 'conjunto', text: 'Completa el conjunto ' + album.set.name,
+        sub: album.owned + '/' + album.total + ' cartas · premio ' + fmt(album.reward) + ' monedas y Leyenda Dorada' });
+    }
+    if (state.pass) {
+      var pp = JF.passProgress(state.pass.xp);
+      var claimable = JF.passClaimable(state);
+      goals.push({ icon: 'pase',
+        text: claimable ? 'Tienes ' + claimable + ' recompensa' + (claimable > 1 ? 's' : '') + ' del pase por cobrar'
+          : pp.level >= JF.PASS_LEVELS ? 'Pase de temporada completado'
+          : 'Pase: nivel ' + (pp.level + 1) + ' de ' + JF.PASS_LEVELS,
+        sub: claimable ? 'Entra en Pase y cóbralas'
+          : pp.level >= JF.PASS_LEVELS ? 'El mes que viene, temporada nueva'
+          : 'Te faltan ' + (pp.need - pp.into) + ' XP · siguiente: ' +
+            JF.passReward(pp.level + 1, 'free').label });
+    }
+    $('goals').innerHTML = goals.map(function (g) {
+      return '<div class="goal"><span class="goal-icon">' + icon(g.icon) + '</span>' +
+        '<div><b>' + esc(g.text) + '</b><small class="muted">' + esc(g.sub) + '</small></div></div>';
+    }).join('');
+  }
+  function passRewardCell(level, track, lvl) {
+    var r = JF.passReward(level, track);
+    var claimed = track === 'premium' ? state.pass.claimedPremium[level] : state.pass.claimedFree[level];
+    var lockedPremium = track === 'premium' && !state.pass.premium;
+    var reached = lvl >= level;
+    var iconName = r.type === 'coins' ? 'moneda' : r.type === 'fragments' ? 'fragmento'
+      : r.type === 'pack' ? 'sobre' : r.type === 'legend' ? 'corona'
+      : r.type === 'title' ? 'estrella' : r.type === 'cosmetic' ? 'estadio' : 'cartas';
+    var stateHtml;
+    if (claimed) stateHtml = '<span class="pass-done">Cobrado</span>';
+    else if (reached && !lockedPremium) {
+      stateHtml = '<button type="button" class="btn small-btn" data-pass-claim="' + level +
+        '" data-pass-track="' + track + '">Cobrar</button>';
+    } else if (lockedPremium) stateHtml = '<span class="muted small">Premium</span>';
+    else stateHtml = '<span class="muted small">Nivel ' + level + '</span>';
+    return '<div class="pass-cell' + (claimed ? ' claimed' : '') + (reached && !claimed && !lockedPremium ? ' ready' : '') + '">' +
+      '<span class="pass-reward-icon">' + icon(iconName) + '</span>' +
+      '<span class="pass-reward-label">' + esc(r.label) + '</span>' + stateHtml + '</div>';
+  }
+  function renderPass() {
+    JF.ensurePass(state);
+    var season = JF.seasonOf();
+    var pp = JF.passProgress(state.pass.xp);
+    var today = new Date();
+    var daysLeft = season.daysInMonth - today.getDate() + 1;
+    $('pass-name').textContent = season.name;
+    $('pass-dates').textContent = 'Del ' + season.startDay.slice(8) + ' al ' +
+      season.endDay.slice(8) + ' · quedan ' + daysLeft + (daysLeft === 1 ? ' día' : ' días') +
+      (state.pass.premium ? ' · Premium activo' : '');
+    $('pass-level-badge').textContent = 'Nivel ' + pp.level + ' / ' + JF.PASS_LEVELS;
+    $('pass-progress-bar').style.width = (pp.need ? pp.into / pp.need * 100 : 100) + '%';
+    $('pass-progress-text').textContent = pp.level >= JF.PASS_LEVELS
+      ? 'Pase completado. Cobra lo que te quede y a por la temporada siguiente.'
+      : pp.into + ' / ' + pp.need + ' XP para el nivel ' + (pp.level + 1) +
+        ' · ' + fmt(pp.xp) + ' XP en total esta temporada';
+    $('pass-xp-how').textContent = 'XP: partido +' + JF.PASS_XP.match + ', victoria +' +
+      JF.PASS_XP.win + ', misión diaria +' + JF.PASS_XP.mission + ', victoria de evento +' +
+      JF.PASS_XP.eventWin + ', sobre +' + JF.PASS_XP.pack + ', entrar cada día +' + JF.PASS_XP.daily + '.';
+    var claimable = JF.passClaimable(state);
+    $('pass-claim-all').disabled = !claimable;
+    $('pass-claim-all').textContent = claimable ? 'Cobrar todo (' + claimable + ')' : 'Nada por cobrar';
+    var premBtn = $('pass-premium-btn');
+    if (state.pass.premium) { premBtn.disabled = true; premBtn.textContent = 'Premium activo'; }
+    else {
+      premBtn.disabled = state.coins < JF.PASS_PREMIUM_COST;
+      premBtn.textContent = 'Activar premium · ' + fmt(JF.PASS_PREMIUM_COST) + ' monedas';
+    }
+    var wk = JF.weekKey();
+    if (state.pass.week !== wk) { state.pass.week = wk; state.pass.weekly = {}; state.pass.weeklyClaimed = {}; }
+    $('pass-weekly').innerHTML = JF.passWeeklyMissions(wk).map(function (m) {
+      var prog = Math.min(m.goal, state.pass.weekly[m.metric] || 0);
+      var claimed = !!state.pass.weeklyClaimed[m.id];
+      var done = prog >= m.goal;
+      return '<div class="mission"><div>' + esc(m.text) +
+        '<small>' + prog + ' / ' + m.goal + ' · +' + JF.PASS_XP.weeklyMission + ' XP del pase</small></div>' +
+        (claimed ? '<span class="done">Cobrada</span>'
+          : done ? '<button type="button" class="btn small-btn" data-pass-weekly="' + m.id + '">Cobrar XP</button>'
+          : '<span class="muted">En curso</span>') + '</div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pass-weekly]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var r = JF.claimPassWeekly(state, btn.dataset.passWeekly);
+        if (!r.ok) return;
+        sfx.pack(); save(); renderAll();
+        toast('+' + r.xp + ' XP del pase');
+      });
+    });
+    var rows = '';
+    for (var lvl = 1; lvl <= JF.PASS_LEVELS; lvl++) {
+      rows += '<div class="pass-row' + (lvl === pp.level + 1 ? ' next' : '') + '">' +
+        '<span class="pass-row-level">' + lvl + '</span>' +
+        passRewardCell(lvl, 'free', pp.level) +
+        passRewardCell(lvl, 'premium', pp.level) + '</div>';
+    }
+    $('pass-levels').innerHTML = rows;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pass-claim]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var r = JF.claimPassReward(state, Number(btn.dataset.passClaim), btn.dataset.passTrack);
+        if (!r.ok) return;
+        sfx.pack(); buzz(25); save(); renderAll();
+        toast(r.text);
+      });
+    });
+    var badge = $('pass-badge');
+    badge.textContent = claimable || '';
+    badge.classList.toggle('hidden', !claimable);
+  }
+  function missionState() {
+    var today = JF.dayKey();
+    if (!state.missions[today]) state.missions[today] = { progress: {}, claimed: {} };
+    return state.missions[today];
+  }
+  function renderMissions() {
+    var ms = missionState();
+    $('missions').innerHTML = JF.missionsForDay(JF.dayKey()).map(function (m) {
+      var p = Math.min(m.goal, ms.progress[m.metric] || 0);
+      var claimed = !!ms.claimed[m.id];
+      var done = p >= m.goal;
+      return '<div class="mission"><div>' + esc(m.text) +
+        '<small>' + p + ' / ' + m.goal + ' · Premio ' + m.reward + ' monedas</small></div>' +
+        (claimed ? '<span class="done">✔ Cobrada</span>'
+          : done ? '<button type="button" class="btn small-btn" data-claim="' + m.id + '">Cobrar</button>'
+          : '<span class="muted">En curso</span>') + '</div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-claim]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var m = JF.MISSION_POOL.filter(function (x) { return x.id === btn.dataset.claim; })[0];
+        var ms2 = missionState();
+        if (!m || ms2.claimed[m.id] || (ms2.progress[m.metric] || 0) < m.goal) return;
+        ms2.claimed[m.id] = true; state.coins += m.reward;
+        JF.recordPassActivity(state, 'missions', 1);
+        sfx.pack(); save(); renderAll();
+        toast('+' + m.reward + ' monedas de misión · +' + JF.PASS_XP.mission + ' XP del pase');
+      });
+    });
+  }
+  function bumpMission(metric, amount) {
+    var ms = missionState();
+    ms.progress[metric] = (ms.progress[metric] || 0) + (amount || 1);
+  }
+
+  function renderCards() {
+    var stats = JF.teamStats(state);
+    $('team-stats').innerHTML = JF.STATS.map(function (k) {
+      var pct = Math.min(100, stats[k] / 2.4);
+      return '<div class="stat-bar"><label>' + JF.STAT_NAMES[k] + '<b>' + stats[k] + '</b></label>' +
+        '<div class="progress"><div style="width:' + pct + '%"></div></div></div>';
+    }).join('');
+    var syn = stats.synergy;
+    $('synergy-line').innerHTML = syn && syn.pct
+      ? '<b>Sinergia activa:</b> ' +
+        esc(JF.SET_BY_ID[syn.setId].name) + ' ×' + syn.count + ' piezas · <b>+' + syn.pct +
+        ' %</b> a todas las estadísticas. Con 6 piezas: +8 %.'
+      : 'Sin sinergia: equipa 2 o más piezas del mismo conjunto para ganar hasta +10 % a todo.';
+    var filters = [{ id: 'todas', name: 'Todas' }].concat(JF.SLOTS);
+    $('slot-filters').innerHTML = filters.map(function (f) {
+      return '<button type="button" role="tab" class="filter-btn' + (slotFilter === f.id ? ' active' : '') +
+        '" data-slot="' + f.id + '">' + esc(f.name) + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('#slot-filters .filter-btn'), function (btn) {
+      btn.addEventListener('click', function () { slotFilter = btn.dataset.slot; sfx.click(); renderCards(); });
+    });
+    var cards = JF.filterCards(state, {
+      search: cardSearch, slot: slotFilter, rarity: rarityFilter, set: setFilter,
+      onlyNew: onlyNew, onlyFavorites: onlyFav
+    });
+    $('card-count').textContent = cards.length + ' carta' + (cards.length === 1 ? '' : 's');
+    $('card-grid').innerHTML = cards.length
+      ? cards.map(function (c) { return cardHTML(c); }).join('')
+      : '<p class="muted empty-grid">Ninguna carta con esos filtros. Prueba a quitar alguno.</p>';
+    bindCardClicks($('card-grid'));
+    renderCollection();
+    drawEquippedJavelin();
+  }
+  function renderCollection() {
+    var cp = JF.collectionProgress(state);
+    $('collection-title').textContent = 'Tu colección · ' + cp.total + ' cartas';
+    var slotBars = JF.SLOTS.map(function (slot) {
+      var b = cp.bySlot[slot.id];
+      return '<div class="collection-row"><span>' + esc(slot.name) + '</span>' +
+        '<div class="progress"><div style="width:' + (b.total ? b.owned / b.total * 100 : 0) + '%"></div></div>' +
+        '<b>' + b.owned + '/' + b.total + '</b></div>';
+    }).join('');
+    var rarityChips = JF.RARITIES.map(function (r, i) {
+      var b = cp.byRarity[i];
+      return '<span class="rarity-chip" style="--rc:' + r.color + '">' + r.name +
+        ' <b>' + b.owned + '/' + b.total + '</b></span>';
+    }).join('');
+    $('collection-progress').innerHTML =
+      '<p class="collection-total"><b>' + cp.owned + ' / ' + cp.total + ' cartas</b> · ' + cp.pct + '% de la colección' +
+      (cp.owned >= cp.total ? ' · ¡Completa!' : ' · Te faltan ' + (cp.total - cp.owned)) + '</p>' +
+      '<div class="progress collection-main"><div style="width:' + cp.pct + '%"></div></div>' +
+      slotBars + '<div class="rarity-chips">' + rarityChips + '</div>' +
+      '<p class="muted small">Toca una carta para ver su ficha y compararla con la equipada. ' +
+      'Tienes <b>' + fmt(state.fragments || 0) + ' fragmentos</b>: vender copias repetidas da fragmentos ' +
+      'para fabricar la carta concreta que te falta.</p>';
+    $('set-album').innerHTML = JF.setAlbum(state).map(function (row) {
+      var x = row.set;
+      var pct = row.total ? row.owned / row.total * 100 : 0;
+      return '<div class="set-row' + (row.complete ? ' complete' : '') + '" style="--sc:' + x.color + '">' +
+        '<span class="set-icon" style="color:' + x.color + '" aria-hidden="true">' + icon(x.icon) + '</span>' +
+        '<div class="set-main"><b>' + esc(x.name) + '</b> <span class="muted small">' +
+        row.owned + '/' + row.total + '</span>' +
+        '<div class="progress"><div style="width:' + pct + '%"></div></div>' +
+        '<small class="muted">' + esc(x.desc) + '</small></div>' +
+        (row.claimed ? '<span class="done">✔ Premio cobrado</span>'
+          : row.complete
+            ? '<button type="button" class="btn small-btn" data-claim-set="' + x.id + '">Cobrar +' +
+              fmt(row.reward) + ' monedas</button>'
+            : '<span class="muted small">Premio: ' + fmt(row.reward) + ' monedas +</span>') +
+        '</div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-claim-set]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var res = JF.claimSetReward(state, btn.dataset.claimSet);
+        if (!res.ok) return;
+        var freshAch = JF.checkAchievements(state);
+        save(); sfx.win(); buzz([30, 50, 30, 50, 90]); confetti(180);
+        renderAll();
+        toast('Conjunto completo: +' + fmt(res.coins) + ' monedas' +
+          (res.legendId ? ' y ' + JF.CARD_BY_ID[res.legendId].name + '' : ''));
+        announceAchievements(freshAch);
+      });
+    });
+  }
+  function bindCardClicks(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('[data-card]'), function (el) {
+      el.addEventListener('click', function () { openCardDetail(el.dataset.card); });
+    });
+  }
+  function openCardDetail(id) {
+    var card = JF.CARD_BY_ID[id];
+    if (state.newCards && state.newCards[id]) { delete state.newCards[id]; save(); }
+    var owned = state.owned[id];
+    var slot = JF.SLOTS.filter(function (s) { return s.id === card.slot; })[0];
+    var rarity = JF.RARITIES[card.rarity];
+    var level = owned ? owned.level : 1;
+    var stats = JF.cardStatsAt(card, level);
+    var nextStats = owned && level < JF.MAX_LEVEL ? JF.cardStatsAt(card, level + 1) : null;
+    var up = owned ? JF.canUpgrade(state, id) : null;
+    var equipped = state.equipped[card.slot] === id;
+    var cmp = JF.compareCard(state, id);
+    var html = '<div style="max-width:230px;margin:0 auto">' + cardArt(card) + '</div>' +
+      '<h2>' + esc(card.name) + '</h2>' +
+      '<p><b style="color:' + (card.edition === 'dorada' ? '#ffd24a' : rarity.color) + '">' +
+      (card.edition === 'dorada' ? 'Leyenda Dorada (edición especial)' : rarity.name) + '</b> · ' + esc(slot.name) +
+      (card.kind ? ' · ' + esc(card.kind) : '') +
+      ' · Conjunto ' + esc(JF.SET_BY_ID[card.set].name) +
+      (owned ? ' · Nivel ' + level + ' · Potencia ' + JF.cardPowerAt(card, level) : ' · Sin desbloquear') + '</p>' +
+      '<p class="muted">' + esc(slot.desc) + '</p>' +
+      '<div class="detail-stats">' + JF.STATS.map(function (k) {
+        var d = cmp.isEquipped ? 0 : cmp.delta[k];
+        var dHtml = cmp.isEquipped ? '' :
+          ' <span class="delta ' + (d > 0 ? 'up' : d < 0 ? 'down' : 'same') + '">' +
+          (d > 0 ? '+' : '') + String(d).replace('.', ',') + '</span>';
+        return '<div>' + JF.STAT_NAMES[k] + ': <b>' + String(stats[k]).replace('.', ',') + '</b>' + dHtml +
+          (nextStats && nextStats[k] > stats[k] ? ' <span style="color:var(--accent)">→ ' + String(nextStats[k]).replace('.', ',') + '</span>' : '') + '</div>';
+      }).join('') + '</div>' +
+      (cmp.isEquipped
+        ? '<p class="muted small">Esta es la carta equipada en ' + esc(slot.name) + '.</p>'
+        : '<p class="compare-line">Contra la equipada (<b>' + esc(JF.CARD_BY_ID[cmp.equippedId].name) +
+          '</b>, potencia ' + cmp.equippedPower + '): <b class="delta ' +
+          (cmp.powerDelta > 0 ? 'up' : cmp.powerDelta < 0 ? 'down' : 'same') + '">' +
+          (cmp.powerDelta > 0 ? '+' : '') + cmp.powerDelta + ' de potencia</b></p>');
+    if (!owned) {
+      var craft = JF.canCraft(state, id);
+      html += '<p class="muted">' + (card.edition === 'dorada'
+        ? 'No sale en sobres: se gana completando un conjunto del álbum o ganando 3 partidos del evento semanal.'
+        : 'Sale en los sobres, o fabrícala con fragmentos: tienes ' + fmt(state.fragments || 0) +
+          ' y cuesta ' + JF.craftCost(card) + '.') + '</p>';
+      if (card.edition !== 'dorada') {
+        html += '<div class="btn-row" style="justify-content:center">' +
+          '<button class="btn" type="button" id="craft-btn"' + (craft.ok ? '' : ' disabled') +
+          '>Fabricar · ' + JF.craftCost(card) + ' fragmentos</button></div>';
+      }
+    } else {
+      html += '<div class="btn-row" style="justify-content:center">' +
+        (equipped ? '<button class="btn" type="button" disabled>Equipada ✔</button>'
+                  : '<button class="btn" type="button" id="equip-btn">Equipar</button>') +
+        (level >= JF.MAX_LEVEL
+          ? '<button class="btn btn-ghost" type="button" disabled>Nivel máximo</button>'
+          : '<button class="btn btn-ghost" type="button" id="upgrade-btn"' + (up.ok ? '' : ' disabled') +
+            '>Mejorar (' + up.need + ' copia' + (up.need > 1 ? 's' : '') + ' + ' + up.cost + ' monedas)</button>') +
+        (owned.copies > 0
+          ? '<button class="btn btn-ghost" type="button" id="sell-btn">Vender copias (' +
+            owned.copies + ' × ' + JF.sellValue(card) + ' monedas y ' +
+            JF.FRAGMENTS_PER_COPY[card.rarity] + ' fragmentos)</button>' : '') +
+        '<button class="btn btn-ghost" type="button" id="fav-btn" aria-pressed="' +
+        (!!(state.favorites && state.favorites[id])) + '">' +
+        (state.favorites && state.favorites[id] ? 'Favorita' : 'Marcar favorita') + '</button>' +
+        '</div>' +
+        (up && !up.ok && up.reason === 'copies'
+          ? '<p class="muted small">Te faltan copias: salen en los sobres al repetir carta.</p>' : '') +
+        (up && !up.ok && up.reason === 'coins'
+          ? '<p class="muted small">Te faltan monedas: gana partidos y misiones.</p>' : '');
+    }
+    html += '<div class="btn-row" style="justify-content:center;margin-top:14px">' +
+      '<button class="btn btn-ghost" type="button" id="modal-close">Cerrar</button></div>';
+    showModal(html);
+    $('modal-close').addEventListener('click', closeModal);
+    var eq = $('equip-btn');
+    if (eq) eq.addEventListener('click', function () {
+      state.equipped[card.slot] = id; sfx.click(); buzz(15); save(); renderAll(); openCardDetail(id);
+      toast(card.name + ' equipada');
+    });
+    var upBtn = $('upgrade-btn');
+    if (upBtn) upBtn.addEventListener('click', function () {
+      var res = JF.upgradeCard(state, id);
+      if (res.ok) { sfx.rare(); buzz([20, 40, 60]); save(); renderAll(); openCardDetail(id); toast('¡Nivel ' + res.level + '!'); }
+    });
+    var fav = $('fav-btn');
+    if (fav) fav.addEventListener('click', function () {
+      JF.toggleFavorite(state, id); sfx.click(); save(); renderAll(); openCardDetail(id);
+    });
+    var sell = $('sell-btn');
+    if (sell) sell.addEventListener('click', function () {
+      var res = JF.sellCopies(state, id);
+      if (!res.ok) return;
+      sfx.pack(); save(); renderAll(); openCardDetail(id);
+      toast('+' + res.coins + ' monedas y +' + res.fragments + ' fragmentos');
+    });
+    var craftBtn = $('craft-btn');
+    if (craftBtn) craftBtn.addEventListener('click', function () {
+      var res = JF.craftCard(state, id);
+      if (!res.ok) return;
+      var freshAch = JF.checkAchievements(state);
+      sfx.rare(); buzz([25, 40, 60]); save(); renderAll(); openCardDetail(id);
+      toast(card.name + ' fabricada');
+      announceAchievements(freshAch);
+    });
+  }
+
+  function renderPacks() {
+    $('pack-list').innerHTML = JF.PACKS.map(function (pack) {
+      var vouchers = (state.packVouchers && state.packVouchers[pack.id]) || 0;
+      var odds = pack.odds.map(function (o, i) {
+        return o > 0 ? '<span style="color:' + JF.RARITIES[i].color + '">' + JF.RARITIES[i].name +
+          ' ' + (o * 100).toFixed(o < 0.01 ? 1 : 0) + '%</span>' : '';
+      }).filter(Boolean).join('<br>');
+      return '<div class="pack" style="--pc:' + pack.color + '">' +
+        '<span class="pack-icon" aria-hidden="true">' + icon('sobre') + '</span><h3>' + esc(pack.name) + '</h3>' +
+        '<div class="muted">' + pack.cards + ' cartas</div>' +
+        '<div class="odds">' + odds + '</div>' +
+        (vouchers
+          ? '<button type="button" class="btn btn-gold" data-voucher="' + pack.id + '">Usar vale (' + vouchers + ')</button>'
+          : '') +
+        '<button type="button" class="btn" data-pack="' + pack.id + '"' +
+        (state.coins < pack.cost ? ' disabled' : '') + '>Abrir · ' + fmt(pack.cost) + ' monedas</button></div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-voucher]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var pack = JF.PACKS.filter(function (p) { return p.id === btn.dataset.voucher; })[0];
+        if (!state.packVouchers[pack.id]) return;
+        state.packVouchers[pack.id] -= 1;
+        revealPack(pack);
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pack]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var pack = JF.PACKS.filter(function (p) { return p.id === btn.dataset.pack; })[0];
+        if (state.coins < pack.cost) return;
+        state.coins -= pack.cost;
+        revealPack(pack);
+      });
+    });
+  }
+  function revealPack(pack) {
+    var ids = JF.openPackWithPity(state, pack);
+    var results = JF.applyCards(state, ids);
+    state.packsOpened += 1;
+    bumpMission('packs', 1);
+    JF.recordPassActivity(state, 'packs', 1);
+    var freshAch = JF.checkAchievements(state);
+    save();
+    renderWallet();
+    sfx.pack();
+    var flipped = 0;
+    var html = '<div class="pack-stage" aria-hidden="true">' + icon('sobre') + '</div>' +
+      '<h2>' + esc(pack.name) + '</h2>' +
+      '<p class="muted" id="reveal-hint">Toca cada carta para revelarla…</p>' +
+      '<div class="reveal-grid">' +
+      results.map(function (r, i) {
+        var card = JF.CARD_BY_ID[r.id];
+        return '<button type="button" class="reveal-card" data-reveal="' + i +
+          '" aria-label="Revelar carta ' + (i + 1) + '">' +
+          '<span class="reveal-inner" style="display:block">' +
+          '<span class="reveal-face reveal-back">' + icon('marca') + '<small>JAVELIN<br>FORGE</small></span>' +
+          '<span class="reveal-face reveal-front" style="display:block">' +
+          cardHTML(card, { isNew: r.isNew, static: true }) + '</span>' +
+          '</span></button>';
+      }).join('') + '</div>' +
+      (freshAch.length
+        ? '<p class="ach-unlocked">Logro: ' +
+          freshAch.map(function (a) { return esc(a.name) + ' (+' + a.reward + ' monedas)'; }).join(' · ') + '</p>'
+        : '') +
+      '<p class="muted">Las repetidas se convierten en copias para mejorar o vender por fragmentos. Las Leyendas Doradas no salen en sobres: álbum de conjuntos y evento semanal.' +
+      (state.pityEpic > 0
+        ? ' Épica garantizada en ' + (JF.PITY_EPIC - state.pityEpic) + ' sobres como máximo.'
+        : '') + '</p>' +
+      '<div class="btn-row" style="justify-content:center">' +
+      '<button class="btn btn-ghost" type="button" id="reveal-all">Revelar todas</button>' +
+      '<button class="btn btn-big" type="button" id="modal-close" disabled>¡A equipar!</button></div>';
+    showModal(html);
+    function flip(el) {
+      if (el.classList.contains('flipped')) return;
+      el.classList.add('flipped');
+      flipped += 1;
+      var card = JF.CARD_BY_ID[results[Number(el.dataset.reveal)].id];
+      sfx.flip();
+      if (card.rarity >= 2) {
+        sfx.rare(); buzz(card.rarity >= 3 ? [30, 50, 30, 50, 90] : [25, 40, 60]);
+        var inner = el.querySelector('.game-card');
+        if (inner) inner.classList.add('foil');
+        if (card.rarity >= 3) confetti(card.rarity >= 4 ? 200 : 120);
+      }
+      if (flipped >= results.length) {
+        $('reveal-hint').textContent = '¡Sobre abierto!';
+        $('modal-close').disabled = false;
+        $('reveal-all').disabled = true;
+      }
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-reveal]'), function (el) {
+      el.addEventListener('click', function (e) {
+        /* Si ya está revelada, tocarla abre su ficha. */
+        if (el.classList.contains('flipped')) {
+          openCardDetail(results[Number(el.dataset.reveal)].id);
+        } else flip(el);
+        e.stopPropagation();
+      });
+    });
+    $('reveal-all').addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-reveal]'), function (el, i) {
+        setTimeout(function () { flip(el); }, i * 160);
+      });
+    });
+    $('modal-close').addEventListener('click', function () { closeModal(); renderAll(); });
+  }
+
+  function renderLeague() {
+    var div = JF.DIVISIONS[state.division];
+    $('league-icon').innerHTML = icon(div.icon);
+    $('league-icon').style.color = div.color;
+    $('league-name').textContent = div.name;
+    var nextAt = state.division < JF.DIVISIONS.length - 1
+      ? JF.trophiesForDivision(state.division + 1) : null;
+    var base = JF.trophiesForDivision(state.division);
+    if (nextAt) {
+      var pct = Math.min(100, (state.trophies - base) / (nextAt - base) * 100);
+      $('league-progress').style.width = pct + '%';
+      $('league-progress-text').textContent = state.trophies + ' trofeos · Te faltan ' +
+        (nextAt - state.trophies) + ' para ' + JF.DIVISIONS[state.division + 1].name + '.';
+    } else {
+      var prestige = JF.prestigeForTrophies(state.trophies);
+      var pBase = JF.trophiesForDivision(JF.DIVISIONS.length - 1) + prestige * JF.PRESTIGE_STEP;
+      $('league-progress').style.width =
+        Math.min(100, (state.trophies - pBase) / JF.PRESTIGE_STEP * 100) + '%';
+      $('league-progress-text').textContent = state.trophies + ' trofeos · Prestigio ' + prestige +
+        ' · Te faltan ' + (JF.nextPrestigeAt(state.trophies) - state.trophies) +
+        ' para el Prestigio ' + (prestige + 1) + ' (premio en monedas).';
+    }
+    $('division-list').innerHTML = JF.DIVISIONS.map(function (d, i) {
+      var cls = i === state.division ? ' current' : (i > state.division ? ' locked' : '');
+      return '<div class="division-row' + cls + '"><div><b><span style="color:' + d.color + '">' + icon(d.icon, 'ic-sm') + '</span>' + esc(d.name) + '</b>' +
+        '<div class="muted small">Rivales de ' + d.aiMin + '–' + d.aiMax + ' m · Premio ' +
+        d.reward + ' monedas · ' + d.trophies + ' trofeos</div></div>' +
+        '<b>' + (i === state.division ? 'Estás aquí' : i < state.division ? '✔ Superada' :
+          JF.trophiesForDivision(i) + ' trofeos') + '</b></div>';
+    }).join('');
+  }
+  function renderProfile() {
+    var ownedCount = Object.keys(state.owned).length;
+    var ps = JF.personalStats(state);
+    var items = [
+      ['Récord', fmtM(state.record)], ['Partidos', state.matches],
+      ['Victorias', state.wins + (state.matches ? ' (' + ps.winPct + '%)' : '')],
+      ['Lanzamientos', state.throws],
+      ['Faltas', state.fouls + (state.throws ? ' (' + ps.foulPct + '%)' : '')],
+      ['Cartas', ownedCount + ' / ' + JF.CARDS.length],
+      ['Fragmentos', fmt(state.fragments || 0)],
+      ['Estadios', JF.unlockedVenues(state).length + ' / ' + JF.VENUES.length],
+      ['Sobres abiertos', state.packsOpened], ['Mejor racha', state.bestStreak],
+      ['Racha diaria', (state.dailyStreak ? state.dailyStreak.count : 0) + ' días']
+    ];
+    $('profile-stats').innerHTML = '<div class="profile-grid">' + items.map(function (it) {
+      return '<div><small>' + it[0] + '</small><b>' + it[1] + '</b></div>';
+    }).join('') + '</div>';
+    renderAchievements();
+    renderHistory(ps);
+    renderTitles();
+    var hb = $('haptics-btn');
+    hb.textContent = state.haptics === false ? 'Vibración: no' : 'Vibración: sí';
+    hb.setAttribute('aria-pressed', state.haptics === false ? 'false' : 'true');
+  }
+  function renderAchievements() {
+    var done = JF.ACHIEVEMENTS.filter(function (a) { return state.achievements[a.id]; }).length;
+    $('achievements-summary').textContent = done + ' de ' + JF.ACHIEVEMENTS.length +
+      ' logros conseguidos. Cada uno paga monedas una sola vez.';
+    $('achievements').innerHTML = JF.ACHIEVEMENTS.map(function (a) {
+      var unlocked = !!state.achievements[a.id];
+      var value = JF.achievementValue(state, a);
+      var shown = a.metric === 'record' ? fmtM(Math.min(value, a.goal)) : Math.min(value, a.goal);
+      var goalShown = a.metric === 'record' ? a.goal + ' m' : a.goal;
+      return '<div class="achievement' + (unlocked ? ' unlocked' : '') + '">' +
+        '<span class="ach-icon" aria-hidden="true">' + icon(unlocked ? a.icon : 'candado') + '</span>' +
+        '<div><b>' + esc(a.name) + '</b><small>' + esc(a.desc) + '</small>' +
+        '<small class="ach-progress">' + (unlocked ? '✔ Conseguido · +' + a.reward + ' monedas'
+          : shown + ' / ' + goalShown + ' · Premio ' + a.reward + ' monedas') + '</small></div></div>';
+    }).join('');
+  }
+  function renderHistory(ps) {
+    var best = ps.bestThrows.length
+      ? '<p><b>Mejores tiros:</b> ' + ps.bestThrows.map(function (t) { return fmtM(t); }).join(' · ') + '</p>'
+      : '<p class="muted">Tus mejores tiros aparecerán aquí tras tu primer partido.</p>';
+    var modeRows = ps.modes.filter(function (m) { return m.matches > 0; }).map(function (m) {
+      return '<div class="history-row"><span>' + icon(m.icon, 'ic-sm') + esc(m.name) + '</span>' +
+        '<span class="muted">' + m.wins + '/' + m.matches + ' victorias (' + m.winPct + '%) · ' +
+        'mejor ' + fmtM(m.best) + ' · media ' + fmtM(m.avgBest) + '</span></div>';
+    }).join('');
+    $('personal-stats').innerHTML = best + modeRows;
+    var hist = state.history || [];
+    $('history').innerHTML = hist.length
+      ? '<h4>Últimos partidos</h4>' + hist.slice(0, 10).map(function (h) {
+          var mode = JF.modeById(h.modeId);
+          var icon = h.result === 'win' ? 'Victoria' : h.result === 'draw' ? 'Empate' : 'Derrota';
+          return '<div class="history-row"><span>' + icon + ' contra ' + esc(h.rival) +
+            ' <small class="muted">' + esc(h.day) + '</small></span>' +
+            '<b>' + fmtM(h.you) + ' – ' + fmtM(h.them) + '</b></div>';
+        }).join('')
+      : '<p class="muted small">Aún no hay partidos en el historial (empieza a contar desde ahora).</p>';
+  }
+  function renderTitles() {
+    var owned = JF.TITLES.filter(function (t) { return state.titles && state.titles[t.id]; });
+    $('title-text').textContent = owned.length
+      ? 'Título actual: ' + (state.equippedTitle ? JF.TITLE_BY_ID[state.equippedTitle].name : 'ninguno') +
+        '. Se enseña junto a tu liga.'
+      : 'Los títulos se ganan en el pase de temporada.';
+    $('title-list').innerHTML = owned.map(function (t) {
+      var active = state.equippedTitle === t.id;
+      return '<button type="button" class="btn ' + (active ? '' : 'btn-ghost') +
+        ' small-btn" data-title="' + t.id + '">' + esc(t.name) + (active ? ' · en uso' : '') + '</button>';
+    }).join('') + (owned.length
+      ? '<button type="button" class="btn btn-ghost small-btn" data-title="">Sin título</button>' : '');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-title]'), function (btn) {
+      btn.addEventListener('click', function () {
+        state.equippedTitle = btn.dataset.title;
+        sfx.click(); save(); renderAll();
+      });
+    });
+  }
+  function renderAll() {
+    renderWallet(); renderHome(); renderCards(); renderPacks(); renderPass();
+    renderLeague(); renderProfile();
+  }
+
+  /* ---------- Modal ---------- */
+  var lastFocused = null;
+  function showModal(html) {
+    lastFocused = document.activeElement;
+    $('modal-box').innerHTML = html;
+    $('modal').classList.remove('hidden');
+    var first = $('modal-box').querySelector('button:not([disabled]), [href], input');
+    if (first) first.focus();
+  }
+  function closeModal() {
+    $('modal').classList.add('hidden');
+    if (lastFocused && lastFocused.focus) lastFocused.focus();
+  }
+  $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('modal').classList.contains('hidden')) closeModal();
+  });
+
+  /* ---------- Partido ---------- */
+  var match = null;
+  var rafId = null;
+  function newWind() {
+    return JF.venueWind(match ? match.venue : JF.currentVenue(state),
+      match ? match.modeId : 'liga');
+  }
+  function windText(w) {
+    if (Math.abs(w) < 0.4) return 'Calma';
+    return (w > 0 ? 'A favor ' : 'En contra ') + Math.abs(w).toFixed(1).replace('.', ',') + ' m/s';
+  }
+  function startMatch(daily, isEvent) {
+    var ev = isEvent ? JF.weeklyEvent(new Date(), state.division) : null;
+    var mode = JF.modeById(ev ? ev.modeId : selectedMode);
+    var venue = JF.currentVenue(state);
+    match = {
+      rival: rival, round: 0, you: [], rivalThrows: [], venue: venue,
+      phase: 'power', power: 0, angle: 36, stability: 1,
+      wind: JF.venueWind(venue, mode.id), charging: false, chargeDir: 1, needle: 0, needleDir: 1,
+      animating: false, finished: false,
+      modeId: mode.id, mode: mode, throwsTotal: mode.throws,
+      target: mode.id === 'diana'
+        ? (daily && daily.target ? daily.target : JF.dianaTarget(state.division)) : null,
+      daily: daily || null, event: ev, bestResult: null, excitement: 0.25,
+      prestigeBefore: JF.prestigeForTrophies(state.trophies)
+    };
+    $('match').classList.remove('hidden');
+    document.body.classList.add('match-open');
+    $('score-rival-name').textContent = rival.name;
+    updateScore();
+    setPhase('power');
+    drawMatchScene(null, 0);
+    sfx.click();
+  }
+  function bestOf(arr) {
+    var valid = arr.filter(function (t) { return !t.foul; }).map(function (t) { return t.distance; });
+    return valid.length ? Math.max.apply(null, valid) : 0;
+  }
+  function updateScore() {
+    $('score-you').textContent = fmtM(bestOf(match.you));
+    $('score-rival').textContent = fmtM(bestOf(match.rivalThrows));
+    $('throws-you').textContent = match.you.map(function (t) {
+      return t.foul ? '✖' : t.distance.toFixed(1).replace('.', ',');
+    }).join(' · ');
+    $('throws-rival').textContent = match.rivalThrows.map(function (t) {
+      return t.foul ? '✖' : t.distance.toFixed(1).replace('.', ',');
+    }).join(' · ');
+    $('match-round').textContent = match.round < match.throwsTotal
+      ? 'Lanzamiento ' +
+        (match.round + 1) + ' de ' + match.throwsTotal +
+        (match.target ? ' · ' + String(match.target).replace('.', ',') + ' m' : '')
+      : 'Resultado';
+    $('wind-label').textContent = windText(match.wind);
+  }
+  function setPhase(phase) {
+    match.phase = phase;
+    match.needle = phase === 'angle' ? 0 : 0;
+    match.needleDir = 1;
+    var btn = $('throw-btn'), zone = $('meter-zone');
+    $('meter-fill').style.width = '0%';
+    if (phase === 'power') {
+      $('meter-title').textContent = '1 · Potencia — mantén y suelta en verde';
+      $('meter-value').textContent = '';
+      zone.style.left = '72%'; zone.style.width = '20%';
+      btn.textContent = 'Mantén para cargar';
+      $('match-message').textContent = match.venue.name + '. ' + (match.target
+        ? 'Objetivo: ' + String(match.target).replace('.', ',') + ' m (pasarte penaliza doble). '
+        : '') + 'Viento: ' + windText(match.wind);
+    } else if (phase === 'angle') {
+      $('meter-title').textContent = '2 · Ángulo — toca para fijar (ideal 36–40°)';
+      zone.style.left = ((36 - 20) / 32 * 100) + '%'; zone.style.width = (4 / 32 * 100) + '%';
+      btn.textContent = '¡Fijar ángulo!';
+    } else if (phase === 'stability') {
+      $('meter-title').textContent = '3 · Suelta — toca en el centro';
+      $('meter-value').textContent = '';
+      zone.style.left = '44%'; zone.style.width = '12%';
+      btn.textContent = '¡Soltar!';
+    }
+    btn.disabled = false;
+    startNeedle();
+  }
+  function startNeedle() {
+    cancelAnimationFrame(rafId);
+    var last = performance.now();
+    function step(now) {
+      if (!match || match.finished) return;
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (match.phase === 'power' && match.charging) {
+        match.power += match.chargeDir * dt * 0.85;
+        if (match.power >= 1) { match.power = 1; match.chargeDir = -1; }
+        if (match.power <= 0) { match.power = 0; match.chargeDir = 1; }
+        $('meter-fill').style.width = (match.power * 100) + '%';
+        $('meter-needle').style.left = (match.power * 100) + '%';
+        $('meter-value').textContent = Math.round(match.power * 100) + '%';
+        if (Math.floor(now / 210) !== match._stepTick) {
+          match._stepTick = Math.floor(now / 210); sfx.steps();
+        }
+        drawMatchScene(null, now / 1000);
+      } else if (match.phase === 'angle' || match.phase === 'stability') {
+        var speed = match.phase === 'angle' ? 0.75 : 1.05;
+        match.needle += match.needleDir * dt * speed;
+        if (match.needle >= 1) { match.needle = 1; match.needleDir = -1; }
+        if (match.needle <= 0) { match.needle = 0; match.needleDir = 1; }
+        $('meter-needle').style.left = (match.needle * 100) + '%';
+        $('meter-fill').style.width = (match.needle * 100) + '%';
+        if (match.phase === 'angle') {
+          $('meter-value').textContent = Math.round(20 + match.needle * 32) + '°';
+        }
+      }
+      rafId = requestAnimationFrame(step);
+    }
+    rafId = requestAnimationFrame(step);
+  }
+  function pressDown(e) {
+    if (!match || match.animating || match.finished) return;
+    e.preventDefault();
+    if (match.phase === 'power' && !match.charging) {
+      match.charging = true; match.power = 0; match.chargeDir = 1;
+      sfx.charge();
+    }
+  }
+  function pressUp(e) {
+    if (!match || match.animating || match.finished) return;
+    e.preventDefault();
+    if (match.phase === 'power' && match.charging) {
+      match.charging = false;
+      setPhase('angle');
+    } else if (match.phase === 'angle') {
+      match.angle = 20 + match.needle * 32;
+      setPhase('stability');
+    } else if (match.phase === 'stability') {
+      match.stability = 1 - Math.abs(match.needle - 0.5) * 2;
+      doThrow();
+    }
+  }
+  function doThrow() {
+    match.animating = true;
+    $('throw-btn').disabled = true;
+    cancelAnimationFrame(rafId);
+    var stats = JF.teamStats(state);
+    /* Falta de línea: cargar de más con poco control la arriesga. */
+    var foulRisk = match.power > 0.92
+      ? (match.power - 0.92) * 6 * (1 - Math.min(0.8, stats.control / 180)) *
+        (match.venue ? match.venue.foulMult : 1) : 0;
+    var foulLine = Math.random() < foulRisk;
+    var result = JF.simulateThrow({
+      power: match.power, angle: match.angle, stability: match.stability,
+      wind: match.wind, stats: stats, foulLine: foulLine
+    });
+    sfx.throwIt(); buzz(18);
+    animateFlight(result, function () {
+      match.you.push(result);
+      if (!result.foul && (!match.bestResult || result.distance > match.bestResult.distance)) {
+        match.bestResult = result;
+      }
+      match.excitement = result.foul ? 0.1 : Math.min(1, result.distance / 80);
+      state.throws += 1; bumpMission('throws', 1);
+      if (result.foul) {
+        state.fouls += 1; sfx.foul(); buzz([80, 40, 80]);
+        $('match-message').textContent = result.foul === 'linea'
+          ? '✖ ¡Falta! Has pisado la línea.' : '✖ ¡Falta! La jabalina cayó de cola.';
+      } else {
+        sfx.land();
+        var isRecord = result.distance > state.record && state.record > 0;
+        if (result.distance > state.record) state.record = result.distance;
+        sfx.cheer(result.distance >= 65 || isRecord);
+        if (isRecord) { confetti(160); buzz([30, 50, 30, 50, 90]); }
+        else buzz(25);
+        if (result.distance > 55) { bumpMission('big55', 1); JF.recordPassActivity(state, 'big55', 1); }
+        if (result.distance > 65) bumpMission('big65', 1);
+        $('match-message').textContent = JF.throwGrade(result.distance) + ' ' + fmtM(result.distance);
+      }
+      save(); updateScore();
+      setTimeout(rivalTurn, 1100);
+    });
+  }
+  function rivalTurn() {
+    if (!match || match.finished) return;
+    $('match-message').textContent = match.rival.name + ' lanza…';
+    drawMatchScene(null, performance.now() / 1000, 'rival');
+    setTimeout(function () {
+      var t = JF.aiThrow(match.rival, null, match.round);
+      if (match.modeId === 'diana' && !t.foul) {
+        /* En diana el rival ajusta hacia el objetivo según su nivel. */
+        t.distance = Math.round((t.distance * 0.45 + match.target * 0.55 +
+          (Math.random() - 0.5) * 6) * 100) / 100;
+      }
+      match.rivalThrows.push(t);
+      if (t.foul) { sfx.foul(); $('match-message').textContent = '✖ ' + match.rival.name + ' hace falta.'; }
+      else { sfx.land(); $('match-message').textContent = match.rival.name + ': ' + fmtM(t.distance); }
+      match.round += 1;
+      match.animating = false;
+      updateScore();
+      setTimeout(function () {
+        if (match.round >= match.throwsTotal) finishMatch();
+        else { match.wind = newWind(); updateScore(); setPhase('power'); drawMatchScene(null, 0); }
+      }, 1100);
+    }, 900);
+  }
+  function finishMatch() {
+    match.finished = true;
+    cancelAnimationFrame(rafId);
+    var you = bestOf(match.you), them = bestOf(match.rivalThrows);
+    var youScore = you, themScore = them;
+    if (match.modeId === 'diana') {
+      youScore = Math.max.apply(null, match.you.map(function (t) {
+        return JF.dianaScore(t.foul ? 0 : t.distance, match.target);
+      }));
+      themScore = Math.max.apply(null, match.rivalThrows.map(function (t) {
+        return JF.dianaScore(t.foul ? 0 : t.distance, match.target);
+      }));
+    }
+    var div = JF.DIVISIONS[state.division];
+    var venueMult = match.venue ? match.venue.rewardMult : 1;
+    state.matches += 1;
+    JF.recordPassActivity(state, 'matches', 1);
+    var clean = match.you.every(function (t) { return !t.foul; });
+    if (clean) bumpMission('clean', 1);
+    var title, body, coins, trophies = 0;
+    var eventMult = match.event ? match.event.rewardMult : 1;
+    if (youScore > themScore) {
+      coins = Math.round(div.reward * match.mode.rewardMult * eventMult * venueMult); trophies = div.trophies;
+      state.wins += 1; bumpMission('wins', 1);
+      state.streak += 1; state.bestStreak = Math.max(state.bestStreak, state.streak);
+      title = 'Victoria';
+      body = match.modeId === 'diana'
+        ? 'Objetivo <b>' + String(match.target).replace('.', ',') + ' m</b>: tu tiro más cercano fue <b>' +
+          fmtM(match.you.reduce(function (a, t) {
+            return JF.dianaScore(t.foul ? 0 : t.distance, match.target) >
+              JF.dianaScore(a.foul ? 0 : a.distance, match.target) ? t : a;
+          }).distance) + '</b> y el de ' + esc(match.rival.name) + ' se pasó o se quedó más lejos.'
+        : 'Tu mejor tiro: <b>' + fmtM(you) + '</b> contra ' + fmtM(them) + ' de ' + esc(match.rival.name) + '.';
+      sfx.win();
+    } else if (youScore === themScore) {
+      coins = Math.round(div.reward * match.mode.rewardMult * eventMult * venueMult / 2);
+      title = 'Empate';
+      body = 'Los dos en <b>' + fmtM(you) + '</b>. ¡Qué igualdad!';
+    } else {
+      coins = Math.round(div.reward * match.mode.rewardMult * eventMult * venueMult * 0.3);
+      state.streak = 0;
+      title = 'Derrota';
+      body = esc(match.rival.name) + ' gana con <b>' + fmtM(them) + '</b> contra tu ' + fmtM(you) +
+        '. Mejora tus cartas y vuelve a por él.';
+      sfx.foul();
+    }
+    if (youScore > themScore) {
+      JF.recordPassActivity(state, 'wins', 1);
+      if (match.venue) {
+        if (!state.venueWins) state.venueWins = {};
+        state.venueWins[match.venue.id] = (state.venueWins[match.venue.id] || 0) + 1;
+      }
+      state.modeWins[match.modeId] = (state.modeWins[match.modeId] || 0) + 1;
+      if (match.daily && state.dailyDoneDay !== JF.dayKey()) {
+        state.dailyDoneDay = JF.dayKey();
+        coins += match.daily.bonus;
+        body += '<br><br><b>¡Reto del día completado!</b> +' + match.daily.bonus + ' monedas extra.';
+      }
+    }
+    if (match.event) {
+      JF.recordEventResult(state, youScore > themScore);
+      if (youScore > themScore) JF.recordPassActivity(state, 'eventWins', 1);
+      var esNow = JF.ensureEventState(state);
+      body += '<br><br><b>' + esc(match.event.name) + ':</b> ' +
+        Math.min(esNow.wins, match.event.goalWins) + '/' + match.event.goalWins +
+        ' victorias esta semana' + (youScore > themScore ? ' (premio +50 % incluido).' : '.');
+      var evReward = JF.claimEventReward(state, state.division);
+      if (evReward.ok) {
+        body += '<br><b>¡Premio del evento!</b> +' + fmt(evReward.coins) + ' monedas' +
+          (evReward.legendId ? ' y <b>' + esc(JF.CARD_BY_ID[evReward.legendId].name) + '</b>' : '') + '.';
+        setTimeout(function () { confetti(220); sfx.rare(); }, 350);
+      }
+    }
+    state.coins += coins;
+    JF.recordMatch(state, {
+      day: JF.dayKey(), modeId: match.modeId, rival: match.rival.name,
+      venueId: match.venue ? match.venue.id : 'barrio',
+      you: you, them: them,
+      result: youScore > themScore ? 'win' : youScore === themScore ? 'draw' : 'loss',
+      throws: match.you.map(function (t) { return t.foul ? 0 : t.distance; })
+    });
+    var oldDivision = state.division;
+    state.trophies = Math.max(0, state.trophies + trophies - (youScore < themScore ? 3 : 0));
+    state.division = JF.divisionForTrophies(state.trophies);
+    var promoted = state.division > oldDivision;
+    if (promoted) {
+      var bonus = 300 + state.division * 150;
+      state.coins += bonus;
+      body += '<br><br><b>Ascenso a ' + esc(JF.DIVISIONS[state.division].name) + '.</b> Bonus de ' + bonus + ' monedas.';
+      var newVenue = JF.VENUES.filter(function (v) {
+        return v.unlockDivision === state.division;
+      })[0];
+      if (newVenue) {
+        body += '<br>Nuevo estadio desbloqueado: <b>' + esc(newVenue.name) + '</b>.';
+      }
+    }
+    var prestigeNow = JF.prestigeForTrophies(state.trophies);
+    if (prestigeNow > (match.prestigeBefore || 0)) {
+      var prestigeBonus = 2000 + prestigeNow * 500;
+      state.coins += prestigeBonus;
+      body += '<br><br><b>Prestigio ' + prestigeNow + '.</b> Bonus de ' + fmt(prestigeBonus) + ' monedas.';
+    }
+    var passClaimableNow = JF.passClaimable(state);
+    if (passClaimableNow) {
+      body += '<br><br>Tienes ' + passClaimableNow + ' recompensa' +
+        (passClaimableNow > 1 ? 's' : '') + ' del pase por cobrar.';
+    }
+    var freshAch = JF.checkAchievements(state);
+    if (freshAch.length) {
+      body += '<br><br><b>Logro' + (freshAch.length > 1 ? 's' : '') + ':</b> ' +
+        freshAch.map(function (a) { return esc(a.name) + ' (+' + a.reward + ' monedas)'; }).join(' · ');
+    }
+    if (youScore > themScore) buzz([30, 50, 30, 50, 90]);
+    save();
+    rival = JF.makeRival(state.division);
+    showModal('<h2>' + title + '</h2><p>' + body + '</p>' +
+      '<p>Recompensa: <b>+' + coins + ' monedas</b>' + (trophies ? ' · <b>+' + trophies + ' trofeos</b>' : '') + '</p>' +
+      '<div class="btn-row" style="justify-content:center">' +
+      '<button class="btn btn-big" type="button" id="again-btn">Otro partido</button>' +
+      (match.bestResult && !match.bestResult.foul
+        ? '<button class="btn btn-ghost" type="button" id="replay-btn">Repetición</button>' : '') +
+      '<button class="btn btn-ghost" type="button" id="home-btn">Inicio</button></div>');
+    if (youScore > themScore) confetti(promoted ? 220 : 130);
+    var wasEvent = !!match.event;
+    $('again-btn').addEventListener('click', function () {
+      closeModal(); dailyMode = false; startMatch(null, wasEvent);
+    });
+    var replayBtn = $('replay-btn');
+    if (replayBtn) replayBtn.addEventListener('click', function () {
+      closeModal();
+      $('match-message').textContent = 'Repetición a cámara lenta: ' + fmtM(match.bestResult.distance);
+      animateFlight(match.bestResult, function () {
+        $('match-message').textContent = JF.throwGrade(match.bestResult.distance) +
+          ' ' + fmtM(match.bestResult.distance);
+        setTimeout(function () { $('match').classList.add('hidden'); document.body.classList.remove('match-open'); renderAll(); }, 900);
+      }, 2.1);
+    });
+    $('home-btn').addEventListener('click', function () {
+      closeModal(); $('match').classList.add('hidden'); document.body.classList.remove('match-open'); renderAll();
+    });
+    renderAll();
+  }
+  function drawMatchScene(flight, t, who) {
+    var c = $('match-canvas'), ctx = c.getContext('2d');
+    var camX = -6, scale = 9;
+    if (flight && flight.x > 18) { camX = flight.x - 18; }
+    if (flight && flight.landed) { scale = 12.5; camX = flight.x - 34; }
+    var groundY = drawStadium(ctx, c.width, c.height, camX, scale, t || 0,
+      match ? match.excitement : 0.25, match ? match.venue : JF.currentVenue(state));
+    /* marca objetivo en modo diana */
+    if (match && match.target) {
+      var tx = (match.target - camX) * scale + 90;
+      if (tx > -30 && tx < c.width + 30) {
+        ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(tx, groundY - 46); ctx.lineTo(tx, groundY + 8); ctx.stroke();
+        ctx.fillStyle = '#ffd24a';
+        ctx.beginPath();
+        ctx.moveTo(tx, groundY - 46); ctx.lineTo(tx + 30, groundY - 36); ctx.lineTo(tx, groundY - 26);
+        ctx.closePath(); ctx.fill();
+        ctx.font = '900 16px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText(String(match.target).replace('.', ',') + ' m', tx, groundY - 56);
+      }
+    }
+    /* carrera de aproximación mientras cargas potencia */
+    var runProgress = 0;
+    if (match && match.charging) runProgress = Math.min(1, match.power * 1.15);
+    var athleteX = (0 - camX) * scale + 40 - (1 - runProgress) * (match && match.charging ? 150 : 0);
+    var pose = flight ? 'watch' : (match && match.charging ? 'run' : 'throw');
+    if (match && match.excitement > 0.85 && flight && flight.landed) pose = 'celebrate';
+    if (athleteX > -80) drawAthlete(ctx, athleteX, groundY, pose, t || 0);
+    if (flight) {
+      var jx = (flight.x - camX) * scale + 90;
+      var jy = groundY - flight.y * scale * 0.62;
+      /* estela */
+      if (flight.trail) {
+        flight.trail.forEach(function (tp, i) {
+          ctx.fillStyle = 'rgba(255,210,74,' + (0.05 + i / flight.trail.length * 0.3) + ')';
+          ctx.beginPath();
+          ctx.arc((tp.x - camX) * scale + 90, groundY - tp.y * scale * 0.62,
+            2 + i / flight.trail.length * 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+      drawJavelin(ctx, jx, jy, flight.angle, 86, JF.equippedRarity(state));
+      /* distancia en vivo */
+      ctx.fillStyle = 'rgba(11,16,38,.75)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(c.width / 2 - 86, 14, 172, 44, 14);
+      else ctx.rect(c.width / 2 - 86, 14, 172, 44);
+      ctx.fill();
+      ctx.fillStyle = '#ffd24a'; ctx.font = '900 27px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(flight.x.toFixed(1).replace('.', ',') + ' m', c.width / 2, 46);
+      if (flight.landed) {
+        ctx.fillStyle = 'rgba(90,60,30,.85)';
+        ctx.beginPath(); ctx.ellipse(jx + 30, groundY + 4, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
+        /* tierra que salta */
+        for (var d = 0; d < 12; d++) {
+          ctx.fillStyle = 'rgba(120,84,40,' + (0.9 - d * 0.06) + ')';
+          ctx.beginPath();
+          ctx.arc(jx + 26 + Math.sin(d * 2.4) * 26, groundY - Math.abs(Math.cos(d * 1.7)) * 22,
+            3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (who !== 'rival') {
+      drawJavelin(ctx, athleteX + 42, groundY - 104, 0.62, 96, JF.equippedRarity(state));
+    }
+    /* bandera de viento ondeando */
+    if (match) {
+      var w = match.wind, dir = w >= 0 ? 1 : -1, len = 14 + Math.abs(w) * 9;
+      var fx = 34, fy = 58;
+      ctx.strokeStyle = '#f2f5ff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(fx, fy - 26); ctx.lineTo(fx, fy + 16); ctx.stroke();
+      ctx.fillStyle = Math.abs(w) < 0.4 ? '#a7b4d8' : (w > 0 ? '#3ddc97' : '#ff5d73');
+      var wave = Math.sin((t || 0) * 9) * 4 * Math.min(1, Math.abs(w) / 3);
+      ctx.beginPath();
+      ctx.moveTo(fx, fy - 26);
+      ctx.quadraticCurveTo(fx + dir * len * 0.6, fy - 24 + wave, fx + dir * len, fy - 16 + wave);
+      ctx.quadraticCurveTo(fx + dir * len * 0.6, fy - 10 + wave, fx, fy - 8);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.95)';
+      ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'left';
+      ctx.fillText(windText(match.wind), 16, 30);
+    }
+  }
+  function animateFlight(result, done, slowFactor) {
+    var pts = result.points;
+    if (reducedMotion.matches) {
+      var lastPt = pts[pts.length - 1];
+      drawMatchScene({ x: lastPt.x, y: lastPt.y, angle: -0.6, landed: true, trail: [] }, 0);
+      setTimeout(done, 250);
+      return;
+    }
+    var start = performance.now();
+    var duration = Math.max(900, result.flightTime * 620) * (slowFactor || 1);
+    function frame(now) {
+      var p = Math.min(1, (now - start) / duration);
+      var idx = Math.min(pts.length - 1, Math.floor(p * pts.length));
+      var pt = pts[idx];
+      var next = pts[Math.min(pts.length - 1, idx + 1)];
+      var angle = Math.atan2((next.y - pt.y), Math.max(0.01, next.x - pt.x));
+      drawMatchScene({
+        x: pt.x, y: pt.y, angle: angle, landed: p >= 1,
+        trail: pts.slice(Math.max(0, idx - 16), idx)
+      }, now / 1000);
+      if (p < 1) requestAnimationFrame(frame);
+      else setTimeout(done, 350);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function showHelp() {
+    showModal('<h2>Cómo se juega</h2>' +
+      '<ol class="howto" style="text-align:left">' +
+      '<li><b>Potencia:</b> mantén pulsado y suelta en la zona verde. Pasarte del 92% arriesga falta por pisar la línea; el control de tus cartas reduce ese riesgo.</li>' +
+      '<li><b>Ángulo:</b> toca para fijar la aguja; lo ideal ronda 36–40°.</li>' +
+      '<li><b>Suelta:</b> toca en el centro para una suelta limpia. Mira el viento antes: a favor empuja, en contra frena, y si la jabalina cae de cola es falta.</li>' +
+      '<li><b>Equipo:</b> una carta por parte (punta, asta, encordado, cola, botas, guante y zapatillas). Las botas bloquean al final de la carrera; las zapatillas mandan en la aproximación. Las copias repetidas suben el nivel hasta 10 o se venden por fragmentos para fabricar la carta que te falta.</li>' +
+      '<li><b>Partido:</b> gana el mejor de 3 tiros. Modos Diana, Viento extremo y Final a un tiro pagan más; cada día hay reto diario, misiones, sobre gratis y premio por racha de entrada.</li>' +
+      '<li><b>Sobres y logros:</b> todo se gana jugando, sin dinero real. La piedad garantiza épica tras 12 sobres sin ella, y los logros de Perfil pagan monedas una vez.</li>' +
+      '<li><b>Conjuntos y evento:</b> 112 cartas en 6 conjuntos; equipar 2+ piezas del mismo da sinergia (hasta +10 %). Completa conjuntos en el álbum o gana 3 partidos del evento semanal para conseguir las Leyendas Doradas, que no salen en sobres.</li>' +
+      '<li><b>Estadios y pase:</b> hay 7 estadios que se desbloquean por liga o récord, cada uno con su viento y premio. El pase de temporada cambia cada mes: 30 niveles por jugar, premium solo con monedas del juego.</li>' +
+      '</ol>' +
+      '<button class="btn btn-big" type="button" id="help-ok">¡Entendido!</button>');
+    $('help-ok').addEventListener('click', closeModal);
+  }
+
+  /* ---------- Navegación e inicio ---------- */
+  function showView(view) {
+    ['home', 'cards', 'packs', 'pass', 'league', 'profile'].forEach(function (v) {
+      $('view-' + v).classList.toggle('hidden', v !== view);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.nav-btn'), function (btn) {
+      btn.classList.toggle('active', btn.dataset.view === view);
+    });
+    try { localStorage.setItem('javelinforge_nav_v2', view); } catch (e) { /* ok */ }
+    window.scrollTo({ top: 0 });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.nav-btn'), function (btn) {
+    btn.addEventListener('click', function () { sfx.click(); showView(btn.dataset.view); renderAll(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-goto]'), function (btn) {
+    btn.addEventListener('click', function () { showView(btn.dataset.goto); renderAll(); });
+  });
+  $('play-btn').addEventListener('click', function () { dailyMode = false; eventMode = false; startMatch(); });
+  $('event-btn').addEventListener('click', function () {
+    dailyMode = false; eventMode = true; startMatch(null, true);
+  });
+  /* Filtros de la colección */
+  (function initCardTools() {
+    var sel = $('set-filter');
+    JF.SETS.forEach(function (x) {
+      var opt = document.createElement('option');
+      opt.value = x.id; opt.textContent = x.name;
+      sel.appendChild(opt);
+    });
+    $('card-search').addEventListener('input', function (e) {
+      cardSearch = e.target.value; renderCards();
+    });
+    $('rarity-filter').addEventListener('change', function (e) {
+      rarityFilter = e.target.value; sfx.click(); renderCards();
+    });
+    sel.addEventListener('change', function (e) {
+      setFilter = e.target.value; sfx.click(); renderCards();
+    });
+    $('only-new-btn').addEventListener('click', function () {
+      onlyNew = !onlyNew;
+      this.setAttribute('aria-pressed', String(onlyNew));
+      this.classList.toggle('active', onlyNew); sfx.click(); renderCards();
+    });
+    $('only-fav-btn').addEventListener('click', function () {
+      onlyFav = !onlyFav;
+      this.setAttribute('aria-pressed', String(onlyFav));
+      this.classList.toggle('active', onlyFav); sfx.click(); renderCards();
+    });
+  })();
+  $('pass-claim-all').addEventListener('click', function () {
+    var texts = JF.claimAllPassRewards(state);
+    if (!texts.length) return;
+    sfx.win(); buzz([30, 50, 30]); save(); renderAll();
+    toast(texts.length + ' recompensas cobradas');
+  });
+  $('pass-premium-btn').addEventListener('click', function () {
+    var r = JF.buyPremiumPass(state);
+    if (!r.ok) { toast('Te faltan monedas para el premium'); return; }
+    sfx.win(); buzz([30, 50, 90]); save(); renderAll();
+    toast('Premium activado: cobra también las recompensas premium ya ganadas');
+  });
+  $('daily-btn').addEventListener('click', function () {
+    var daily = JF.dailyChallenge(JF.dayKey(), state.division);
+    selectedMode = daily.modeId; dailyMode = true;
+    startMatch(daily);
+  });
+  $('quit-match').addEventListener('click', function () {
+    if (match) match.finished = true;
+    cancelAnimationFrame(rafId);
+    $('match').classList.add('hidden'); document.body.classList.remove('match-open');
+    rival = JF.makeRival(state.division);
+    renderAll();
+  });
+  var throwBtn = $('throw-btn');
+  throwBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  throwBtn.addEventListener('pointerdown', function (e) {
+    try { throwBtn.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+    pressDown(e);
+  });
+  throwBtn.addEventListener('pointerup', pressUp);
+  throwBtn.addEventListener('pointercancel', function () {
+    if (match && match.phase === 'power') match.charging = false;
+  });
+  document.addEventListener('keydown', function (e) {
+    if ($('match').classList.contains('hidden')) return;
+    if (e.code === 'Space' && !e.repeat) { e.preventDefault(); pressDown(e); }
+  });
+  document.addEventListener('keyup', function (e) {
+    if ($('match').classList.contains('hidden')) return;
+    if (e.code === 'Space') { e.preventDefault(); pressUp(e); }
+  });
+  $('sound-btn').addEventListener('click', function () {
+    state.sound = !state.sound; save(); renderWallet();
+    if (state.sound) sfx.click();
+  });
+  $('auto-equip-btn').addEventListener('click', function () {
+    var before = JF.teamStats(state).total;
+    var changed = JF.autoEquip(state);
+    var after = JF.teamStats(state).total;
+    sfx.click(); buzz(20); save(); renderAll();
+    toast(changed.length
+      ? 'Equipo optimizado: ' + changed.length + ' cambio' + (changed.length > 1 ? 's' : '') +
+        ' · Potencia ' + before + ' → ' + after
+      : 'Ya llevas tu mejor equipo (potencia ' + after + ')');
+  });
+  $('help-btn').addEventListener('click', function () { sfx.click(); showHelp(); });
+  $('help-btn-2').addEventListener('click', function () { sfx.click(); showHelp(); });
+  $('haptics-btn').addEventListener('click', function () {
+    state.haptics = state.haptics === false;
+    save(); renderProfile();
+    if (state.haptics) buzz(30);
+    toast(state.haptics ? 'Vibración activada' : 'Vibración desactivada');
+  });
+  $('free-pack-btn').addEventListener('click', function () {
+    if (state.lastPackDay === JF.dayKey()) return;
+    state.lastPackDay = JF.dayKey();
+    revealPack(JF.PACKS[0]);
+    renderHome();
+  });
+
+  /* Copia de seguridad */
+  $('export-btn').addEventListener('click', function () {
+    var blob = new Blob([JF.exportBackup(state)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'javelin-forge-copia.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    toast('Copia exportada');
+  });
+  $('import-file').addEventListener('change', function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    file.text().then(function (text) {
+      var res = JF.importBackup(text);
+      if (!res.ok) { toast(res.error); return; }
+      showModal('<h2>Importar copia</h2><p>Esto sustituye tu progreso actual por el de la copia. ¿Seguro?</p>' +
+        '<div class="btn-row" style="justify-content:center">' +
+        '<button class="btn" type="button" id="import-yes">Sí, importar</button>' +
+        '<button class="btn btn-ghost" type="button" id="modal-close">Cancelar</button></div>');
+      $('modal-close').addEventListener('click', closeModal);
+      $('import-yes').addEventListener('click', function () {
+        state = res.state; save();
+        rival = JF.makeRival(state.division);
+        closeModal(); renderAll(); toast('Copia importada ✔');
+      });
+    });
+    e.target.value = '';
+  });
+  $('reset-btn').addEventListener('click', function () {
+    showModal('<h2>Reiniciar progreso</h2><p>Perderás cartas, monedas, trofeos y récord. ¿Seguro?</p>' +
+      '<div class="btn-row" style="justify-content:center">' +
+      '<button class="btn btn-danger" type="button" id="reset-yes">Sí, reiniciar</button>' +
+      '<button class="btn btn-ghost" type="button" id="modal-close">Cancelar</button></div>');
+    $('modal-close').addEventListener('click', closeModal);
+    $('reset-yes').addEventListener('click', function () {
+      state = JF.defaultState(); save();
+      rival = JF.makeRival(state.division);
+      closeModal(); renderAll(); toast('Progreso reiniciado');
+    });
+  });
+
+  /* Instalación como app */
+  var installPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); installPrompt = e;
+  });
+  function refreshInstall() {
+    var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    var btn = $('install-btn'), hint = $('install-hint');
+    if (standalone) {
+      btn.textContent = 'App instalada'; btn.disabled = true;
+      hint.textContent = 'Ya juegas como app, a pantalla completa.';
+    } else if (location.protocol === 'file:') {
+      btn.disabled = true;
+      hint.textContent = 'Desde el ZIP no se puede instalar: abre el enlace web del juego.';
+    } else {
+      hint.textContent = 'Si el botón no abre el instalador, usa el menú del navegador → «Instalar app» (no «Añadir a pantalla de inicio») y borra el acceso viejo.';
+    }
+  }
+  $('install-btn').addEventListener('click', function () {
+    if (installPrompt) {
+      installPrompt.prompt();
+      installPrompt.userChoice.then(function () { installPrompt = null; refreshInstall(); });
+    } else {
+      toast('Menú del navegador → «Instalar app»');
+    }
+  });
+
+  /* Service worker network-first */
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    navigator.serviceWorker.register('./sw.js').then(function (reg) {
+      reg.update();
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) reg.update();
+      });
+    }).catch(function () { /* sin SW el juego funciona igual */ });
+    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
+  window.addEventListener('pagehide', save);
+
+  /* Arranque */
+  var savedView = 'home';
+  try { savedView = localStorage.getItem('javelinforge_nav_v2') || 'home'; } catch (e) { /* ok */ }
+  if (['home', 'cards', 'packs', 'pass', 'league', 'profile'].indexOf(savedView) < 0) savedView = 'home';
+  hydrateIcons(document);
+  var passRoll = JF.ensurePass(state);
+  var streakClaim = JF.claimDailyStreak(state, JF.dayKey());
+  if (streakClaim.claimed) JF.recordPassActivity(state, 'daily', 1);
+  var startupAch = JF.checkAchievements(state);
+  if (streakClaim.claimed || startupAch.length || passRoll.rolled) save();
+  renderAll();
+  showView(savedView);
+  refreshInstall();
+  if (streakClaim.claimed) {
+    setTimeout(function () {
+      if (startupAch.length) {
+        var achTotal = startupAch.reduce(function (a, x) { return a + x.reward; }, 0);
+        toast('Racha de ' + streakClaim.count + ' día' + (streakClaim.count === 1 ? '' : 's') +
+          ' (+' + streakClaim.reward + ' monedas) y ' + startupAch.length +
+          ' logros (+' + achTotal + ' monedas) en Perfil');
+        sfx.rare();
+      } else {
+        toast('Racha diaria: ' + streakClaim.count +
+          (streakClaim.count === 1 ? ' día' : ' días') + ' · +' + streakClaim.reward + ' monedas por entrar');
+      }
+    }, 700);
+  } else if (startupAch.length) {
+    setTimeout(function () { announceAchievements(startupAch); }, 700);
+  }
+  if (passRoll.rolled && passRoll.summary && passRoll.summary.rewards.length) {
+    setTimeout(function () {
+      showModal('<h2>Fin de la temporada</h2>' +
+        '<p>La temporada anterior terminó en el nivel <b>' + passRoll.summary.level +
+        '</b>. Lo que tenías ganado sin cobrar se ha cobrado solo:</p>' +
+        '<div class="detail-stats">' + passRoll.summary.rewards.map(function (t) {
+          return '<div>' + esc(t) + '</div>';
+        }).join('') + '</div>' +
+        '<p class="muted">Ya ha empezado la temporada de este mes.</p>' +
+        '<button class="btn btn-big" type="button" id="pass-summary-ok">Vale</button>');
+      $('pass-summary-ok').addEventListener('click', closeModal);
+    }, 900);
+  }
+  if (!state.tutorialDone) {
+    showModal('<h2>Bienvenido a Javelin Forge</h2>' +
+      '<p>Equipa <b>cartas</b> en las 7 partes de tu equipo (punta, asta, encordado, cola, botas, guante y zapatillas), ' +
+      'gana partidos contra rivales de tu liga y sube hasta la <b>Liga del Olimpo</b>.</p>' +
+      '<p class="muted">Lanzar es habilidad: potencia, ángulo y suelta. Las cartas hacen el resto.</p>' +
+      '<button class="btn btn-big" type="button" id="tutorial-ok">¡A lanzar!</button>');
+    $('tutorial-ok').addEventListener('click', function () {
+      state.tutorialDone = true; save(); closeModal(); sfx.win();
+    });
+  }
+})();

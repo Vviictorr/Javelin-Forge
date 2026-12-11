@@ -1,1 +1,43 @@
-{"background_color":"#0d1330","categories":["games","sports"],"description":"Javelin Forge: forja tu jabalina con cartas y bate tu récord de lanzamiento.","display":"standalone","display_override":["standalone","minimal-ui"],"icons":[{"purpose":"any","sizes":"192x192","src":"./icon.svg","type":"image/svg+xml"},{"purpose":"any","sizes":"512x512","src":"./icon.svg","type":"image/svg+xml"},{"purpose":"maskable","sizes":"512x512","src":"./icon.svg","type":"image/svg+xml"}],"id":"./index.html","lang":"es","name":"Javelin Forge","orientation":"portrait","scope":"./","short_name":"Javelin Forge","start_url":"./index.html","theme_color":"#0d1330"}
+{
+  "background_color": "#10151f",
+  "categories": [
+    "games",
+    "sports"
+  ],
+  "description": "Javelin Forge: equipa cartas en las 7 partes de tu equipo, gana ligas en 7 estadios y completa el pase de temporada mensual.",
+  "dir": "ltr",
+  "prefer_related_applications": false,
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "./icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "./icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "./icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "./index.html",
+  "lang": "es",
+  "name": "Javelin Forge",
+  "orientation": "portrait",
+  "scope": "./",
+  "short_name": "Javelin Forge",
+  "start_url": "./index.html",
+  "theme_color": "#10151f"
+}

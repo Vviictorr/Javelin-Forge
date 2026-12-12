@@ -1,4 +1,4 @@
-/* Javelin Forge v7.3 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v7.5 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -838,10 +838,12 @@
     limb([[shX + 2, shoulderY + 4], [shX + 4, shoulderY - 7]], skinDark, 7 * bw);
     /* faja lumbar equipada: banda firme en la cintura */
     if (look.faja) {
-      var beltY = hipY - 12;
-      limb([[hipX - 9 * bw, beltY], [hipX + 9 * bw, beltY]], look.faja.color, 9);
+      var beltY = hipY - 13;
+      limb([[hipX - 11 * bw, beltY], [hipX + 11 * bw, beltY]], look.faja.color, 13);
+      limb([[hipX - 11 * bw, beltY - 6], [hipX + 11 * bw, beltY - 6]], '#ffd24a', 2.6);
+      limb([[hipX - 11 * bw, beltY + 6], [hipX + 11 * bw, beltY + 6]], '#ffd24a', 2.6);
       ctx.fillStyle = '#ffd24a';
-      ctx.fillRect(hipX - 3, beltY - 3.5, 6, 7);
+      ctx.fillRect(hipX - 4, beltY - 4.5, 8, 9);
     }
     /* brazos: el de lanzar atrás con la jabalina en cruce/bloqueo */
     var elbowT, handT, elbowF, handF;
@@ -868,7 +870,7 @@
       var codDx = handT[0] - elbowT[0], codDy = handT[1] - elbowT[1];
       var codLen = Math.hypot(codDx, codDy) || 1;
       var codUx = codDx / codLen, codUy = codDy / codLen;
-      ctx.strokeStyle = look.codera.color; ctx.lineWidth = 9.5 * bw; ctx.lineCap = 'round';
+      ctx.strokeStyle = look.codera.color; ctx.lineWidth = 12 * bw; ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(elbowT[0] - codUx * 4, elbowT[1] - codUy * 4);
       ctx.lineTo(elbowT[0] + codUx * 6, elbowT[1] + codUy * 6);
@@ -943,7 +945,49 @@
      rellenan con luz según su normal. Al girar, cada zona de ropa
      se escorza y se oculta tras el cuerpo de forma continua, como
      una skin de Fortnite o un jugador de FIFA. */
-  var bodyMeshCache = {};
+  var bodyMeshCache = {}, bodyMeshCacheOrder = [];
+  function getBodyMesh(bw, hairStyle, number, detail, pose, poseKey) {
+    /* v7.4: la pose entra en la clave (cuantizada por quien llama:
+       pasos de zancada y mezclas redondeadas), así el partido
+       reutiliza mallas en vez de tejer una por fotograma. La caché
+       expulsa la más vieja, no se vacía entera de golpe. */
+    var key = bw.toFixed(3) + '|' + hairStyle + '|' + number + '|' +
+      (detail || 'hi') + '|' + (poseKey || 'stand');
+    if (!bodyMeshCache[key]) {
+      bodyMeshCache[key] = JF.bodyMesh(bw, hairStyle, number, detail, pose);
+      bodyMeshCacheOrder.push(key);
+      while (bodyMeshCacheOrder.length > 160) {
+        delete bodyMeshCache[bodyMeshCacheOrder.shift()];
+      }
+    }
+    return bodyMeshCache[key];
+  }
+  function bodyZoneColors(look) {
+    var ap = look.appearance || {};
+    var skin = ap.skin || '#c98a5e';
+    var jersey = look.jersey || '#1f6feb';
+    function slotColor(slot, fallback) {
+      return look[slot] && look[slot].color ? look[slot].color : fallback;
+    }
+    return {
+      skin: skin, skinDark: ap.skinDark || '#b57a50',
+      cheek: shadeColor(skin, -0.14), hair: ap.hairColor || '#2b2118',
+      eye: '#241610', eyeWhite: shadeColor(skin, 0.38), lip: '#9c463c',
+      jersey: jersey, jerseyDark: shadeColor(jersey, -0.30),
+      stripe: look.kitAccent || '#ffffff', number: '#ffffff', crest: '#ffd24a',
+      faja: slotColor('faja', '#e63950'), fajaTrim: '#ffd24a', buckle: '#ffd24a',
+      shorts: '#141c42', shortsStripe: look.kitAccent || '#5a6db0',
+      shortsHem: shadeColor('#141c42', 0.22), sock: '#f4f7ff',
+      shoeL: slotColor('zapatillas', '#f4f6f7'),
+      shoeR: slotColor('botas', '#f4f6f7'), sole: '#ffffff',
+      codera: slotColor('codera', '#ff8a3d'), coderaTrim: '#ffffff',
+      glove: slotColor('guante', '#ffd24a'),
+      javCola: slotColor('cola', '#d5d8dc'), javAsta: slotColor('asta', '#d5d8dc'),
+      javGrip: slotColor('encordado', '#5a3a1e'),
+      javGripDark: shadeColor(slotColor('encordado', '#5a3a1e'), -0.35),
+      javPunta: slotColor('punta', '#d5d8dc')
+    };
+  }
   function drawBody360(ctx, cx, groundY, heightPx, angleDeg, lookOverride, opts) {
     opts = opts || {};
     var look = lookOverride || JF.athleteLook(state);
@@ -963,13 +1007,14 @@
       skin: skin, skinDark: skinDark, cheek: shadeColor(skin, -0.14),
       hair: hair, eye: '#241610', eyeWhite: shadeColor(skin, 0.38), lip: '#9c463c',
       jersey: jersey, jerseyDark: shadeColor(jersey, -0.30),
-      stripe: '#ffffff', number: '#ffffff', crest: '#ffd24a',
-      faja: slotColor('faja', '#2e4053'), buckle: '#ffd24a',
-      shorts: shorts, shortsStripe: shadeColor(shorts, 0.45),
+      stripe: look.kitAccent || '#ffffff', number: '#ffffff', crest: '#ffd24a',
+      faja: slotColor('faja', '#e63950'), fajaTrim: '#ffd24a', buckle: '#ffd24a',
+      shorts: shorts, shortsStripe: look.kitAccent || shadeColor(shorts, 0.45),
       shortsHem: shadeColor(shorts, 0.22), sock: '#f4f7ff',
       shoeL: slotColor('zapatillas', '#f4f6f7'),
-      shoeR: slotColor('botas', '#f4f6f7'), sole: '#c9d2e8',
-      codera: slotColor('codera', jersey), glove: slotColor('guante', '#2e4053'),
+      shoeR: slotColor('botas', '#f4f6f7'), sole: '#ffffff',
+      codera: slotColor('codera', '#ff8a3d'), coderaTrim: '#ffffff',
+      glove: slotColor('guante', '#ffd24a'),
       javCola: slotColor('cola', '#d5d8dc'), javAsta: slotColor('asta', '#d5d8dc'),
       javGrip: slotColor('encordado', '#5a3a1e'),
       javGripDark: shadeColor(slotColor('encordado', '#5a3a1e'), -0.35),
@@ -993,14 +1038,8 @@
         heightPx * 0.028, 0, 0, Math.PI * 2);
       ctx.fill(); ctx.restore();
     }
-    var key = bw.toFixed(3) + '|' + (ap.hairStyle || 'corto') + '|' +
-      (opts.number || '1');
-    var mesh = bodyMeshCache[key];
-    if (!mesh) {
-      mesh = JF.bodyMesh(bw, ap.hairStyle || 'corto', opts.number || '1');
-      bodyMeshCache = {};
-      bodyMeshCache[key] = mesh;
-    }
+    var mesh = getBodyMesh(bw, ap.hairStyle || 'corto', opts.number || '1',
+      opts.detail, opts.pose, opts.poseKey);
     /* Proyección de todos los vértices compartidos (arrays planos:
        girar arrastrando repinta miles de caras y tiene que ir fino). */
     if (!mesh._flat) {
@@ -1073,78 +1112,174 @@
     }
     return vol;
   }
+  /* Cuerpo bueno EN COMPETICIÓN (v7.4): la misma malla única de
+     Cartas (JF.bodyMesh, detalle ligero), animada por articulaciones
+     con pesos suaves precalculados. Víctor: «en competición también
+     ponme el cuerpo bueno». Ya no hay atleta por piezas en el
+     partido: camiseta, faja con ribetes dorados, codera, guante,
+     botas y zapatillas son la superficie del cuerpo y se ven con el
+     color de la carta equipada corriendo, cruzando y bloqueando.
+     J.joints: [cadera, pecho, cabeza, rodillaL, pieL, rodillaR,
+     pieR, hombroL, codoL, manoL, hombroR, codoR, manoR] en mundo. */
+  /* Cuerpo bueno EN COMPETICIÓN (v7.4, rehecho en v7.5): la misma
+     malla única de Cartas, posada de verdad con las articulaciones
+     de la zancada IK. Víctor vio el cuerpo «muy raro» en la foto y
+     tenía razón: la v7.4 deformaba la malla por traslaciones hacia
+     las articulaciones (miembros que se estiraban y encogían,
+     membrana entre tronco y brazo) y la cámara miraba desde detrás
+     con el brazo de lanzar tapado. Ahora los tubos de brazos y
+     piernas siguen hombro-codo-mano y cadera-rodilla-tobillo con su
+     radio intacto, el tronco se inclina y gira como una superficie
+     y el lado de lanzar queda hacia la cámara lateral: cara de
+     perfil, codera y guante visibles, jabalina en la mano.
+     J.joints: [cadera, pecho, cabeza, rodillaL, pieL, rodillaR,
+     pieR, hombroL, codoL, manoL, hombroR, codoR, manoR] en mundo. */
+  function drawCompetitionBody(ctx, proj, cam, look, J) {
+    var ap = look.appearance || {};
+    var bw = ap.width || 1;
+    var zoneColors = bodyZoneColors(look);
+    var twist = Math.max(0, Math.min(1, J.twist || 0));
+    var hip = J.joints[0], chest = J.joints[1];
+    /* Mundo -> malla: x de la malla = lateral (lanzar +z hacia
+       cámara), z de la malla = avance. Pose cuantizada a 4 cm para
+       reutilizar mallas de la caché entre fotogramas y tiros. */
+    function q(v) { return Math.round(v / 0.04) * 0.04; }
+    function toMesh(j, dy) {
+      return [q(j.z), q(j.y + (dy || 0)), q(j.x - J.ax)];
+    }
+    var pose = {
+      noJavelin: true,
+      lean: Math.max(-0.35, Math.min(0.45, (chest.x - hip.x) / 0.55)),
+      twist: twist * 0.6,
+      legL: { knee: toMesh(J.joints[3]),
+        ankle: toMesh({ x: J.joints[4].x - 0.04, y: J.joints[4].y + 0.10, z: J.joints[4].z }) },
+      legR: { knee: toMesh(J.joints[5]),
+        ankle: toMesh({ x: J.joints[6].x - 0.04, y: J.joints[6].y + 0.10, z: J.joints[6].z }) },
+      armF: { elbow: toMesh(J.joints[8]), hand: toMesh(J.joints[9]) },
+      armT: { elbow: toMesh(J.joints[11]), hand: toMesh(J.joints[12]) }
+    };
+    var poseKey = 'comp|' + JSON.stringify(pose);
+    var mesh = getBodyMesh(bw, ap.hairStyle || 'corto', J.number || '1',
+      'comp', pose, poseKey);
+    var dy = (hip.y - 0.87) * 0.7; /* el bote de la zancada, sin despegar los pies */
+    var nv = mesh.vertices.length;
+    var px = new Float32Array(nv), py = new Float32Array(nv),
+        pz = new Float32Array(nv), ok = new Uint8Array(nv);
+    var wx = new Float32Array(nv), wy = new Float32Array(nv),
+        wz = new Float32Array(nv);
+    for (var i = 0; i < nv; i++) {
+      var p = mesh.vertices[i];
+      wx[i] = J.ax + p[2]; wy[i] = Math.max(0.012, p[1] + dy); wz[i] = p[0];
+      var sp = proj({ x: wx[i], y: wy[i], z: wz[i] });
+      if (sp) { px[i] = sp.x; py[i] = sp.y; pz[i] = sp.z; ok[i] = 1; }
+    }
+    var order = [], depths = new Float32Array(mesh.faces.length);
+    var light = new Float32Array(mesh.faces.length);
+    for (var fi = 0; fi < mesh.faces.length; fi++) {
+      var f = mesh.faces[fi];
+      var a = f.v[0], b = f.v[1], c = f.v[2], d2 = f.v[3];
+      if (!ok[a] || !ok[b] || !ok[c] || !ok[d2]) continue;
+      var cxw = (wx[a] + wx[b] + wx[c] + wx[d2]) / 4;
+      var cyw = (wy[a] + wy[b] + wy[c] + wy[d2]) / 4;
+      var czw = (wz[a] + wz[b] + wz[c] + wz[d2]) / 4;
+      var nx = f.n[2], ny = f.n[1], nz = f.n[0];
+      var toCamX = cam.x - cxw, toCamY = cam.y - cyw, toCamZ = cam.z - czw;
+      if (nx * toCamX + ny * toCamY + nz * toCamZ <= 0.004) continue;
+      depths[fi] = (pz[a] + pz[b] + pz[c] + pz[d2]) / 4;
+      var dot = nx * -0.35 + ny * 0.62 + nz * 0.55;
+      light[fi] = Math.max(-0.46, Math.min(0.28,
+        -0.32 + 0.52 * Math.max(0, dot)));
+      order.push(fi);
+    }
+    order.sort(function (u, v) { return depths[v] - depths[u]; });
+    var shadeCache = {};
+    ctx.lineJoin = 'round'; ctx.lineWidth = 1;
+    for (var vi = 0; vi < order.length; vi++) {
+      var idx = order[vi], face = mesh.faces[idx];
+      var base = zoneColors[face.zone] || '#888888';
+      var level = Math.round(light[idx] * 20);
+      var ck = face.zone + '|' + base + '|' + level;
+      var fill = shadeCache[ck] ||
+        (shadeCache[ck] = shadeColor(base, level / 20));
+      ctx.fillStyle = fill; ctx.strokeStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(px[face.v[0]], py[face.v[0]]);
+      ctx.lineTo(px[face.v[1]], py[face.v[1]]);
+      ctx.lineTo(px[face.v[2]], py[face.v[2]]);
+      ctx.lineTo(px[face.v[3]], py[face.v[3]]);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
   var heroAnim = null;
+  /* Lobby de Inicio (v7.4): tú y tu rival con el CUERPO BUENO
+     (malla única) en grande, como el lobby de Clash Royale/Fortnite.
+     Los cuerpos se prerenderizan una vez por equipación y cada
+     fotograma solo se pegan: fluido en móvil y se ve todo lo que
+     llevas puesto (camiseta, faja, codera, guante, zapatillas). */
+  var heroSprites = {};
+  function heroBodySprite(look, number, angle) {
+    var ap = look.appearance || {};
+    var key = [number, angle, look.jersey, look.kitAccent,
+      look.faja.color, look.codera.color, look.guante.color,
+      look.zapatillas.color, look.botas.color, look.camiseta.color,
+      ap.skin, ap.hairStyle, ap.hairColor, ap.width].join('|');
+    if (heroSprites[key]) return heroSprites[key];
+    if (Object.keys(heroSprites).length > 5) heroSprites = {};
+    var c = document.createElement('canvas');
+    c.width = 400; c.height = 460;
+    drawBody360(c.getContext('2d'), 200, 448, 432, angle, look,
+      { number: number });
+    heroSprites[key] = c;
+    return c;
+  }
   function drawHero() {
     var c = $('hero-canvas'), ctx = c.getContext('2d');
+    function compose(now) {
+      var t = (now % 4200) / 4200;
+      var groundY = drawStadium(ctx, c.width, c.height, -6, 8,
+        now / 1000, t > 0.82 ? 1 : 0.25, JF.currentVenue(state));
+      var spot = ctx.createRadialGradient(255, groundY - 170, 30,
+        255, groundY - 170, 330);
+      spot.addColorStop(0, 'rgba(255,240,180,.36)');
+      spot.addColorStop(1, 'rgba(255,240,180,0)');
+      ctx.fillStyle = spot; ctx.fillRect(0, 0, c.width, c.height);
+      /* Rival enfrente, más pequeño: «tú contra él» de un vistazo. */
+      var rivalSprite = heroBodySprite(JF.rivalLook(rival), '7', -28);
+      ctx.drawImage(rivalSprite, 648, groundY - 318, 252, 290);
+      /* Tú, protagonista, con un leve balanceo de lobby. */
+      var bob = calmVisuals() ? 0 : Math.sin(now / 620) * 5;
+      var youSprite = heroBodySprite(JF.athleteLook(state), '1', 26);
+      ctx.drawImage(youSprite, 72, groundY - 408 + bob, 354, 408);
+      /* Jabalina volando sobre el estadio, sin rótulos raros. */
+      if (t >= 0.1) {
+        var u2 = Math.min(1, (t - 0.1) / 0.72);
+        var jx = 300 + u2 * 470;
+        var jy = (groundY - 330) - Math.sin(u2 * Math.PI) * 92 + u2 * 250;
+        var ang = Math.atan2(-Math.cos(u2 * Math.PI) * 92 * Math.PI + 250, 560);
+        for (var k = 1; k <= 6; k++) {
+          var uu = Math.max(0, u2 - k * 0.022);
+          ctx.fillStyle = 'rgba(255,210,74,' + (0.32 - k * 0.04) + ')';
+          ctx.beginPath();
+          ctx.arc(300 + uu * 470,
+            (groundY - 330) - Math.sin(uu * Math.PI) * 92 + uu * 250,
+            6.5 - k * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        drawJavelin(ctx, jx, jy, -ang, 118, JF.equippedRarity(state));
+      }
+      return groundY;
+    }
     if (calmVisuals()) {
       if (heroAnim) { cancelAnimationFrame(heroAnim); heroAnim = null; }
-      /* Sin animación: un fotograma fijo del estadio. */
-      var gy = drawStadium(ctx, c.width, c.height, -6, 8, 0, 0.25, JF.currentVenue(state));
-      ctx.save(); ctx.translate(170, gy); ctx.scale(2.7, 2.7); ctx.translate(-170, -gy);
-      drawAthlete(ctx, 170, gy, 'bloqueo', 0);
-      ctx.restore();
-      drawJavelin(ctx, 430, gy - 190, 0.35, 104, JF.equippedRarity(state));
+      compose(1600);
       return;
     }
     function frame(now) {
-      if (document.hidden || $('view-home').classList.contains('hidden') || document.body.classList.contains('match-open') || calmVisuals()) { heroAnim = null; return; }
-      var t = (now % 4200) / 4200; /* ciclo de vuelo de 4,2 s */
-      var groundY = drawStadium(ctx, c.width, c.height, -6, 8, now / 1000, t > 0.82 ? 1 : 0.25, JF.currentVenue(state));
-      /* Atleta protagonista en Inicio: grande, con sombra de contacto */
-      /* Foco de lobby (v6.3): luz tras el atleta y rival enfrente,
-         espejado, para leer «tú contra él» de un vistazo. */
-      var spot = ctx.createRadialGradient(190, groundY - 150, 30, 190, groundY - 150, 300);
-      spot.addColorStop(0, 'rgba(255,240,180,.34)');
-      spot.addColorStop(1, 'rgba(255,240,180,0)');
-      ctx.fillStyle = spot; ctx.fillRect(0, 0, c.width, c.height);
-      ctx.fillStyle = 'rgba(10,30,15,.35)';
-      ctx.beginPath(); ctx.ellipse(178, groundY + 8, 78, 13, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(790, groundY + 8, 54, 10, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.translate(790, groundY); ctx.scale(-1.85, 1.85); ctx.translate(-790, -groundY);
-      drawAthlete(ctx, 790, groundY, 'bloqueo', 0, JF.rivalLook(rival));
-      ctx.restore();
-      ctx.save(); ctx.translate(170, groundY); ctx.scale(2.7, 2.7); ctx.translate(-170, -groundY);
-      drawAthlete(ctx, 170, groundY, t < 0.05 ? 'frente' : t < 0.09 ? 'cruce' : t < 0.12 ? 'bloqueo' : t > 0.86 ? 'celebrate' : 'throw', now / 1000);
-      ctx.restore();
-      /* trayectoria punteada */
-      ctx.strokeStyle = 'rgba(255,210,74,.28)'; ctx.lineWidth = 9; ctx.setLineDash([]); ctx.beginPath();
-      for (var gi = 0; gi <= 40; gi++) { var gu = gi / 40, gx = 235 + gu * 500, gy2 = (groundY - 108) - Math.sin(gu * Math.PI) * 120 + gu * 96; if (gi === 0) ctx.moveTo(gx, gy2); else ctx.lineTo(gx, gy2); }
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 3; ctx.setLineDash([8, 9]);
-      ctx.beginPath();
-      for (var i = 0; i <= 40; i++) {
-        var u = i / 40, px = 235 + u * 500, py = (groundY - 108) - Math.sin(u * Math.PI) * 120 + u * 96;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      if (document.hidden || $('view-home').classList.contains('hidden') ||
+          document.body.classList.contains('match-open') || calmVisuals()) {
+        heroAnim = null; return;
       }
-      ctx.stroke(); ctx.setLineDash([]);
-      if (t >= 0.1) {
-        var u2 = Math.min(1, (t - 0.1) / 0.72);
-        var jx = 235 + u2 * 500;
-        var jy = (groundY - 108) - Math.sin(u2 * Math.PI) * 120 + u2 * 96;
-        var ang = Math.atan2(-Math.cos(u2 * Math.PI) * 120 * Math.PI + 96, 560);
-        /* estela */
-        for (var k = 1; k <= 7; k++) {
-          var uu = Math.max(0, u2 - k * 0.022);
-          ctx.fillStyle = 'rgba(255,210,74,' + (0.34 - k * 0.045) + ')';
-          ctx.beginPath();
-          ctx.arc(235 + uu * 500, (groundY - 108) - Math.sin(uu * Math.PI) * 120 + uu * 96, 7 - k * 0.7, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        drawJavelin(ctx, jx, jy, -ang, 104, JF.equippedRarity(state));
-        /* Ápice y bandera de caída (v4.3): lectura de tele en Inicio. */
-        ctx.save(); ctx.strokeStyle='rgba(255,255,255,.65)'; ctx.lineWidth=2; ctx.setLineDash([5,6]);
-        ctx.beginPath(); ctx.arc(450, groundY-228, 13, 0, Math.PI*2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(450, groundY-215); ctx.lineTo(450, groundY+4); ctx.stroke(); ctx.restore();
-        if (u2 >= 1) {
-          ctx.save(); ctx.strokeStyle='#fff'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(jx,groundY+5); ctx.lineTo(jx,groundY-58); ctx.stroke();
-          ctx.fillStyle='#ff5d73'; ctx.beginPath(); ctx.moveTo(jx,groundY-58); ctx.lineTo(jx+38,groundY-47); ctx.lineTo(jx,groundY-36); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle='rgba(255,210,74,.75)'; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(jx,groundY+7,42,9,0,0,Math.PI*2); ctx.stroke(); ctx.restore();
-          ctx.fillStyle = '#ffd24a'; ctx.font = '900 30px system-ui'; ctx.textAlign = 'center';
-          ctx.fillText(state.record ? fmtM(state.record) : '¡Tu turno!', jx, groundY - 70);
-        }
-      } else {
-        drawJavelin(ctx, 96, groundY - 104, 0.12, 110, JF.equippedRarity(state));
-      }
+      compose(now);
       heroAnim = requestAnimationFrame(frame);
     }
     if (!heroAnim) heroAnim = requestAnimationFrame(frame);
@@ -1660,11 +1795,10 @@
     }
     var ra = $('rival-avatar');
     ra.style.borderColor = er.color;
-    ra.innerHTML = '<canvas width="160" height="160" aria-hidden="true"></canvas>';
+    ra.innerHTML = '<canvas width="200" height="230" aria-hidden="true"></canvas>';
     var raCtx = ra.querySelector('canvas').getContext('2d');
-    raCtx.save(); raCtx.translate(80, 150); raCtx.scale(1.22, 1.22); raCtx.translate(-80, -150);
-    drawAthlete(raCtx, 80, 150, 'bloqueo', 0.2, JF.rivalLook(rival));
-    raCtx.restore();
+    drawBody360(raCtx, 100, 224, 216, -24, JF.rivalLook(rival),
+      { number: '7', detail: 'low' });
     $('mode-chips').innerHTML = JF.MODES.map(function (m) {
       return '<button type="button" role="tab" aria-selected="' + (m.id === selectedMode) +
         '" class="mode-chip' +
@@ -3005,10 +3139,16 @@
     var pc = $('player-canvas');
     if (pc) {
       var pctx = pc.getContext('2d');
-      var gy = drawStadium(pctx, pc.width, pc.height, -4, 5, 0, 0.4, JF.currentVenue(state));
-      pctx.fillStyle = 'rgba(10,30,15,.35)';
-      pctx.beginPath(); pctx.ellipse(190, gy + 16, 92, 14, 0, 0, Math.PI * 2); pctx.fill();
-      drawBody360(pctx, 190, gy + 14, 322, 32, null, { number: '1' });
+      var pgrad = pctx.createLinearGradient(0, 0, 0, pc.height);
+      pgrad.addColorStop(0, '#16307a'); pgrad.addColorStop(0.75, '#1d4a3a');
+      pgrad.addColorStop(1, '#123524');
+      pctx.fillStyle = pgrad; pctx.fillRect(0, 0, pc.width, pc.height);
+      var pglow = pctx.createRadialGradient(190, 170, 20, 190, 170, 230);
+      pglow.addColorStop(0, 'rgba(255,240,180,.40)');
+      pglow.addColorStop(1, 'rgba(255,240,180,0)');
+      pctx.fillStyle = pglow; pctx.fillRect(0, 0, pc.width, pc.height);
+      drawBody360(pctx, 190, pc.height - 12, pc.height - 28, 26, null,
+        { number: '1' });
     }
     var ownedCount = Object.keys(state.owned).length;
     var ps = JF.personalStats(state);
@@ -3588,12 +3728,12 @@
       ' · ' + JF.DIVISIONS[state.division].name;
     var vsInfo = $('vs-info');
     if (vsInfo) {
-      vsInfo.textContent = 'Tu equipo ' + JF.teamStats(state).total + ' · Su jabalina ' +
-        JF.RARITIES[match.rival.equipRarity || 0].name + ' · Estilo: ' +
-        (match.rival.styleName || '—') + ' — ' + (match.rival.styleDesc || '') +
-        ' ' + (match.rival.phrase || '') + ' ' + JF.preThrowBrief(match.wind).headline + ' ' + JF.windEquipmentTip(state, match.wind).text +
-        (match.weather ? ' Cielo: ' + match.weather.label + '. ' + match.weather.tip : '') +
-        (match.drill ? ' Ejercicio: ' + match.drill.title + '. Objetivo: ' + match.drill.objective + '.' : '');
+      /* VS simple (v7.4): dos datos y el consejo de viento, sin
+         muro de texto. El plan completo vive en Inicio. */
+      vsInfo.textContent = 'Tu equipo ' + JF.teamStats(state).total +
+        ' · Rival ' + (match.rival.styleName || '—') + '. ' +
+        JF.windAdvice(match.wind).short +
+        (match.drill ? ' Ejercicio: ' + match.drill.objective + '.' : '');
     }
     /* v3.2: VS cara a cara de verdad: tú y el rival, grandes, cada
        uno con su jabalina, mirándose. Nada de placa de nombre sola. */
@@ -5240,12 +5380,18 @@
          bloqueo y altura. En apaisado se aleja un poco y sube el
          horizonte para que el panel no tape las piernas. */
       var portrait = W < H, landscapeLow = W > H && H < W * 0.62;
+      /* v7.5: cámara lateral de retransmisión, casi de perfil y
+         solo un pelín detrás. Antes estaba 4,4 m detrás y se veía
+         la espalda del atleta (dorsal, cabeza sin cara y el brazo
+         de lanzar tapado por el tronco): el cuerpo «muy raro» de
+         la foto. De perfil se le ve la cara, el brazo de lanzar
+         hacia cámara y la técnica como en la tele. */
       cam = aiming
-        ? { x: athleteX0 - (portrait ? 5.2 : 4.6), y: 2.7, z: portrait ? 8.6 : 7.4 }
-        : { x: athleteX0 - (portrait ? 4.4 : 3.9), y: 2.35, z: portrait ? 7.5 : (landscapeLow ? 7.1 : 5.6) };
+        ? { x: athleteX0 - (portrait ? 2.2 : 2.6), y: 2.5, z: portrait ? 8.8 : 7.8 }
+        : { x: athleteX0 - (portrait ? 1.5 : 1.9), y: 2.2, z: portrait ? 7.9 : (landscapeLow ? 7.2 : 6.2) };
       target = aiming
-        ? { x: athleteX0 + (portrait ? 0.55 : 1.3), y: 1.7, z: 0 }
-        : { x: athleteX0 + (portrait ? 0.25 : 0.9), y: landscapeLow ? 1.18 : 1.12, z: 0 };
+        ? { x: athleteX0 + (portrait ? 0.35 : 0.9), y: 1.55, z: 0 }
+        : { x: athleteX0 + (portrait ? 0.15 : 0.55), y: landscapeLow ? 1.05 : 1.02, z: 0 };
     }
     /* Cámara suavizada (v5.9): persigue su objetivo sin saltos al
        cambiar de sección ni al salir la jabalina; solo se reinicia
@@ -5271,7 +5417,7 @@
     var up = cross3(right, fwd);
     var focal = Math.max(W, H) * (W < H ? 0.94 : 0.86);
     if (flightPlan) focal *= flightPlan.focalBoost;
-    var cx = W * (flight ? 0.5 : (W < H ? 0.62 : 0.5)), cy = H * (flight ? 0.5 : (W > H ? 0.43 : 0.4));
+    var cx = W * (flight ? 0.5 : (W < H ? 0.55 : 0.5)), cy = H * (flight ? 0.5 : (W > H ? 0.43 : 0.4));
     /* Cámara con vida: balanceo suave de retransmisión y sacudida
        breve al clavar la jabalina. */
     if (!calmVisuals()) {
@@ -6017,24 +6163,24 @@
         ? Math.max(0, Math.min(1, ga.blockBlend == null ? 1 : ga.blockBlend)) : 0;
       if (stage === 'vuelo') bb = 1;
       if (!running && stage === 'frente') { /* esperando el primer toque */
-        kneeL = { x: ax + 0.25, y: 0.55, z: -0.15 }; footL = { x: ax + 0.3, y: 0.04, z: -0.17 };
-        kneeR = { x: ax - 0.25, y: 0.55, z: 0.15 }; footR = { x: ax - 0.3, y: 0.04, z: 0.17 };
-        hip = { x: ax, y: 1.0, z: 0 }; chest = { x: ax + 0.14, y: 1.5, z: 0 };
-        head = { x: chest.x + 0.1, y: 1.8, z: 0 };
+        kneeL = { x: ax + 0.24, y: 0.50, z: -0.15 }; footL = { x: ax + 0.28, y: 0.04, z: -0.17 };
+        kneeR = { x: ax - 0.24, y: 0.50, z: 0.15 }; footR = { x: ax - 0.28, y: 0.04, z: 0.17 };
+        hip = { x: ax, y: 0.90, z: 0 }; chest = { x: ax + 0.12, y: 1.40, z: 0 };
+        head = { x: chest.x + 0.09, y: 1.70, z: 0 };
       }
       function mixJ(a2, b2) {
         return { x: a2.x + (b2.x - a2.x) * bb, y: a2.y + (b2.y - a2.y) * bb,
           z: a2.z + (b2.z - a2.z) * bb };
       }
       if (bb > 0) {
-        var bHip = { x: ax, y: 0.98, z: 0 };
-        var bChest = { x: ax - 0.08, y: 1.48, z: 0.05 };
-        var bHead = { x: ax + 0.08, y: 1.79, z: 0.02 };
+        var bHip = { x: ax, y: 0.88, z: 0 };
+        var bChest = { x: ax - 0.06, y: 1.38, z: 0.04 };
+        var bHead = { x: ax + 0.07, y: 1.68, z: 0.02 };
         hip = mixJ(hip, bHip); chest = mixJ(chest, bChest); head = mixJ(head, bHead);
-        kneeL = mixJ(kneeL, { x: ax + 0.45, y: 0.54, z: -0.16 });
-        footL = mixJ(footL, { x: ax + 0.78, y: 0.04, z: -0.18 });
-        kneeR = mixJ(kneeR, { x: ax - 0.38, y: 0.5, z: 0.18 });
-        footR = mixJ(footR, { x: ax - 0.8, y: 0.1, z: 0.2 });
+        kneeL = mixJ(kneeL, { x: ax + 0.30, y: 0.48, z: -0.16 });
+        footL = mixJ(footL, { x: ax + 0.56, y: 0.04, z: -0.18 });
+        kneeR = mixJ(kneeR, { x: ax - 0.30, y: 0.46, z: 0.18 });
+        footR = mixJ(footR, { x: ax - 0.54, y: 0.08, z: 0.2 });
       }
       /* Estelas de velocidad (v5.1): líneas de aire tras el atleta en
          carrera, más largas cuanto más rápido va el ciclo; en modo
@@ -6150,168 +6296,49 @@
           ctx.fill();
         });
       }
-      /* Piernas cónicas: muslo grueso, gemelo que se estrecha, calcetín */
-      limb3(hip, kneeR, 0.3, 0.19, skinDark); limb3(kneeR, footR, 0.2, 0.11, skinDark);
-      limb3(hip, kneeL, 0.31, 0.2, skin); limb3(kneeL, footL, 0.21, 0.11, skin);
-      limb3({ x: (kneeL.x + footL.x) / 2, y: (kneeL.y + footL.y) / 2, z: footL.z }, footL, 0.13, 0.11, '#f4f7ff');
-      limb3({ x: (kneeR.x + footR.x) / 2, y: (kneeR.y + footR.y) / 2, z: footR.z }, footR, 0.13, 0.11, '#dfe6f2');
-      shoe3(footR, look.botas.color);
-      shoe3(footL, look.zapatillas.color);
-      /* Torso como polígono con hombros, cintura y luz lateral: ya no
-         es una línea gruesa, es una camiseta sobre un cuerpo. */
-      /* Hombros girados contra la cadera al cruzar (v5.9): el de
-         lanzar se queda atrás, el libre se adelanta; de frente van
-         casi en línea con un balanceo mínimo de carrera. */
-      var twist = Math.max(pose.twist, bb);
-      var shL = { x: chest.x - twist * 0.24, y: chest.y + 0.06, z: chest.z - 0.27 * bw };
-      var shR = { x: chest.x + twist * 0.2, y: chest.y + 0.06, z: chest.z + 0.27 * bw };
-      var waL = { x: hip.x - twist * 0.05, y: hip.y + 0.02, z: hip.z - 0.2 * bw };
-      var waR = { x: hip.x + twist * 0.05, y: hip.y + 0.02, z: hip.z + 0.2 * bw };
-      poly([shL, shR, waR, waL], jersey);
-      poly([shR, { x: chest.x + 0.04, y: chest.y - 0.2, z: chest.z + 0.05 },
-            { x: hip.x + 0.04, y: hip.y + 0.1, z: hip.z + 0.04 }, waR],
-           'rgba(255,255,255,.22)');
-      line3({ x: hip.x + 0.05, y: hip.y + 0.3, z: hip.z - 0.2 },
-            { x: hip.x + 0.05, y: hip.y + 0.3, z: hip.z + 0.2 }, 'rgba(255,255,255,.75)', 0.07);
-      /* Faja lumbar equipada (v5.7): banda firme con hebilla dorada */
-      if (look.faja) {
-        poly([{ x: hip.x - 0.03, y: hip.y + 0.24, z: hip.z - 0.22 * bw },
-              { x: hip.x - 0.03, y: hip.y + 0.24, z: hip.z + 0.22 * bw },
-              { x: hip.x - 0.03, y: hip.y + 0.06, z: hip.z + 0.21 * bw },
-              { x: hip.x - 0.03, y: hip.y + 0.06, z: hip.z - 0.21 * bw }], look.faja.color);
-        var buckle = proj({ x: hip.x + 0.08, y: hip.y + 0.15, z: hip.z });
-        if (buckle) {
-          ctx.fillStyle = '#ffd24a';
-          ctx.fillRect(buckle.x - buckle.s * 0.07, buckle.y - buckle.s * 0.055,
-            buckle.s * 0.14, buckle.s * 0.11);
-        }
-      }
-      /* cuello/trapecio, sombra del pecho y franja lateral de la camiseta */
-      limb3({ x: chest.x + 0.02, y: chest.y + 0.02, z: chest.z },
-            { x: head.x - 0.03, y: head.y - 0.14, z: head.z }, 0.2, 0.13, skinDark);
-      poly([shL, { x: chest.x + 0.03, y: chest.y - 0.18, z: chest.z - 0.02 },
-            { x: hip.x + 0.03, y: hip.y + 0.12, z: hip.z - 0.02 }, waL], 'rgba(0,0,0,.16)');
-      line3({ x: chest.x + 0.05, y: chest.y + 0.02, z: chest.z - 0.24 },
-            { x: hip.x + 0.05, y: hip.y + 0.06, z: hip.z - 0.17 }, 'rgba(255,255,255,.8)', 0.05);
-      var numP = proj({ x: chest.x + 0.06, y: chest.y - 0.08, z: chest.z + 0.02 });
-      if (numP && numP.s > 26) {
-        ctx.fillStyle = 'rgba(255,255,255,.95)';
-        ctx.font = '900 ' + Math.round(numP.s * 0.3) + 'px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillText(rival ? '7' : '1', numP.x, numP.y);
-      }
-      /* pantalón corto: cintura y dos perneras siguiendo el muslo */
-      line3({ x: hip.x, y: hip.y + 0.1, z: -0.2 }, { x: hip.x, y: hip.y + 0.1, z: 0.2 }, shorts, 0.21);
-      line3(hip, { x: (hip.x + kneeL.x) / 2, y: (hip.y + kneeL.y) / 2 + 0.04, z: kneeL.z }, shorts, 0.22);
-      line3(hip, { x: (hip.x + kneeR.x) / 2, y: (hip.y + kneeR.y) / 2 + 0.04, z: kneeR.z }, shade(shorts, -18), 0.22);
       /* Brazos de la zancada (v5.9): de frente la mano de lanzar va
          quieta junto a la oreja y solo bombea la libre; al cruzar se
          extiende atrás con la mezcla, sin corte. En bloqueo/apunta
          se mezcla a la postura final y en vuelo, al latigazo. */
       var elbowT = gaitElbowT, handT = gaitHandT, elbowF = gaitElbowF, handF = gaitHandF;
       if (bb > 0 && stage !== 'vuelo') {
-        elbowT = mixJ(elbowT, { x: chest.x - 0.42, y: chest.y + 0.08, z: -0.3 });
-        handT = mixJ(handT, { x: chest.x - 0.82, y: chest.y + 0.16, z: -0.36 });
-        elbowF = mixJ(elbowF, { x: chest.x + 0.34, y: chest.y - 0.18, z: 0.3 });
-        handF = mixJ(handF, { x: chest.x + 0.62, y: chest.y + 0.02, z: 0.34 });
+        elbowT = mixJ(elbowT, { x: chest.x - 0.33, y: chest.y + 0.02, z: -0.3 });
+        handT = mixJ(handT, { x: chest.x - 0.58, y: chest.y + 0.13, z: -0.34 });
+        elbowF = mixJ(elbowF, { x: chest.x + 0.24, y: chest.y - 0.20, z: 0.3 });
+        handF = mixJ(handF, { x: chest.x + 0.46, y: chest.y - 0.04, z: 0.32 });
       }
       if (stage === 'vuelo') {
-        elbowT = { x: chest.x + 0.3, y: chest.y + 0.3, z: -0.28 };
-        handT = { x: chest.x + 0.62, y: chest.y + 0.52, z: -0.3 };
-        elbowF = { x: chest.x - 0.25, y: chest.y - 0.3, z: 0.3 };
-        handF = { x: chest.x - 0.42, y: chest.y - 0.55, z: 0.34 };
+        elbowT = { x: chest.x + 0.24, y: chest.y + 0.24, z: -0.28 };
+        handT = { x: chest.x + 0.44, y: chest.y + 0.42, z: -0.3 };
+        elbowF = { x: chest.x - 0.20, y: chest.y - 0.26, z: 0.3 };
+        handF = { x: chest.x - 0.36, y: chest.y - 0.46, z: 0.34 };
       }
       if (!running && stage === 'frente') {
-        elbowT = { x: chest.x - 0.02, y: chest.y - 0.3, z: -0.3 };
-        handT = { x: chest.x + 0.15, y: chest.y + 0.24, z: -0.31 };
-        elbowF = { x: chest.x, y: chest.y - 0.32, z: 0.3 };
-        handF = { x: chest.x + 0.12, y: chest.y - 0.06, z: 0.32 };
+        elbowT = { x: chest.x + 0.02, y: chest.y - 0.10, z: -0.48 };
+        handT = { x: chest.x + 0.12, y: chest.y + 0.18, z: -0.30 };
+        elbowF = { x: chest.x - 0.04, y: chest.y - 0.28, z: 0.3 };
+        handF = { x: chest.x + 0.10, y: chest.y - 0.10, z: 0.32 };
       }
-      /* Brazos cónicos con manga, bíceps y antebrazo */
-      limb3(chest, elbowF, 0.2 * bw, 0.15, jersey); limb3(elbowF, handF, 0.17 * bw, 0.1, skinDark);
-      limb3(chest, elbowT, 0.21 * bw, 0.16, jersey); limb3(elbowT, handT, 0.18 * bw, 0.1, skin);
-      /* Codera equipada (v5.7) en el codo del brazo de lanzar */
-      if (look.codera) {
-        var codP = proj(elbowT);
-        if (codP) {
-          ctx.fillStyle = look.codera.color;
-          ctx.beginPath(); ctx.arc(codP.x, codP.y, Math.max(2.6, codP.s * 0.095 * bw), 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = Math.max(1.4, codP.s * 0.025);
-          ctx.beginPath(); ctx.arc(codP.x, codP.y, Math.max(2.6, codP.s * 0.095 * bw), 0, Math.PI * 2); ctx.stroke();
-        }
-      }
-      var gloveP = proj(handT);
-      if (gloveP) {
-        ctx.fillStyle = look.guante.color;
-        ctx.beginPath(); ctx.arc(gloveP.x, gloveP.y, Math.max(2.6, gloveP.s * 0.082), 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(8,14,48,.6)'; ctx.lineWidth = Math.max(1.2, gloveP.s * 0.02); ctx.stroke();
-      }
-      var hp2 = proj(head);
-      if (hp2) {
-        ctx.fillStyle = skin;
-        ctx.beginPath(); ctx.arc(hp2.x, hp2.y, Math.max(3.5, hp2.s * 0.17), 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = rival ? '#14100c' : (ap.hairColor || '#2b2118');
-        var hr0 = Math.max(3.5, hp2.s * 0.17);
-        if (!rival && ap.hairStyle === 'cresta') {
-          ctx.beginPath();
-          ctx.moveTo(hp2.x - hr0 * 0.8, hp2.y - hr0 * 0.5);
-          ctx.lineTo(hp2.x - hr0 * 0.1, hp2.y - hr0 * 1.9);
-          ctx.lineTo(hp2.x + hr0 * 0.35, hp2.y - hr0 * 0.7);
-          ctx.lineTo(hp2.x + hr0 * 0.85, hp2.y - hr0 * 1.5);
-          ctx.lineTo(hp2.x + hr0 * 0.95, hp2.y - hr0 * 0.3);
-          ctx.closePath(); ctx.fill();
-        } else if (!rival && ap.hairStyle === 'rapado') {
-          ctx.beginPath(); ctx.arc(hp2.x - hp2.s * 0.02, hp2.y - hp2.s * 0.075,
-            hr0 * 0.96, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
-        } else {
-          ctx.beginPath(); ctx.arc(hp2.x - hp2.s * 0.02, hp2.y - hp2.s * 0.055,
-            hr0, Math.PI * 0.92, Math.PI * 2.08); ctx.fill();
-          if (!rival && ap.hairStyle === 'coleta') {
-            ctx.strokeStyle = ap.hairColor || '#2b2118'; ctx.lineCap = 'round';
-            ctx.lineWidth = Math.max(2.5, hp2.s * 0.07);
-            ctx.beginPath();
-            ctx.moveTo(hp2.x - hr0 * 0.85, hp2.y - hr0 * 0.4);
-            ctx.quadraticCurveTo(hp2.x - hr0 * 1.7, hp2.y + hr0 * 0.5,
-              hp2.x - hr0 * 1.5, hp2.y + hr0 * 1.6);
-            ctx.stroke();
-          }
-        }
-        /* cinta del conjunto en la frente */
-        ctx.strokeStyle = jersey; ctx.lineWidth = Math.max(2, hp2.s * 0.055);
-        ctx.beginPath(); ctx.arc(hp2.x, hp2.y - hp2.s * 0.02, Math.max(3.5, hp2.s * 0.165),
-          Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-        /* cara: ceja, ojo, nariz, oreja, mandíbula y luz en la mejilla */
-        if (hp2.s > 26) {
-          var hr = hp2.s * 0.17;
-          ctx.fillStyle = 'rgba(255,235,210,.4)';
-          ctx.beginPath(); ctx.ellipse(hp2.x + hr * 0.35, hp2.y + hr * 0.3, hr * 0.42, hr * 0.3, -0.4, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = skinDark;
-          ctx.beginPath(); ctx.arc(hp2.x - hr * 0.42, hp2.y + hr * 0.12, hr * 0.2, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#2b2118'; ctx.lineCap = 'round';
-          ctx.lineWidth = Math.max(1.6, hp2.s * 0.022);
-          ctx.beginPath();
-          ctx.moveTo(hp2.x + hr * 0.18, hp2.y - hr * 0.34);
-          ctx.lineTo(hp2.x + hr * 0.62, hp2.y - hr * 0.4);
-          ctx.stroke();
-          ctx.fillStyle = '#1c1410';
-          ctx.beginPath();
-          ctx.arc(hp2.x + hr * 0.46, hp2.y - hr * 0.08, Math.max(1.7, hp2.s * 0.021), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(90,50,25,.75)';
-          ctx.lineWidth = Math.max(1.4, hp2.s * 0.018);
-          ctx.beginPath();
-          ctx.moveTo(hp2.x + hr * 0.82, hp2.y + hr * 0.05);
-          ctx.lineTo(hp2.x + hr * 0.66, hp2.y + hr * 0.34);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(hp2.x + hr * 0.18, hp2.y + hr * 0.42, hr * 0.55, 0.3, 1.45);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(hp2.x + hr * 0.38, hp2.y + hr * 0.72);
-          ctx.lineTo(hp2.x + hr * 0.72, hp2.y + hr * 0.66);
-          ctx.stroke();
-        }
-      }
+      /* Cuerpo bueno en competición (v7.4): la malla única de
+         Cartas animada con estas articulaciones. Fuera el atleta
+         por piezas: la equipación es la superficie del cuerpo. */
+      /* v7.5: el brazo de lanzar va hacia la cámara (+z) y el libre
+         al fondo. Antes el de lanzar quedaba tras el tronco y la
+         jabalina parecía atravesarle la cabeza. La zancada da el
+         lado de lanzar en -z; aquí se espeja solo para pintar. */
+      elbowT = { x: elbowT.x, y: elbowT.y, z: -elbowT.z };
+      handT = { x: handT.x, y: handT.y, z: -handT.z };
+      elbowF = { x: elbowF.x, y: elbowF.y, z: -elbowF.z };
+      handF = { x: handF.x, y: handF.y, z: -handF.z };
+      var meshTwist = Math.max(pose.twist || 0, bb);
+      drawCompetitionBody(ctx, proj, cam, look, {
+        ax: ax, twist: meshTwist, number: rival ? '7' : '1',
+        joints: [hip, chest, head, kneeL, footL, kneeR, footR,
+          { x: chest.x + meshTwist * 0.14, y: chest.y + 0.04, z: chest.z - 0.24 * bw },
+          elbowF, handF,
+          { x: chest.x - meshTwist * 0.18, y: chest.y + 0.04, z: chest.z + 0.24 * bw },
+          elbowT, handT]
+      });
       if (!flight) {
         var ang = (match ? match.angle : 38) * Math.PI / 180;
         /* Punta estable en carrera: casi plana de frente y subiendo
@@ -6323,9 +6350,8 @@
         function jpt(along) {
           return { x: handT.x + dir.x * along, y: handT.y + dir.y * along, z: handT.z };
         }
-        var jc = rival ? { cola: '#9aa7c7', asta: '#c8d2e8', encordado: '#5a3a1e', punta: '#ffffff' }
-          : { cola: look.cola.color, asta: look.asta.color,
-              encordado: look.encordado.color, punta: look.punta.color };
+        var jc = { cola: look.cola.color, asta: look.asta.color,
+          encordado: look.encordado.color, punta: look.punta.color };
         line3(jpt(-1.3), jpt(-0.82), jc.cola, 0.055);
         line3(jpt(-0.82), jpt(-0.14), jc.asta, 0.05);
         line3(jpt(-0.14), jpt(0.18), '#5a3a1e', 0.085);

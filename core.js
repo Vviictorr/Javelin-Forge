@@ -1,4 +1,4 @@
-/* Javelin Forge v7.3 · lógica pura del juego (sin DOM).
+/* Javelin Forge v7.5 · lógica pura del juego (sin DOM).
    Se carga como script clásico en el navegador (window.JF) y en Node para
    las pruebas (module.exports). Sin dependencias: funciona en GitHub Pages,
    en el ZIP file:// y sin conexión. */
@@ -185,10 +185,10 @@
     cola: ['#9fb3c8', '#4aa8ff', '#3ddc97', '#ffb02e', '#e63950', '#b06bff',
       '#ffd24a', '#f2f5ff', '#ff8a3d', '#117a65', '#c8102e', '#232c52',
       '#ff4d6d', '#7d3c98', '#ffd24a'],
-    botas: ['#232c52', '#101a4a', '#e63950', '#f2f5ff', '#117a65', '#ffb02e',
+    botas: ['#e63950', '#4aa8ff', '#ffd24a', '#f2f5ff', '#117a65', '#ffb02e',
       '#ffd24a', '#c8102e', '#4aa8ff', '#2b2118', '#ff8a3d', '#b06bff',
       '#3ddc97', '#ff4d6d', '#ffd24a'],
-    guante: ['#17204a', '#e63950', '#f2f5ff', '#232c52', '#ffb02e', '#117a65',
+    guante: ['#ffd24a', '#e63950', '#4aa8ff', '#232c52', '#ffb02e', '#117a65',
       '#ffd24a', '#101a4a', '#c8102e', '#4aa8ff', '#ff8a3d', '#b06bff',
       '#3ddc97', '#ff4d6d', '#ffd24a'],
     zapatillas: ['#f2f5ff', '#3ddc97', '#4aa8ff', '#ffb02e', '#e63950', '#232c52',
@@ -197,10 +197,10 @@
     camiseta: ['#3ddc97', '#f2f5ff', '#4aa8ff', '#e63950', '#17204a', '#ffb02e',
       '#ffd24a', '#c8102e', '#ff4d6d', '#9fb3c8', '#ff8a3d', '#232c52',
       '#101a4a', '#b06bff', '#ffd24a'],
-    faja: ['#232c52', '#17204a', '#e63950', '#101a4a', '#2b2118', '#5a3a1e',
-      '#ffd24a', '#3a2a18', '#c9a24a', '#4aa8ff', '#232c52', '#ff8a3d',
-      '#101a4a', '#b06bff', '#ffd24a'],
-    codera: ['#f2f5ff', '#9fb3c8', '#4aa8ff', '#17204a', '#e63950', '#232c52',
+    faja: ['#e63950', '#ff8a3d', '#ffd24a', '#3ddc97', '#4aa8ff', '#b06bff',
+      '#ffd24a', '#ff4d6d', '#c9a24a', '#4aa8ff', '#e63950', '#ff8a3d',
+      '#3ddc97', '#b06bff', '#ffd24a'],
+    codera: ['#ff8a3d', '#4aa8ff', '#ffd24a', '#e63950', '#3ddc97', '#b06bff',
       '#ffb02e', '#ffd24a', '#ff4d6d', '#3ddc97', '#f2f5ff', '#101a4a',
       '#b06bff', '#ffd24a', '#ffd24a']
   };
@@ -2408,95 +2408,109 @@
       return { x: lerp(p.x, q.x, b), y: lerp(p.y, q.y, b), z: lerp(p.z, q.z, b) };
     }
     function ease(t) { return t * t * (3 - 2 * t); }
-    var hipY = 0.88 + Math.abs(Math.sin(cyc * Math.PI)) * (0.035 + sp * 0.03) - b * 0.03;
-    /* --- Pierna de frente: apoyo 38 %, balanceo 62 % --- */
-    function frontLeg(phase, zSide) {
-      var u = fract(phase), stride = 0.72 + sp * 0.5, foot, stance;
+    /* IK de dos huesos (v7.5): Víctor vio el cuerpo «muy raro» en
+       competición y tenía razón. La rodilla/codo se calculaban a ojo
+       (mitad de camino + un empujón) y muslo y gemelo cambiaban de
+       0,35 a 0,75 m según el fotograma: una pierna se encogía y la
+       otra se estiraba como una cola. Ahora cada miembro tiene sus
+       dos huesos de longitud fija y la articulación sale de IK con
+       polo (rodilla hacia delante, codo hacia abajo/atrás), así el
+       cuerpo es el mismo en todos los fotogramas. */
+    function ikJoint(root, end, l1, l2, pole) {
+      var dx = end.x - root.x, dy = end.y - root.y, dz = end.z - root.z;
+      var d = Math.hypot(dx, dy, dz) || 0.001;
+      var dc = Math.max(Math.abs(l1 - l2) + 0.02, Math.min(l1 + l2 - 0.015, d));
+      var ux = dx / d, uy = dy / d, uz = dz / d;
+      var a = (l1 * l1 - l2 * l2 + dc * dc) / (2 * dc);
+      var h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+      var px = pole.x - ux * (pole.x * ux + pole.y * uy + pole.z * uz);
+      var py = pole.y - uy * (pole.x * ux + pole.y * uy + pole.z * uz);
+      var pz = pole.z - uz * (pole.x * ux + pole.y * uy + pole.z * uz);
+      var pl = Math.hypot(px, py, pz) || 1;
+      return { x: root.x + ux * a + px / pl * h,
+        y: root.y + uy * a + py / pl * h,
+        z: root.z + uz * a + pz / pl * h };
+    }
+    var hipY = 0.84 + Math.abs(Math.sin(cyc * Math.PI)) * (0.025 + sp * 0.02) - b * 0.015;
+    var sway = Math.sin(cyc * Math.PI) * 0.018;
+    var hip = { x: 0, y: hipY, z: sway * (1 - b) };
+    /* --- Pie de frente: apoyo 38 %, balanceo 62 % --- */
+    function frontFoot(phase, zSide) {
+      var u = fract(phase), amp = 0.33 + sp * 0.10, foot, stance;
       if (u < 0.38) { /* apoyo: el pie va hacia atrás a velocidad del cuerpo */
-        var p = u / 0.38;
-        foot = { x: stride * (0.5 - p), y: 0.045, z: zSide };
+        foot = { x: amp * (1 - 2 * (u / 0.38)), y: 0.045, z: zSide };
         stance = true;
-      } else { /* balanceo: rodilla alta y pie que busca el suelo delante */
+      } else { /* balanceo: el pie busca el suelo delante */
         var q = (u - 0.38) / 0.62;
-        foot = { x: stride * (-0.5 + ease(q)), z: zSide,
-          y: 0.045 + Math.sin(q * Math.PI) * (0.3 + sp * 0.22) };
+        foot = { x: amp * (-1 + 2 * ease(q)), z: zSide,
+          y: 0.045 + Math.sin(q * Math.PI) * (0.26 + sp * 0.2) };
         stance = false;
       }
-      /* Rodilla continua: se flexiona al despegar, sube en el
-         balanceo y se extiende antes de apoyar (sin saltos). */
-      var bend, kneeLift;
-      if (stance) {
-        var pp = u / 0.38;
-        bend = 0.08 + 0.18 * ease(Math.max(0, (pp - 0.55) / 0.45));
-        kneeLift = 0.02;
-      } else {
-        var qq = (u - 0.38) / 0.62;
-        bend = lerp(0.26, 0.08, qq) + Math.sin(qq * Math.PI) * 0.32;
-        kneeLift = 0.02 + Math.sin(qq * Math.PI) * 0.09;
-      }
-      var knee = { x: foot.x * 0.42 + bend, y: (hipY + foot.y) / 2 + kneeLift,
-        z: zSide * 0.92 };
-      return { knee: knee, foot: foot, stance: stance };
+      return { foot: foot, stance: stance };
     }
-    /* --- Pierna cruzada: ciclo de dos pasos sin reinicio ---
-       Derecha: cruza por delante en el aire (z + -> -) y apoya
-       cruzada; izquierda: apoya y luego pasa por su lado. */
-    function crossLegs() {
-      var u = fract(cyc / 2), right, left;
-      if (u < 0.5) { /* derecha cruza en el aire, izquierda apoya */
+    /* --- Pies cruzados: ciclo de dos pasos sin reinicio ---
+       Derecha: cruza por delante en el aire y apoya cruzada;
+       izquierda: apoya y luego pasa por su lado. Amplitud dentro
+       del alcance real de la pierna (antes ±0,64 m era imposible
+       con la cadera a 0,89: la pierna se estiraba). */
+    function crossFeet() {
+      var u = fract(cyc / 2), right, left, amp = 0.42 + sp * 0.04;
+      if (u < 0.5) {
         var p = ease(u * 2);
-        right = { foot: { x: lerp(-0.58, 0.64, p), z: lerp(0.08, -0.26, p),
-            y: 0.045 + Math.sin(u * 2 * Math.PI) * 0.3 },
-          knee: { x: lerp(-0.26, 0.44, p), y: 0.48 + Math.sin(u * 2 * Math.PI) * 0.25,
-            z: lerp(0.02, -0.2, p) }, stance: false };
-        var q = u * 2;
-        left = { foot: { x: lerp(0.58, -0.64, q), y: 0.045, z: -0.18 },
-          knee: { x: lerp(0.34, -0.3, q), y: 0.47, z: -0.17 }, stance: true };
-      } else { /* derecha apoya cruzada, izquierda pasa por su lado */
+        right = { foot: { x: lerp(-amp, amp, p), z: lerp(0.14, -0.24, p),
+            y: 0.045 + Math.sin(u * 2 * Math.PI) * 0.24 }, stance: false };
+        left = { foot: { x: lerp(amp, -amp, u * 2), y: 0.045, z: -0.17 },
+          stance: true };
+      } else {
         var p2 = (u - 0.5) * 2;
-        right = { foot: { x: lerp(0.64, -0.58, p2), y: 0.045, z: lerp(-0.26, 0.08, p2) },
-          knee: { x: lerp(0.44, -0.26, p2), y: 0.48, z: lerp(-0.2, 0.02, p2) }, stance: true };
-        var q2 = ease(p2);
-        left = { foot: { x: lerp(-0.64, 0.58, q2), z: -0.19,
-            y: 0.045 + Math.sin(p2 * Math.PI) * 0.26 },
-          knee: { x: lerp(-0.3, 0.34, q2), y: 0.47 + Math.sin(p2 * Math.PI) * 0.22, z: -0.18 },
-          stance: false };
+        right = { foot: { x: lerp(amp, -amp, p2), y: 0.045,
+            z: lerp(-0.24, 0.14, p2) }, stance: true };
+        left = { foot: { x: lerp(-amp, amp, ease(p2)), z: -0.18,
+            y: 0.045 + Math.sin(p2 * Math.PI) * 0.22 }, stance: false };
       }
       return { right: right, left: left };
     }
-    var fL = frontLeg(cyc / 2, -0.16), fR = frontLeg(cyc / 2 + 0.5, 0.16);
-    var cr = crossLegs();
-    var legL = { knee: mixPt(fL.knee, cr.left.knee), foot: mixPt(fL.foot, cr.left.foot),
-      stance: b > 0.5 ? cr.left.stance : fL.stance };
-    var legR = { knee: mixPt(fR.knee, cr.right.knee), foot: mixPt(fR.foot, cr.right.foot),
-      stance: b > 0.5 ? cr.right.stance : fR.stance };
+    var fL = frontFoot(cyc / 2, -0.16), fR = frontFoot(cyc / 2 + 0.5, 0.16);
+    var cr = crossFeet();
+    var footL = mixPt(fL.foot, cr.left.foot);
+    var footR = mixPt(fR.foot, cr.right.foot);
+    var hipL = { x: hip.x, y: hipY - 0.02, z: hip.z - 0.125 };
+    var hipR = { x: hip.x, y: hipY - 0.02, z: hip.z + 0.125 };
+    var kneeL = ikJoint(hipL, footL, 0.47, 0.47, { x: 1, y: 0.1, z: -0.08 });
+    var kneeR = ikJoint(hipR, footR, 0.47, 0.47, { x: 1, y: 0.1, z: 0.08 });
     /* Tronco: de frente inclinado y estable a de lado, hombros
        girados en contra de la cadera y cabeza mirando al sector. */
-    var sway = Math.sin(cyc * Math.PI) * 0.02;
-    var hip = { x: 0, y: hipY, z: sway * (1 - b) };
-    var chestF = { x: 0.17, y: hipY + 0.55, z: -sway };
-    var chestC = { x: -0.07, y: hipY + 0.53, z: 0.05 };
+    var chestF = { x: 0.15, y: hipY + 0.52, z: -sway };
+    var chestC = { x: -0.05, y: hipY + 0.51, z: 0.04 };
     var chest = mixPt(chestF, chestC);
-    var head = { x: chest.x + lerp(0.1, 0.17, b), y: chest.y + 0.29, z: chest.z * 0.45 };
+    var head = { x: chest.x + lerp(0.09, 0.15, b), y: chest.y + 0.30,
+      z: chest.z * 0.45 };
     /* Brazos. Frente: el de lanzar quieto junto a la oreja (la
        jabalina no se balancea), el libre bombea contra la pierna
-       izquierda. Cruzado: el de lanzar atrás y extendido, el libre
-       delante apuntando al sector. */
-    var pump = Math.sin(cyc * Math.PI) * (0.16 + sp * 0.14);
-    var elbowTF = { x: chestF.x - 0.04, y: chestF.y - 0.3, z: -0.3 };
-    var handTF = { x: chestF.x + 0.15, y: chestF.y + 0.24, z: -0.31 };
-    var elbowFF = { x: chestF.x - 0.02 - pump * 0.5, y: chestF.y - 0.32, z: 0.3 };
-    var handFF = { x: chestF.x + 0.1 - pump, y: chestF.y - 0.04 + Math.abs(pump) * 0.3, z: 0.32 };
-    var elbowTC = { x: chestC.x - 0.44, y: chestC.y + 0.05, z: -0.3 };
-    var handTC = { x: chestC.x - 0.84, y: chestC.y + 0.17, z: -0.35 };
-    var elbowFC = { x: chestC.x + 0.36, y: chestC.y - 0.2, z: 0.29 };
-    var handFC = { x: chestC.x + 0.64, y: chestC.y + 0.0, z: 0.33 };
+       izquierda. Cruzado: el de lanzar atrás y extendido dentro
+       del alcance del brazo, el libre delante apuntando al sector.
+       El codo sale de IK: nada de brazos-pincho ni codos imposibles. */
+    var pump = Math.sin(cyc * Math.PI) * (0.13 + sp * 0.1);
+    var handTF = { x: chestF.x + 0.10, y: chestF.y + 0.18, z: -0.30 };
+    var handFF = { x: chestF.x + 0.06 - pump, y: chestF.y - 0.16 + Math.abs(pump) * 0.35, z: 0.30 };
+    var handTC = { x: chestC.x - 0.56, y: chestC.y + 0.13, z: -0.32 };
+    var handFC = { x: chestC.x + 0.47, y: chestC.y - 0.03, z: 0.30 };
+    var handT = mixPt(handTF, handTC), handF = mixPt(handFF, handFC);
+    var shT = { x: chest.x, y: chest.y + 0.03, z: chest.z - 0.24 };
+    var shF = { x: chest.x, y: chest.y + 0.03, z: chest.z + 0.24 };
+    /* Polo = dónde quiere estar el codo: abajo junto al cuerpo en
+       la carrera de frente (mano junto a la oreja) y ligeramente
+       abajo con el brazo extendido atrás al cruzar. */
+    var poleT = { x: lerp(-0.4, -0.30, b), y: lerp(-1, -0.12, b), z: lerp(-0.4, -0.08, b) };
+    var poleF = { x: lerp(-0.05, -0.10, b), y: lerp(-0.31, -0.26, b), z: 0.08 };
+    var elbowT = ikJoint(shT, handT, 0.31, 0.29, poleT);
+    var elbowF = ikJoint(shF, handF, 0.31, 0.29, poleF);
     return {
       hip: hip, chest: chest, head: head, blend: b,
-      kneeL: legL.knee, footL: legL.foot, kneeR: legR.knee, footR: legR.foot,
-      elbowT: mixPt(elbowTF, elbowTC), handT: mixPt(handTF, handTC),
-      elbowF: mixPt(elbowFF, elbowFC), handF: mixPt(handFF, handFC),
-      contactL: legL.stance, contactR: legR.stance,
+      kneeL: kneeL, footL: footL, kneeR: kneeR, footR: footR,
+      elbowT: elbowT, handT: handT, elbowF: elbowF, handF: handF,
+      contactL: b > 0.5 ? cr.left.stance : fL.stance,
+      contactR: b > 0.5 ? cr.right.stance : fR.stance,
       /* giro de hombros: 0 de frente, 1 de lado (para pintar el torso) */
       twist: b
     };
@@ -2584,7 +2598,21 @@
      girar: solo se escorza y se oculta tras el cuerpo, como en una
      skin de Fortnite o un jugador de FIFA. Lógica pura: la interfaz
      solo proyecta, ordena caras por profundidad y rellena. */
-  function bodyMesh(build, hairStyle, number) {
+  function bodyMesh(build, hairStyle, number, detail, poseIn) {
+    var LOW = detail === 'low' || detail === 'comp'; /* malla ligera para competir */
+    var COMP = detail === 'comp'; /* aún más ligera: se teje por pose en el partido */
+    /* v7.4: la MISMA malla una, posable. La pose mueve los puntos de
+       control de brazos/piernas y la inclinación/giro del tronco
+       ANTES de tejer: sigue siendo una sola superficie con la ropa
+       pintada, en cualquier postura y ángulo. Así el cuerpo de
+       Cartas/Perfil/VS es también el del lanzamiento y el lobby,
+       sin volver al muñeco por piezas. pose: {lean, twist,
+       legL/legR:{swing,lift,bend,cross}, armT/armF:{handY,handZ,
+       elbowY,elbowZ}, javDir:[x,y,z]}; todo opcional. */
+    var pose = poseIn && typeof poseIn === 'object' ? poseIn : {};
+    function pnum(v, dflt) { return isFinite(v) ? Number(v) : dflt; }
+    var lean = pnum(pose.lean, 0);   /* tronco: + adelante, - atrás */
+    var twist = pnum(pose.twist, 0); /* hombros contra cadera (rad) */
     var bw = isFinite(build) ? Math.max(0.8, Math.min(1.3, build)) : 1;
     var hair = ['corto', 'cresta', 'coleta', 'rapado'].indexOf(hairStyle) >= 0
       ? hairStyle : 'corto';
@@ -2630,9 +2658,9 @@
     var profile = [
       [0.795, 0.105, 0.088, 0.000], [0.850, 0.168, 0.128, 0.000],
       [0.920, 0.192, 0.142, 0.000], [0.980, 0.186, 0.138, 0.004],
-      [1.015, 0.178, 0.133, 0.008], [1.045, 0.172, 0.129, 0.010],
-      [1.060, 0.178, 0.134, 0.011], [1.100, 0.176, 0.133, 0.012],
-      [1.120, 0.168, 0.127, 0.013], [1.180, 0.174, 0.130, 0.015],
+      [1.015, 0.180, 0.135, 0.008], [1.045, 0.186, 0.142, 0.010],
+      [1.070, 0.194, 0.148, 0.011], [1.105, 0.192, 0.146, 0.012],
+      [1.130, 0.172, 0.130, 0.013], [1.180, 0.174, 0.130, 0.015],
       [1.255, 0.192, 0.137, 0.016], [1.320, 0.212, 0.144, 0.015],
       [1.400, 0.234, 0.148, 0.012], [1.460, 0.244, 0.144, 0.008],
       [1.520, 0.232, 0.130, 0.004], [1.570, 0.192, 0.112, 0.002],
@@ -2688,13 +2716,14 @@
     function centralZone(x, y, z, phi) {
       var front = Math.sin(phi) > 0.25, back = Math.sin(phi) < -0.25;
       var side = Math.abs(Math.cos(phi));
-      if (y < 1.048) { /* pantalón pintado sobre la cadera */
+      if (y < 1.040) { /* pantalón pintado sobre la cadera */
         if (side > 0.965 && y > 0.84) return 'shortsStripe';
         return 'shorts';
       }
       if (y < 1.62) { /* camiseta + faja, todo superficie */
-        if (y >= 1.048 && y <= 1.112) {
-          if (front && Math.abs(x) < 0.034 && y > 1.062 && y < 1.098) return 'buckle';
+        if (y >= 1.038 && y <= 1.158) {
+          if (front && Math.abs(x) < 0.056 && y > 1.072 && y < 1.124) return 'buckle';
+          if (y < 1.058 || y > 1.138) return 'fajaTrim';
           return 'faja';
         }
         if (front || back) {
@@ -2725,8 +2754,8 @@
       }
       return 'skin';
     }
-    var SEG = 64, rings = [];
-    for (var yy = 0.795; yy <= 1.939; yy += yy > 1.60 ? 0.0085 : 0.016) {
+    var SEG = COMP ? 18 : LOW ? 30 : 64, rings = [];
+    for (var yy = 0.795; yy <= 1.939; yy += (yy > 1.60 ? 0.0085 : 0.016) * (COMP ? 3.4 : LOW ? 2.1 : 1)) {
       rings.push(Math.min(yy, 1.938));
     }
     if (rings[rings.length - 1] < 1.938) rings.push(1.938);
@@ -2769,6 +2798,22 @@
         }
         x += Math.cos(phi) * bump;
         z += Math.sin(phi) * bump;
+        /* Pose del tronco (v7.4): inclinación y giro de hombros se
+           aplican a los vértices del tubo continuo, creciendo desde
+           la cadera; la cabeza gira menos que los hombros (mira al
+           sector). Sin cortes: el tubo se dobla, no se parte. */
+        if (lean || twist) {
+          var bendT = smooth((y - 0.98) / 0.62);
+          z += lean * bendT * 0.55;
+          var tw = twist * bendT * (y > 1.62 ? 0.45 : 1);
+          if (tw) {
+            var czw = cz + lean * bendT * 0.55;
+            var dxw = x, dzw = z - czw;
+            var cosW = Math.cos(tw), sinW = Math.sin(tw);
+            x = dxw * cosW - dzw * sinW;
+            z = czw + dxw * sinW + dzw * cosW;
+          }
+        }
         var vy = y;
         if (hair === 'cresta' && y > 1.80) { /* cresta esculpida */
           vy += 0.085 * gauss(x / 0.030) * smooth((y - 1.80) / 0.07) *
@@ -2802,6 +2847,7 @@
     /* Camino suave (Catmull-Rom) con radio por punto de control:
        el músculo es el radio del tubo, la ropa es su color. */
     function samplePath(controls, perSeg) {
+      if (LOW) perSeg = Math.max(3, Math.round(perSeg / (COMP ? 3.2 : 2)));
       var pts = [];
       function cr(p0, p1, p2, p3, t) {
         var t2 = t * t, t3 = t2 * t;
@@ -2832,6 +2878,7 @@
       return pts;
     }
     function tube(samples, seg, zoneFn) {
+      if (LOW) seg = Math.max(9, Math.round(seg / (COMP ? 3 : 2)));
       var idx = [], normal = [1, 0, 0];
       samples.forEach(function (sm, i) {
         var a = samples[Math.max(0, i - 1)].p;
@@ -2884,6 +2931,26 @@
       var el = raised ? [0.405 * bw, 1.320, -0.020] : [-0.375 * bw, 1.260, 0.070];
       var wr = raised ? [0.352 * bw, 1.575, 0.082] : [-0.318 * bw, 1.065, 0.148];
       var hd = raised ? [0.346 * bw, 1.655, 0.102] : [-0.302 * bw, 0.995, 0.168];
+      /* Pose (v7.4): el hombro sigue al tronco (lean/twist) y codo/
+         mano van a donde diga la postura (atrás en el cruce, arriba
+         en la suelta, latigazo en el vuelo). La muñeca se interpola
+         entre codo y mano para que el tubo no se quiebre. */
+      var ap = (raised ? pose.armT : pose.armF) || {};
+      sh[2] += lean * 0.30 - side * twist * 0.20;
+      if (Array.isArray(ap.elbow) && ap.elbow.every(isFinite)) {
+        /* Articulación completa (v7.5, competición): el tubo sigue
+           hombro-codo-mano de la zancada IK tal cual. */
+        el = ap.elbow.slice();
+        if (Array.isArray(ap.hand) && ap.hand.every(isFinite)) hd = ap.hand.slice();
+      } else {
+        if (isFinite(ap.elbowY)) el[1] = Number(ap.elbowY);
+        if (isFinite(ap.elbowZ)) el[2] = Number(ap.elbowZ);
+        if (isFinite(ap.handY)) hd[1] = Number(ap.handY);
+        if (isFinite(ap.handZ)) hd[2] = Number(ap.handZ);
+        el[2] += lean * 0.22; hd[2] += lean * 0.34;
+      }
+      wr = [el[0] + (hd[0] - el[0]) * 0.78, el[1] + (hd[1] - el[1]) * 0.78,
+        el[2] + (hd[2] - el[2]) * 0.78];
       var samples = samplePath([
         C(side * 0.150 * bw, 1.500, 0, 0.088),
         C(sh[0], sh[1], sh[2], 0.100),
@@ -2895,12 +2962,19 @@
         C(hd[0] + (hd[0] - wr[0]) * 0.55, hd[1] + (hd[1] - wr[1]) * 0.55,
           hd[2] + (hd[2] - wr[2]) * 0.55, 0.020, 0.8)
       ], 8);
+      /* Zonas por fracción del brazo (v7.4): con la pose el brazo se
+         extiende y la distancia absoluta movía la codera/guante
+         hasta hacerlos desaparecer; la fracción los mantiene en el
+         codo y la mano en cualquier postura. */
+      var armTotal = samples[samples.length - 1].s || 1;
       tube(samples, 26, function (a, b) {
-        var s = (a.s + b.s) / 2;
-        if (s < 0.255) return 'jersey';           /* manga */
-        if (s < 0.295) return 'stripe';           /* puño de la manga */
-        if (raised && s > 0.440 && s < 0.505) return 'codera';
-        if (raised && s > 0.615) return 'glove';  /* guante */
+        var s = (a.s + b.s) / 2, f = s / armTotal;
+        if (f < 0.355) return 'jersey';           /* manga */
+        if (f < 0.41) return 'stripe';            /* puño de la manga */
+        if (raised && f > 0.575 && f < 0.735) {
+          return (f < 0.605 || f > 0.705) ? 'coderaTrim' : 'codera';
+        }
+        if (raised && f > 0.825) return 'glove';  /* guante */
         return 'skin';
       });
       return hd;
@@ -2914,31 +2988,60 @@
       var hip = [side * 0.125 * bw, 0.945, side < 0 ? 0.015 : -0.015];
       var knee = [side * 0.188 * bw, 0.552, side < 0 ? 0.072 : -0.028];
       var ank = [side * 0.182 * bw, 0.128, side < 0 ? 0.105 : -0.078];
+      /* Pose (v7.4): swing desplaza el pie adelante/atrás, lift lo
+         levanta en el balanceo, bend adelanta la rodilla y cross lo
+         cruza hacia el otro lado (pasos cruzados de verdad). Todo
+         sobre los puntos de control: la pierna sigue siendo el
+         mismo tubo con pernera, calcetín y zapatilla pintados. */
+      var lp = (side < 0 ? pose.legL : pose.legR) || {};
+      var lift = Math.max(0, pnum(lp.lift, 0));
+      if (Array.isArray(lp.knee) && lp.knee.every(isFinite) &&
+          Array.isArray(lp.ankle) && lp.ankle.every(isFinite)) {
+        /* Articulación completa (v7.5, competición): rodilla y
+           tobillo de la zancada IK; el tubo los sigue con su radio. */
+        knee = lp.knee.slice(); ank = lp.ankle.slice();
+        lift = Math.max(0, ank[1] - 0.128);
+      } else {
+        var swing = pnum(lp.swing, 0), bend = pnum(lp.bend, 0),
+          cross = pnum(lp.cross, 0);
+        knee[2] += swing * 0.48 + bend * 0.55;
+        knee[1] += lift * 0.45 + bend * 0.10;
+        knee[0] += cross * 0.55;
+        ank[2] += swing - bend * 0.22;
+        ank[1] += lift;
+        ank[0] += cross;
+      }
+      var footY = lift;
+      function mixC(a, b, t, r, flat) {
+        return C(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t,
+          a[2] + (b[2] - a[2]) * t, r, flat);
+      }
       var samples = samplePath([
-        C(side * 0.095 * bw, 1.020, 0, 0.126),
-        C(hip[0], hip[1], hip[2], 0.132),
-        C(side * 0.158 * bw, 0.765, (hip[2] + knee[2]) / 2, 0.126),
-        C(side * 0.172 * bw, 0.700, (hip[2] + knee[2]) / 2 + 0.008, 0.108),
+        C(side * 0.095 * bw, 1.020, 0, 0.118),
+        C(hip[0], hip[1], hip[2], 0.124),
+        mixC(hip, knee, 0.45, 0.114),
+        mixC(hip, knee, 0.74, 0.100),
         C(knee[0], knee[1], knee[2], 0.073),
-        C(side * 0.190 * bw, 0.415, knee[2] - 0.018, 0.086),
-        C(side * 0.186 * bw, 0.265, (knee[2] + ank[2]) / 2, 0.058),
+        mixC(knee, ank, 0.34, 0.086),
+        mixC(knee, ank, 0.68, 0.058),
         C(ank[0], ank[1], ank[2], 0.046),
-        C(ank[0], 0.052, ank[2] - 0.048, 0.050, 0.70),
-        C(ank[0], 0.044, ank[2] + 0.055, 0.049, 0.66),
-        C(ank[0], 0.040, ank[2] + 0.135, 0.041, 0.64),
-        C(ank[0], 0.036, ank[2] + 0.185, 0.016, 0.7)
+        C(ank[0], 0.052 + footY, ank[2] - 0.048, 0.050, 0.70),
+        C(ank[0], 0.044 + footY, ank[2] + 0.055, 0.049, 0.66),
+        C(ank[0], 0.040 + footY, ank[2] + 0.135, 0.041, 0.64),
+        C(ank[0], 0.036 + footY, ank[2] + 0.185, 0.016, 0.7)
       ], 9);
+      var legTotal = samples[samples.length - 1].s || 1;
       tube(samples, 26, function (a, b, th, cen, off) {
-        var s = (a.s + b.s) / 2, y = cen[1];
-        if (s > 0.945) { /* zapatilla: suela abajo, cordones arriba */
+        var s = (a.s + b.s) / 2, f = s / legTotal;
+        if (f > 0.82) { /* zapatilla: suela abajo, cordones arriba */
           if (off[1] < -0.020) return 'sole';
-          if (Math.abs(off[0]) > 0.034 && s > 1.00) return 'stripe';
-          if (off[1] > 0.018 && s > 1.04 && s < 1.16 &&
-              Math.floor((s - 1.04) / 0.032) % 2 === 0) return 'stripe';
+          if (Math.abs(off[0]) > 0.040 && f > 0.89 && f < 0.95) return 'stripe';
+          if (off[1] > 0.018 && f > 0.90 && f < 0.99 &&
+              Math.floor((f - 0.90) / 0.028) % 2 === 0) return 'stripe';
           return shoeZone;
         }
-        if (s < 0.340) return s > 0.298 ? 'shortsHem' : 'shorts';
-        if (s > 0.800) return s < 0.845 ? 'jersey' : 'sock'; /* calcetín */
+        if (f < 0.31) return f > 0.265 ? 'shortsHem' : 'shorts';
+        if (f > 0.70) return f < 0.745 ? 'jersey' : 'sock'; /* calcetín */
         return 'skin';
       });
     }
@@ -2956,7 +3059,21 @@
 
     /* Jabalina agarrada: tubo en la misma malla y la misma pasada,
        así la mano la tapa y la destapa como un objeto de verdad. */
-    var dir = norm([0.34, 0.88, 0.38]);
+    if (pose.noJavelin) {
+      var zoneCounts0 = {};
+      faces.forEach(function (f) { zoneCounts0[f.zone] = (zoneCounts0[f.zone] || 0) + 1; });
+      var minY0 = 99, maxY0 = -99, maxX0 = 0;
+      vertices.forEach(function (v) {
+        minY0 = Math.min(minY0, v[1]); maxY0 = Math.max(maxY0, v[1]);
+        maxX0 = Math.max(maxX0, Math.abs(v[0]));
+      });
+      return { vertices: vertices, faces: faces, zoneCounts: zoneCounts0,
+        height: Math.round((maxY0 - minY0) * 1000) / 1000,
+        width: Math.round(maxX0 * 2 * 1000) / 1000, handR: handR };
+    }
+    var dir = (Array.isArray(pose.javDir) && pose.javDir.length === 3 &&
+      pose.javDir.every(isFinite))
+      ? norm(pose.javDir.slice()) : norm([0.34, 0.88, 0.38]);
     function along(t) {
       return [handR[0] + dir[0] * t, handR[1] + dir[1] * t, handR[2] + dir[2] * t];
     }
@@ -3059,6 +3176,51 @@
     return { flow: flow, best: best, perfects: perfects, tier: tier,
       label: flow >= 7 ? '¡EN LLAMAS!' : flow >= 5 ? '¡Caliente!'
         : flow >= 3 ? 'En ritmo' : flow >= 1 ? 'Arrancando' : 'A calentar' };
+  }
+  /* Nota de fase (v7.4, como el feedback por tiro de NBA 2K/FIFA):
+     cada sección deja su nota visible en la cadena de fases, para
+     saber de un vistazo dónde se ganó o se perdió el lanzamiento.
+     Solo lectura: la calidad numérica no cambia. */
+  function phaseGrade(quality) {
+    var q = isFinite(quality) ? clamp01(quality) : 0;
+    var pct = Math.round(q * 100);
+    if (q >= 0.88) return { letter: 'S', label: '¡Perfecta!', pct: pct, cls: 'q-great' };
+    if (q >= 0.72) return { letter: 'A', label: 'Muy bien', pct: pct, cls: 'q-good' };
+    if (q >= 0.55) return { letter: 'B', label: 'Bien', pct: pct, cls: 'q-good' };
+    if (q >= 0.40) return { letter: 'C', label: 'Regular', pct: pct, cls: 'q-mid' };
+    return { letter: 'D', label: 'Floja', pct: pct, cls: 'q-bad' };
+  }
+  /* Fase del pulso (v7.4, anillo de ritmo tipo Rhythm Heaven/osu!):
+     0 justo en el pulso, crece hasta el siguiente. La interfaz
+     cierra un anillo sobre el objetivo con esta fase, así el
+     «cuándo tocar» se ve venir en vez de adivinarse. */
+  function beatPhase(elapsedMs, targetMs) {
+    var target = isFinite(targetMs) && targetMs > 0 ? targetMs : CADENCE_TARGET_MS.frente;
+    var t = isFinite(elapsedMs) ? Math.max(0, Number(elapsedMs)) : 0;
+    var phase = (t / target) % 1;
+    return { phase: Math.round(phase * 1000) / 1000,
+      msToBeat: Math.round((1 - phase) * target),
+      beat: Math.floor(t / target) };
+  }
+  /* Zonas de riesgo del bloqueo (v7.4): la barra SEGURO → CLAVA →
+     LÍMITE → FALTA con los mismos umbrales que blockFeedback, para
+     que el riesgo/recompensa se lea antes de tocar, no después. */
+  function blockRiskZones() {
+    return [
+      { id: 'pronto', label: 'PRONTO', from: 0, to: 0.62, cls: 'risk-early' },
+      { id: 'seguro', label: 'SEGURO', from: 0.62, to: 0.68, cls: 'risk-safe' },
+      { id: 'clavado', label: '¡CLAVA!', from: 0.68, to: 0.76, cls: 'risk-perfect' },
+      { id: 'limite', label: 'LÍMITE', from: 0.76, to: 0.82, cls: 'risk-limit' },
+      { id: 'tarde', label: 'FALTA', from: 0.82, to: 1, cls: 'risk-foul' }
+    ];
+  }
+  function blockRiskAt(timing) {
+    var t = clamp01(timing);
+    var zones = blockRiskZones();
+    for (var i = 0; i < zones.length; i++) {
+      if (t >= zones[i].from && (t < zones[i].to || i === zones.length - 1)) return zones[i];
+    }
+    return zones[zones.length - 1];
   }
   /* Guía de suelta en vivo (v7.1, como la flecha de Wii Sports/Golf
      Clash): mientras deslizas, el juego lee dirección, recorrido y
@@ -3186,10 +3348,12 @@
     opts = opts || {};
     var dist = result && isFinite(result.rawDistance) ? Math.max(0, result.rawDistance)
       : result && isFinite(result.distance) ? Math.max(0, result.distance) : 40;
-    var ms = 2300 + dist * 26;
+    /* v7.4: un pelín más de vuelo todavía (Víctor: «que dure más y
+       sea impresionante»): 45 m ≈ 3,9 s, 85 m ≈ 5,1 s. */
+    var ms = 2500 + dist * 30;
     if (opts.rival) ms *= 0.88;
     if (opts.calm) ms *= 0.78;
-    ms = Math.max(1900, Math.min(4800, ms));
+    ms = Math.max(2000, Math.min(5400, ms));
     if (opts.slowFactor) ms = Math.min(11000, ms * Math.max(1, opts.slowFactor));
     return { durationMs: Math.round(ms), distance: Math.round(dist * 100) / 100,
       big: dist >= 65, epic: dist >= 80 };
@@ -4740,9 +4904,12 @@
     look.appearance = appearanceOf(state);
     /* La camiseta equipada manda en el color del torso; si el jugador
        eligió color de equipación en el vestuario, ese manda sobre todo. */
-    look.jersey = look.appearance.kitColor || (look.camiseta && look.camiseta.name
+    look.jersey = (look.camiseta && look.camiseta.name
       ? look.camiseta.color
       : syn.setId && SET_BY_ID[syn.setId] ? SET_BY_ID[syn.setId].color : '#1f6feb');
+    /* El color elegido en el vestuario tiñe franja y detalles, pero
+       ya no tapa la camiseta equipada: lo que te pones, se ve. */
+    look.kitAccent = look.appearance.kitColor || '#ffffff';
     return look;
   }
 
@@ -4764,7 +4931,7 @@
       botas: slot(kit), zapatillas: slot('#f4f6f7'), guante: slot('#2e4053'),
       camiseta: slot(kit), faja: slot('#2e4053'), codera: slot(kit),
       punta: slot('#d5d8dc'), asta: slot(kit), encordado: slot('#2e4053'), cola: slot(kit),
-      jersey: kit, setId: null, setCount: 0,
+      jersey: kit, kitAccent: '#ffffff', setId: null, setCount: 0,
       appearance: {
         skin: skin[0], skinDark: skin[1], hairStyle: hairs[(h >>> 5) % hairs.length],
         hairColor: hairCols[(h >>> 7) % hairCols.length], kitColor: kit,
@@ -5052,7 +5219,7 @@
 
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '7.3', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '7.5', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;
@@ -5130,6 +5297,8 @@
     tapBeat: tapBeat, blockFeedback: blockFeedback, releaseQuality: releaseQuality,
     flightJavelinSegments: flightJavelinSegments, nearClipSegment: nearClipSegment,
     beatGrid: beatGrid, flowChain: flowChain, releaseGuide: releaseGuide,
+    phaseGrade: phaseGrade, beatPhase: beatPhase,
+    blockRiskZones: blockRiskZones, blockRiskAt: blockRiskAt,
     flightPresentation: flightPresentation, flightTimeWarp: flightTimeWarp,
     crowdReaction: crowdReaction,
     blockQuality: blockQuality, techniqueThrow: techniqueThrow,

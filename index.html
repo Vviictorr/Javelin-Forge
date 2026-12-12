@@ -28,18 +28,17 @@
 <main id="app">
   <section id="view-home" class="view">
     <div class="hero card">
-      <canvas id="hero-canvas" width="900" height="400" aria-hidden="true"></canvas>
+      <canvas id="hero-canvas" width="900" height="470" aria-hidden="true"></canvas>
       <div class="hero-text">
         <h1 id="hero-venue">Pista de tierra del barrio</h1>
         <div class="hero-stats">
           <span>Récord <b id="record">0 m</b></span>
-          <span>Equipo <b id="team-power">0</b></span>
           <span class="hero-rating">Media <b id="deck-rating">—</b></span>
           <span>Victorias <b id="wins">0</b></span>
         </div>
       </div>
     </div>
-    <div class="card rival-card">
+    <div class="card rival-card lobby-card">
       <div class="rival-main">
         <div class="rival-avatar" id="rival-avatar" aria-hidden="true"></div>
         <div>
@@ -47,7 +46,7 @@
           <h2 id="rival-name">—</h2>
           <p id="rival-phrase" class="rival-phrase"></p>
           <details class="match-details">
-            <summary>Rival, plan táctico y parte de competición</summary>
+            <summary>Ver plan del partido</summary>
             <p id="rival-info" class="muted"></p>
             <p id="rival-equip" class="rival-equip"></p>
             <div id="match-plan" class="match-plan" aria-label="Plan táctico del partido"></div>
@@ -62,6 +61,13 @@
         <div class="home-league" id="home-league"></div>
       </div>
     </div>
+    <div class="home-quick" aria-label="Accesos rápidos">
+      <button type="button" class="home-quick-btn" data-goto="packs"><span data-icon="sobre" aria-hidden="true"></span>Cofre gratis</button>
+      <button type="button" class="home-quick-btn" data-goto="cards"><span data-icon="cartas" aria-hidden="true"></span>Mejorar equipo</button>
+      <button type="button" class="home-quick-btn" data-goto="pass"><span data-icon="pase" aria-hidden="true"></span>Pase</button>
+    </div>
+    <details class="card home-more">
+      <summary>Entrenar y estadio</summary>
     <div class="card training-card" aria-label="Sesión del entrenador">
       <div class="card-head"><h3>Sesión del entrenador</h3><span class="muted small">Sin premios extra: técnica de verdad</span></div>
       <p class="muted small">Tres ejercicios según tu fase floja, el viento que peor lees y tu regularidad. Se juegan como partidos normales y al terminar se comprueba el objetivo.</p>
@@ -72,6 +78,9 @@
       <div id="venue-list" class="venue-list" role="tablist" aria-label="Elegir estadio"></div>
       <p class="muted small" id="venue-desc"></p>
     </div>
+    </details>
+    <details class="card home-more">
+      <summary>Objetivos, reto y evento de hoy</summary>
     <div class="card goals-card">
       <h3>Próximos objetivos</h3>
       <div id="goals" class="goals"></div>
@@ -105,11 +114,12 @@
         <div id="missions"></div>
       </div>
       <div class="card">
-        <h3>Tu equipo</h3>
+        <h3>Tu equipo · Potencia <b id="team-power">0</b></h3>
         <div id="home-equipped" class="equipped-mini"></div>
         <button class="btn btn-ghost" type="button" data-goto="cards">Mejorar equipo</button>
       </div>
     </div>
+    </details>
   </section>
 
   <section id="view-cards" class="view hidden">
@@ -337,7 +347,7 @@
         <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
       </div>
       <p class="muted small" id="install-hint"></p>
-      <p class="version">Javelin Forge v7.3 · 12 dic 2026</p>
+      <p class="version">Javelin Forge v7.5 · 12 dic 2026</p>
     </div>
   </section>
 </main>

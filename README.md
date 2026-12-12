@@ -211,3 +211,35 @@ calcetines, zapatillas, codera, guante, pelo y cara son zonas de
 color del propio cuerpo, no piezas—, así al girarlo nada se separa
 ni desaparece: solo se escorza y se oculta tras el cuerpo, como una
 skin de videojuego.
+
+v7.4: cuerpo bueno en competición, equipación visible e Inicio
+simple. La malla única compite también en el partido (carrera,
+cruces, bloqueo, suelta y rival) deformada por la zancada con pesos
+de piel suaves y detalle ligero para que vaya fluido en móvil. Todo
+lo equipado se ve en Cartas, Inicio, VS y competición: la faja
+inicial pasa a roja con ribetes dorados y hebilla grande, codera
+naranja ancha, guante amarillo, botas y zapatillas distinguibles, y
+la camiseta equipada manda sobre el color del vestuario (ese color
+pasa a ser el acento). Inicio es un lobby como el de Clash Royale:
+tú y tu rival con el cuerpo bueno en grande, rival claro, modo,
+¡JUGAR! enorme visible sin bajar en móvil, accesos rápidos (Cofre
+gratis, Mejorar equipo, Pase) y el resto ordenado en dos acordeones
+claros sin quitar nada. El VS se queda en dos datos y el consejo de
+viento, y en Cofres van primero los cofres y después la letra
+pequeña.
+
+v7.5: el cuerpo de competición, rehecho. Víctor vio la foto de la
+v7.4 y dijo que estaba «muy raro»: tenía razón. La zancada no tenía
+IK (muslo y gemelo cambiaban de longitud en cada fotograma), la
+malla se deformaba por traslaciones hacia las articulaciones
+(miembros estirados y membrana entre tronco y brazo) y la cámara
+miraba desde detrás con el brazo de lanzar tapado por el tronco.
+Ahora la zancada es IK de dos huesos con longitudes fijas y
+amplitudes alcanzables, y la malla única se posa de verdad: los
+tubos de brazos y piernas siguen hombro-codo-mano y
+cadera-rodilla-tobillo con su radio intacto, el tronco se inclina
+y gira como una superficie y la cámara es lateral de retransmisión
+con el lado de lanzar hacia el espectador: cara de perfil, codera
+y guante visibles y la jabalina agarrada en la mano en carrera,
+cruces, bloqueo, altura, suelta y rival. Detalle ligero con caché
+de poses cuantizadas para que siga fluido en móvil.

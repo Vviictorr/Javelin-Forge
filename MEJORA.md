@@ -2199,3 +2199,96 @@ intactos, sin quitar funciones.
 
 Marca «Javelin Forge v7.3 · 12 dic 2026», caché
 `javelin-forge-v7-3`, copia v7.3 con copias antiguas importables.
+
+## v7.4 · Cuerpo bueno en competición, equipación visible, Inicio simple
+
+Víctor: «en competición también ponme el cuerpo bueno, también
+quiero que se vean los objetos que le voy poniendo al personaje, que
+por ejemplo la faja no se ve y sigue habiendo muchas cosas raras
+sobretodo en la de inicio q el usuario no va a saber que es, quiero
+que lo hagas más simple y atractivo para el ojo humano, te vuelvo a
+decir que copies de otros videojuegos famosos».
+
+- **Competición con la malla única**: `drawAthlete3D` ya no dibuja
+  piezas; calcula las articulaciones de la zancada y deforma la
+  misma malla de la v7.3 con pesos de piel suaves por vértice
+  (cadera, pecho, cabeza, rodillas, pies, codos y manos), detalle
+  ligero (3.568 caras frente a 14.064) y caché de mallas. Tú y el
+  rival, en carrera, cruces, bloqueo, altura, suelta y vuelo.
+- **Equipación que se ve**: la faja no se veía porque la inicial era
+  azul marino sobre pantalón azul marino; ahora es roja con ribetes
+  dorados, hebilla grande y más alta. Codera inicial naranja y más
+  ancha con ribetes, guante amarillo que empieza antes, botas rojas
+  y zapatillas con menos franja blanca para que mande su color. La
+  camiseta equipada manda en el torso y el color del vestuario pasa
+  a acento (franja y pantalón), no la tapa. Verificado equipando
+  piezas distintas: se ven en Cartas (Jabalina y Personaje), Inicio,
+  VS y competición, incluidas las partes de la jabalina.
+- **Inicio tipo lobby de Clash Royale/Fortnite**: tú protagonista y
+  tu rival enfrente con el cuerpo bueno (prerenderizados por
+  equipación, cada fotograma solo se pegan), Récord/Media/Victorias
+  en pastillas, rival con avatar de malla buena, modo en chips,
+  ¡JUGAR! enorme visible sin bajar en móvil, accesos rápidos Cofre
+  gratis / Mejorar equipo / Pase y todo lo demás (entrenador,
+  estadio, objetivos, racha, reto, evento, misiones, equipo)
+  ordenado en dos acordeones con nombre claro. Nada quitado.
+- **Menos cosas raras**: el VS pasa de muro de texto a dos datos y el
+  consejo de viento; en Cofres van primero los cofres y la letra
+  pequeña de garantizadas después; la tarjeta de jugador de Perfil
+  enseña el cuerpo grande sobre fondo de estudio.
+
+Marca «Javelin Forge v7.4 · 12 dic 2026», caché
+`javelin-forge-v7-4`, copia v7.4 con copias antiguas importables.
+Guardado, curva larga y viento corregido intactos.
+
+## v7.5 · El cuerpo de competición, rehecho (estaba raro)
+
+Víctor, sobre la captura de competición de la v7.4: «O es la foto
+que me has mandado o está muy raro el cuerpo». Era el cuerpo.
+Mirando las capturas: se veía de espaldas/tres cuartos trasero con
+el dorsal, la cabeza como bola sin cara, el brazo de lanzar
+invisible en carrera y un pincho fino en cruces, la jabalina
+atravesando el cuello, torso corto y ancho, cadera-pantalón como
+una masa, la faja en diagonal arcoíris y piernas deformes (un
+muslo enorme con gemelo finísimo, la otra pierna dentro del
+pantalón).
+
+Causas raíz, medidas en el código:
+
+- `gaitPose` sin IK: la rodilla se calculaba a ojo y muslo/gemelo
+  cambiaban de 0,35 a 0,75 m según el fotograma; amplitudes
+  imposibles (pies a ±0,64 m en cruces, mano a 0,84 m del pecho).
+- La deformación v7.4 por traslaciones hacia las articulaciones
+  estiraba/encogía miembros en vez de girarlos como sólidos, y los
+  pesos suaves creaban membrana entre tronco y brazo.
+- Orientación y cámara: el lado de lanzar quedaba lejos de cámara,
+  tapado por el tronco, y la cámara estaba 4,4 m detrás mirando
+  hacia delante: se veía la espalda.
+
+Arreglo de raíz:
+
+- **Zancada IK** (`gaitPose` en `core.js`): dos huesos con polo,
+  muslo/gemelo 0,47/0,47 m y brazo 0,31/0,29 m fijos, pies primero
+  y mezcla de pies antes de IK, amplitudes dentro del alcance,
+  mano junto a la oreja de frente y atrás extendida al cruzar,
+  libre apuntando al sector. Verificado en Node: longitudes
+  constantes en todo el ciclo.
+- **Malla posada, no deformada**: `bodyMesh` acepta articulaciones
+  completas (codo/mano, rodilla/tobillo) y los tubos siguen la
+  zancada IK con su radio; tronco con inclinación y giro de
+  superficie; detalle `comp` ligero (1.476 caras) con caché de
+  poses cuantizadas a 4 cm. Sin membranas ni miembros de goma.
+- **Cámara lateral de retransmisión** y lado de lanzar hacia
+  cámara: cara de perfil, codera naranja y guante amarillo
+  visibles, jabalina agarrada sin atravesar la cabeza, faja
+  horizontal, piernas con volumen. Tú y el rival, en las cinco
+  fases, en móvil, apaisado y ordenador.
+- Muslo algo menos falda (radios del tubo de pierna) y posturas de
+  espera/bloqueo/vuelo dentro del alcance real.
+
+Marca «Javelin Forge v7.5 · 12 dic 2026», caché
+`javelin-forge-v7-5`, copia v7.5 con copias antiguas importables.
+Guardado, curva larga y viento corregido intactos. Límite honesto:
+sigue siendo pseudo-3D estilizado de baja poligonización con cara
+sencilla y manos puño sin dedos; no es un modelo de FIFA/Fortnite,
+pero ya se lee como un lanzador en todos los fotogramas.

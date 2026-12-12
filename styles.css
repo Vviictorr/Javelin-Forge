@@ -20,6 +20,8 @@ body.match-open{overflow:hidden;overscroll-behavior:none}
 button{font:inherit;cursor:pointer}
 button:focus-visible,a:focus-visible,label:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .hidden{display:none!important}
+/* Solo lector de pantalla (v3.8): anuncios de sección y resultado */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .muted{color:var(--muted)} .small{font-size:.85rem} .mt{margin-top:1.2rem}
 .eyebrow{text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;font-size:.75rem}
 h1,h2,h3,.section-title{font-family:var(--font-cond);letter-spacing:.02em}
@@ -936,6 +938,24 @@ h1,h2,h3,.section-title,.brand strong,.btn-big,.score-box b,.pass-level-badge{
 .result-throws tbody td:last-child{border-radius:0 12px 12px 0}
 .result-throws td.best-cell{color:var(--gold)}
 .result-throws td.foul-cell{color:#ff8a9a}
+
+/* v4.5 resumen del partido: titular, tiro decisivo y línea de tiros */
+.match-recap{margin:10px 0;padding:12px 14px;border:3px solid var(--ink);border-radius:16px;
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(13,20,64,.55));text-align:left;
+  box-shadow:0 5px 0 rgba(6,10,38,.75)}
+.recap-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.recap-head b{font-size:1.05rem;color:#fff}
+.recap-head span{font-weight:800;color:var(--gold);font-size:.88rem}
+.match-recap p{margin:8px 0 0;color:#dbe7ff;line-height:1.4}
+.recap-timeline{display:flex;align-items:center;justify-content:center;gap:0;margin:12px 0 2px}
+.recap-timeline i{flex:0 1 54px;height:4px;background:rgba(255,255,255,.35);border-radius:99px}
+.recap-dot{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;flex:0 0 auto;
+  border:3px solid var(--ink);background:#8fa3d9;color:#0b1740;font-weight:1000;
+  box-shadow:0 3px 0 rgba(6,10,38,.8)}
+.recap-dot.ahead{background:#3ddc97}.recap-dot.behind{background:#ff8a9a}
+.recap-dot.decisive{outline:3px solid var(--gold);outline-offset:2px;transform:scale(1.12)}
+body.calm-mode .recap-dot.decisive{transform:none}
+@media(prefers-reduced-motion:reduce){.recap-dot.decisive{transform:none}}
 .result-body{line-height:1.45}
 .result-rewards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0 4px}
 .reward-chip{
@@ -1074,3 +1094,577 @@ h1,h2,h3,.section-title,.brand strong,.btn-big,.score-box b,.pass-level-badge{
 }
 
 .vs-you-side{background:transparent!important;box-shadow:none!important;border:none!important}
+
+/* ============================================================
+   v3.0 · lanzamiento por secciones separadas y muñeco visible
+   Cada fase es su propia sección en un panel inferior: título
+   grande, una instrucción, su medidor y un único control. La
+   escena y el atleta quedan libres arriba, sin solapes.
+   ============================================================ */
+#section-panel{
+  position:absolute;left:0;right:0;bottom:0;z-index:6;
+  padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 12px);
+  background:linear-gradient(180deg,rgba(8,14,48,0),rgba(8,14,48,.88) 26%,rgba(6,10,38,.96));
+  display:flex;flex-direction:column;gap:8px;align-items:center;
+}
+#section-panel.section-in{animation:sectionIn .28s ease both}
+@keyframes sectionIn{from{transform:translateY(16px);opacity:.4}to{transform:none;opacity:1}}
+#section-panel .tech-steps{
+  position:static;transform:none;top:auto;max-width:100%;
+  flex-wrap:nowrap;overflow:hidden;
+}
+.section-head{
+  width:min(640px,100%);display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.section-text{min-width:0}
+.section-text h2{
+  margin:0;color:#fff;font-family:var(--font-cond);font-size:1.55rem;line-height:1.05;
+  text-shadow:0 3px 0 var(--ink);letter-spacing:.01em;
+}
+.section-text p{
+  margin:3px 0 0;color:#dbe6ff;font-weight:800;font-size:.98rem;line-height:1.25;
+  text-shadow:0 2px 0 rgba(6,10,38,.8);
+}
+.section-quality{
+  flex:none;font-family:var(--font-cond);font-weight:900;font-size:1.05rem;
+  padding:8px 14px;border-radius:999px;border:3px solid var(--ink);color:#17204a;
+  box-shadow:0 4px 0 rgba(6,10,38,.9);animation:qualityPop .3s ease both;white-space:nowrap;
+}
+.section-quality.hidden{display:none}
+.section-quality.q-great{background:linear-gradient(180deg,#7be95c,#35a81f);color:#fff}
+.section-quality.q-good{background:linear-gradient(180deg,#ffe066,#ffb703)}
+.section-quality.q-mid{background:linear-gradient(180deg,#ffc46b,#ff8a3d)}
+.section-quality.q-bad{background:linear-gradient(180deg,#ff8a9a,#e63950);color:#fff}
+@keyframes qualityPop{from{transform:scale(.7)}to{transform:scale(1)}}
+#section-panel .meter-wrap{
+  position:static;transform:none;bottom:auto;width:min(640px,100%);
+}
+#section-panel .throw-btn{
+  position:static;transform:none;bottom:auto;left:auto;
+  width:min(640px,100%);height:64px;min-height:64px;margin:0;
+}
+#section-panel .throw-btn:active{transform:translateY(5px)}
+/* El mensaje ya no compite con el panel: pastilla pequeña sobre él. */
+#match .match-message{
+  bottom:calc(env(safe-area-inset-bottom,0px) + 252px);font-size:.9rem;max-width:94vw;
+}
+#match .match-message:empty{display:none}
+/* Abandonar, arriba a la derecha bajo pantalla completa: no pisa nada. */
+#quit-match{
+  left:auto;right:8px;bottom:auto;
+  top:calc(env(safe-area-inset-top,0px) + 64px);
+  min-height:40px;padding:6px 12px;font-size:.86rem;
+}
+#match.finished #section-panel{display:none!important}
+@media (max-width:560px){
+  .section-text h2{font-size:1.32rem}
+  .section-text p{font-size:.9rem}
+  #section-panel .tech-steps span{font-size:.64rem;padding:3px 6px}
+  #match .match-message{bottom:calc(env(safe-area-inset-bottom,0px) + 246px)}
+}
+@media (max-height:520px){ /* apaisado: panel compacto, escena manda */
+  #section-panel{gap:5px;padding-top:6px}
+  .section-text h2{font-size:1.12rem}
+  .section-text p{font-size:.84rem}
+  #section-panel .throw-btn{height:50px;min-height:50px}
+  #match .match-message{bottom:calc(env(safe-area-inset-bottom,0px) + 176px)}
+  #quit-match{top:calc(env(safe-area-inset-top,0px) + 58px)}
+}
+@media(prefers-reduced-motion:reduce){
+  #section-panel.section-in,.section-quality{animation:none!important}
+}
+
+/* v3.0 · ajustes tras capturas: vuelo sin medidor ni botón muerto,
+   marcador sin textos cortados y panel más compacto. */
+#section-panel[data-stage="vuelo"] .meter-wrap,
+#section-panel[data-stage="vuelo"] .throw-btn,
+#section-panel[data-stage="rival"] .meter-wrap,
+#section-panel[data-stage="rival"] .throw-btn{display:none}
+#section-panel[data-stage="vuelo"] .section-quality{display:none}
+#match .match-top{grid-template-columns:70px 1fr 92px}
+#wind-label{font-size:.8rem;padding:3px 8px}
+@media (max-width:480px){
+  #match .match-top{grid-template-columns:62px 1fr 84px;right:58px}
+  #wind-label{font-size:.74rem}
+}
+
+/* v3.0 · VS grande, toast sin pisar el partido y marcador centrado */
+.toast{z-index:40!important}
+.vs-splash .vs-athlete svg{width:min(300px,72vw);height:auto}
+.vs-splash{gap:14px;padding:20px 12px}
+.vs-venue{max-width:92vw;text-align:center}
+@media (min-width:760px){
+  #match .match-top{left:50%;right:auto;transform:translateX(-50%);width:min(780px,calc(100vw - 150px))}
+  #section-panel .section-head,#section-panel .meter-wrap,#section-panel .throw-btn{width:min(680px,100%)}
+}
+
+/* v3.0 · apaisado compacto: la escena manda, el panel no tapa al muñeco */
+@media (max-height:520px){
+  #section-panel{gap:4px;padding:6px 14px calc(env(safe-area-inset-bottom,0px) + 8px)}
+  #section-panel .tech-steps span{font-size:.62rem;padding:2px 7px}
+  .section-head{width:min(760px,100%)}
+  .section-text h2{font-size:1.05rem}
+  .section-text p{font-size:.82rem;margin-top:1px}
+  .section-quality{font-size:.9rem;padding:5px 11px}
+  #section-panel .meter-wrap{width:min(760px,100%)}
+  #section-panel .meter{height:16px}
+  #section-panel .throw-btn{width:min(760px,100%);height:46px;min-height:46px;font-size:1.05rem}
+  #match .match-message{display:none}
+  #rival-bubble{top:calc(env(safe-area-inset-top,0px) + 86px);font-size:.85rem;max-width:70vw}
+  #quit-match{top:calc(env(safe-area-inset-top,0px) + 56px)}
+}
+@media (min-width:760px){
+  #match .match-top .match-center{max-width:340px;justify-self:center;width:100%}
+}
+@media (max-height:520px){
+  #rival-bubble{left:12px;transform:none;top:calc(env(safe-area-inset-top,0px) + 92px)}
+}
+
+/* v3.1 · acabado de videojuego top: luz, brillo y volumen en todo */
+body{background:
+  radial-gradient(1100px 520px at 50% -8%,rgba(96,150,255,.5),transparent 62%),
+  repeating-linear-gradient(115deg,rgba(255,255,255,.022) 0 26px,transparent 26px 52px),
+  linear-gradient(180deg,#263b94,#182a6e 55%,#101d52)}
+.hero{box-shadow:0 10px 0 rgba(6,10,38,.9),0 24px 44px rgba(3,6,28,.5)}
+.hero canvas{filter:saturate(1.12) contrast(1.04)}
+.play-btn{position:relative;overflow:hidden}
+.play-btn::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.5) 48%,transparent 62%);
+  transform:translateX(-120%);animation:btnShine 2.6s ease-in-out infinite;pointer-events:none}
+@keyframes btnShine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+.game-card{position:relative;overflow:hidden}
+.game-card::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(160deg,rgba(255,255,255,.20),transparent 42%),
+             linear-gradient(0deg,rgba(4,8,32,.28),transparent 46%)}
+.game-card .card-art{box-shadow:inset 0 -14px 22px rgba(10,40,20,.35),inset 0 8px 14px rgba(255,255,255,.35)}
+.game-card.ready-upgrade{animation:readyGlow 1.5s ease-in-out infinite}
+@keyframes readyGlow{0%,100%{box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 0 2px rgba(255,201,31,.35)}
+  50%{box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 22px rgba(255,201,31,.85)}}
+.pack-card,.venue-chip,.mode-chip,.goal,.mission{position:relative;overflow:hidden}
+.pack-card::before,.venue-chip::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(160deg,rgba(255,255,255,.22),transparent 45%)}
+.bottom-nav{box-shadow:0 -8px 24px rgba(3,6,28,.55)}
+.section-quality{box-shadow:0 5px 0 rgba(6,10,38,.9),0 12px 26px rgba(3,6,28,.45)}
+@media (prefers-reduced-motion:reduce){
+  .play-btn::after,.game-card.ready-upgrade{animation:none!important}
+}
+
+/* v3.1: botón de sección siempre en una línea legible en móvil */
+#match-action{white-space:nowrap;font-size:clamp(1rem,5.2vw,1.35rem);padding-left:12px;padding-right:12px}
+@media (max-height:500px){
+  .section-panel{padding:8px 14px}
+  .section-panel .section-title{font-size:1.15rem}
+  .section-panel .section-instruction{display:none}
+}
+
+/* v3.2 · VS cara a cara, apaisado que no tapa y resultado sin desplazar */
+.vs-splash{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center;
+  column-gap:6px;row-gap:8px;padding:18px 10px}
+.vs-splash .vs-you-side{grid-column:1}.vs-splash .vs-badge{grid-column:2}
+.vs-splash .vs-rival-side{grid-column:3;background:transparent!important;box-shadow:none!important;border:none!important}
+.vs-splash .vs-venue,.vs-splash .vs-info{grid-column:1/-1;text-align:center;max-width:94vw}
+#vs-athlete,#vs-rival-athlete{width:min(40vw,300px);height:auto;display:block;margin:0 auto;
+  filter:drop-shadow(0 14px 18px rgba(3,6,28,.55))}
+.vs-name{display:block}
+@media (max-height:520px){
+  .vs-splash{row-gap:2px;padding:8px}
+  #vs-athlete,#vs-rival-athlete{width:min(30vw,190px)}
+  .vs-name{font-size:1.25rem}.vs-badge{font-size:2rem}
+  /* Resultado apaisado en dos columnas: todo a la vista, sin scroll */
+  .match-sheet{align-items:center;padding:8px}
+  .result-box{width:min(920px,98vw);max-height:96dvh;overflow:hidden;
+    display:grid;grid-template-columns:1.5fr 1fr;column-gap:16px;align-items:center;
+    padding:12px 16px}
+  .result-box .result-actions{flex-direction:column;flex-wrap:nowrap;margin:0;padding:0}
+  .result-box .result-actions .btn{min-height:48px;width:100%}
+  .result-box .result-banner{padding:8px;margin-bottom:6px}
+  .result-box .result-banner h2{font-size:1.45rem}
+  .result-box table{font-size:.86rem}
+  .result-box .reward-row{gap:6px}
+  /* Panel apaisado más bajo: las piernas quedan por encima de él */
+  #section-panel{padding-top:4px;gap:3px}
+  #section-panel .throw-btn{height:42px;min-height:42px}
+  #section-panel .meter{height:13px}
+  .section-text p{display:none}
+}
+
+/* v3.2 · sobres, pase e inicio con presencia de videojuego top */
+.pack-card{transition:transform .18s ease,box-shadow .18s ease;
+  box-shadow:0 8px 0 rgba(6,10,38,.9),0 18px 34px rgba(3,6,28,.45)}
+.pack-card:active{transform:translateY(4px) scale(.99)}
+@media (hover:hover){.pack-card:hover{transform:translateY(-4px) rotate(-.6deg)}
+  .game-card:hover{transform:translateY(-3px)}}
+.game-card{transition:transform .15s ease}
+.pass-cell.ready{animation:readyGlow 1.6s ease-in-out infinite}
+.pass-progress>div{box-shadow:inset 0 3px 0 rgba(255,255,255,.55),0 0 14px rgba(255,201,31,.55)}
+.hero{border-radius:26px}
+.mode-chip.active,.venue-chip.active{box-shadow:0 5px 0 rgba(6,10,38,.9),0 0 18px rgba(255,210,74,.5)}
+@media (prefers-reduced-motion:reduce){.pack-card,.game-card{transition:none}}
+
+/* v3.2 tras capturas: VS sin cortes y botón de sección en una línea */
+.vs-splash{align-content:center}
+.vs-side{min-width:0;max-width:100%;padding:6px 2px}
+#vs-athlete,#vs-rival-athlete{width:min(38vw,260px)}
+.vs-name{font-size:clamp(1.05rem,5.4vw,2.2rem);overflow-wrap:anywhere;line-height:1.05}
+#throw-btn{white-space:nowrap;font-size:clamp(.98rem,5vw,1.45rem)!important;
+  padding-left:10px!important;padding-right:10px!important}
+
+/* v3.3 · acabado de retransmisión: marcador cristal, sección con color
+   propio, resultado con brillo y foco visible para teclado */
+.scoreboard,.score-box{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#section-panel{border-top:4px solid #ffd24a;transition:border-color .25s ease}
+#section-panel[data-stage="frente"]{border-top-color:#3ddc97}
+#section-panel[data-stage="cruce"]{border-top-color:#4aa8ff}
+#section-panel[data-stage="bloqueo"]{border-top-color:#ffd24a}
+#section-panel[data-stage="apunta"]{border-top-color:#b06bff}
+#section-panel[data-stage="suelta"]{border-top-color:#ff5d73}
+#section-panel[data-stage="vuelo"]{border-top-color:#ffd24a}
+#section-panel[data-stage="rival"]{border-top-color:#e63950}
+#section-panel .meter-zone{animation:zonePulse 1s ease-in-out infinite}
+@keyframes zonePulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.45)}}
+.result-banner{position:relative;overflow:hidden}
+.result-banner::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.35) 48%,transparent 62%);
+  transform:translateX(-120%);animation:btnShine 3.2s ease-in-out infinite}
+.nav-btn.active{box-shadow:inset 0 0 0 2px rgba(255,210,74,.75),0 0 16px rgba(255,210,74,.35)}
+.wallet .pill{box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 5px 0 rgba(6,10,38,.85)}
+button:focus-visible,input:focus-visible,select:focus-visible{
+  outline:3px solid #ffd24a;outline-offset:2px}
+.rival-bubble{box-shadow:0 8px 0 rgba(6,10,38,.85),0 18px 34px rgba(3,6,28,.5)}
+@media (prefers-reduced-motion:reduce){
+  #section-panel .meter-zone,.result-banner::after{animation:none!important}
+  #section-panel{transition:none}
+}
+
+/* v3.4 · nota técnica S/A/B/C/D y resumen del entrenador en el resultado */
+.tech-grade{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;
+  padding:0 5px;border-radius:8px;border:2px solid rgba(6,10,38,.85);font-weight:1000;
+  font-size:.82rem;color:#101736;vertical-align:middle;box-shadow:0 3px 0 rgba(6,10,38,.85)}
+.tech-grade.big{min-width:52px;height:52px;border-radius:16px;font-size:1.7rem;flex:0 0 auto}
+.grade-s{background:linear-gradient(180deg,#fff3a6,#ffd24a);box-shadow:0 3px 0 rgba(6,10,38,.85),0 0 18px rgba(255,210,74,.75)}
+.grade-a{background:linear-gradient(180deg,#9ff5c8,#3ddc97)}
+.grade-b{background:linear-gradient(180deg,#a8d8ff,#4aa8ff)}
+.grade-c{background:linear-gradient(180deg,#ffd9a8,#ff8a3d)}
+.grade-d{background:linear-gradient(180deg,#ffc2cc,#ff5d73)}
+.tech-summary{display:flex;align-items:center;gap:12px;text-align:left;margin:8px 0;
+  padding:10px 12px;border-radius:16px;border:3px solid rgba(6,10,38,.85);
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05))}
+.tech-summary .muted{font-size:.86rem}
+
+/* v3.4 · cartas foil por rareza, inicio con presencia y tacto fino */
+.game-card::after{content:"";position:absolute;inset:-40% -70%;pointer-events:none;
+  background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.28) 50%,transparent 58%);
+  transform:translateX(-70%) rotate(4deg);opacity:0}
+.game-card.rarity-2::after,.game-card.rarity-3::after,.game-card.rarity-4::after,
+.game-card.edition-dorada::after{opacity:1;animation:foilSweep 4.8s ease-in-out infinite}
+.game-card.rarity-4::after,.game-card.edition-dorada::after{
+  background:linear-gradient(115deg,transparent 38%,rgba(255,210,74,.42) 47%,
+    rgba(255,93,115,.30) 53%,rgba(74,168,255,.34) 59%,transparent 68%)}
+@keyframes foilSweep{0%,62%{transform:translateX(-70%) rotate(4deg)}
+  88%,100%{transform:translateX(70%) rotate(4deg)}}
+.game-card.rarity-3{box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 20px rgba(255,176,46,.38)}
+.game-card.rarity-4{box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 26px rgba(255,77,109,.5)}
+.hero{position:relative}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  box-shadow:inset 0 0 0 3px rgba(255,255,255,.14),inset 0 -46px 60px rgba(4,10,40,.35)}
+.play-btn{letter-spacing:.02em}
+.pack-card .pack-icon{filter:drop-shadow(0 6px 0 rgba(6,10,38,.75)) drop-shadow(0 0 16px var(--glow,rgba(255,210,74,.35)))}
+.pass-cell{transition:transform .15s ease}
+@media (hover:hover){.pass-cell:hover{transform:translateY(-3px)}}
+button{-webkit-touch-callout:none}
+#match-canvas,#throw-btn{user-select:none;-webkit-user-select:none}
+@media (prefers-reduced-motion:reduce){
+  .game-card::after{animation:none!important;opacity:0}
+  .pass-cell{transition:none}
+}
+
+/* v3.5 · avisos en cola sin tapar VS/partido y acabado de videojuego top */
+.toast{max-width:min(92vw,560px);text-align:center;line-height:1.25;
+  bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.toast-in{animation:toastIn .28s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes toastIn{from{transform:translate(-50%,16px) scale(.94);opacity:0}
+  to{transform:translate(-50%,0) scale(1);opacity:1}}
+body.match-open .toast{display:none!important}
+.game-card{transition:transform .16s ease,box-shadow .16s ease}
+.game-card:hover{transform:translateY(-3px)}
+.game-card:active{transform:translateY(1px) scale(.99)}
+.play-btn{filter:saturate(1.08)}
+.result-box{backdrop-filter:blur(6px)}
+@media (prefers-reduced-motion:reduce){.toast-in{animation:none}.game-card{transition:none}}
+
+/* v3.6 · plan táctico, hoja de ruta y modo tranquilo */
+.match-plan{margin-top:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(61,220,151,.16),rgba(74,168,255,.14));border:1px solid rgba(255,255,255,.16)}
+.match-plan ul{margin:7px 0 0;padding-left:18px;line-height:1.35}
+.plan-outlook{display:inline-block;margin-right:8px;padding:3px 9px;border-radius:999px;font-weight:900;background:#ffd24a;color:#231a00}
+.plan-favorito{background:#3ddc97}.plan-difícil{background:#ff8a3d;color:#2b1200}
+.roadmap{margin-top:14px}.roadmap h4{margin:0 0 8px}
+.roadmap-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.1)}
+.roadmap-row small{display:block}.roadmap-bar{grid-column:1/-1;height:9px}
+.roadmap-row>span{font-weight:900;color:#ffd24a}
+:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.match-plan,.roadmap-row{transition:none}}
+@media (max-height:520px){
+  #section-panel{gap:2px;padding:4px 14px calc(env(safe-area-inset-bottom,0px) + 6px)}
+  #section-panel .section-head h2{font-size:1.08rem;margin:0}
+  #section-panel .meter{height:10px}
+  #section-panel .throw-btn{height:40px;min-height:40px}
+}
+
+/* v3.9: contraste reforzado si el sistema lo pide, sin romper el arte. */
+@media (prefers-contrast: more) {
+  .muted, small.muted { color: #d7e3ff !important; }
+  button, .card, .goal, .history-row, .roadmap-row { outline: 1px solid rgba(255,255,255,.45); }
+  :focus-visible { outline: 3px solid #ffd24a !important; outline-offset: 2px; }
+}
+@media (forced-colors: active) {
+  button, .progress, .progress > div { forced-color-adjust: none; }
+  :focus-visible { outline: 3px solid Highlight !important; outline-offset: 2px; }
+}
+
+/* v4.0 · plan de hoy: tres focos de sesión, legibles de un vistazo */
+.session-plan{margin:0 0 14px;padding:12px;border-radius:16px;background:linear-gradient(135deg,rgba(255,210,74,.16),rgba(61,220,151,.12));border:1px solid rgba(255,210,74,.35)}
+.session-plan h4{margin:0 0 8px}
+.session-row{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid rgba(255,255,255,.1)}
+.session-row:first-of-type{border-top:0}
+.session-row small{display:block;line-height:1.35}
+.session-num{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:#ffd24a;color:#231a00}
+@media (prefers-reduced-motion:reduce){.session-plan{transition:none}}
+
+
+/* v4.1 · estrategia de serie: lectura del entrenador bajo el marcador */
+.series-strategy{
+  position:absolute;left:8px;
+  top:calc(env(safe-area-inset-top,0px) + 86px);z-index:5;
+  width:max-content;max-width:calc(100vw - 150px);pointer-events:none;text-align:left;
+  background:rgba(8,14,48,.78);color:#fff;border:2px solid rgba(255,210,74,.75);
+  border-radius:999px;padding:5px 14px;font-weight:900;font-size:.86rem;
+  text-shadow:0 2px 0 var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.series-strategy.risk-asegura{border-color:#4aa8ff}
+.series-strategy.risk-control{border-color:#3ddc97}
+.series-strategy.risk-ataque{border-color:#ffd24a}
+.series-strategy.risk-maximo{border-color:#ff5d73;background:rgba(90,10,28,.85)}
+.series-strategy.risk-precision{border-color:#b06bff}
+#match.finished .series-strategy{display:none}
+@media (max-width:560px){
+  .series-strategy{top:calc(env(safe-area-inset-top,0px) + 82px);font-size:.74rem;padding:4px 10px}
+}
+@media (max-height:520px){
+  .series-strategy{top:calc(env(safe-area-inset-top,0px) + 68px);font-size:.72rem;padding:3px 10px}
+}
+@media (prefers-contrast: more){
+  .series-strategy{outline:2px solid #fff}
+}
+
+/* v4.2 · texto grande opcional y objetivos táctiles más cómodos */
+body.large-text{font-size:112.5%}
+body.large-text .btn,body.large-text .filter-btn,body.large-text .mode-chip{min-height:52px}
+body.large-text .small,body.large-text small{font-size:.92rem}
+body.large-text #section-instruction{font-size:1.12rem;line-height:1.35}
+body.large-text .series-strategy{font-size:.95rem}
+body.large-text .bottom-nav button{min-height:58px}
+@media (max-width:560px){body.large-text .series-strategy{font-size:.84rem}}
+@media (prefers-reduced-motion:reduce){body.large-text *{transition:none!important}}
+body.large-text #result-content{padding-bottom:10px}
+body.large-text .result-box{overflow-y:auto}
+
+
+/* v4.3 · momento, plan de mejoras y parte previo legibles en móvil */
+.momentum-card{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;margin:0 0 14px;padding:12px;border-radius:16px;background:linear-gradient(135deg,rgba(255,93,115,.18),rgba(74,168,255,.14));border:1px solid rgba(255,255,255,.22)}
+.momentum-card small{display:block;line-height:1.35;margin-top:3px}.momentum-card>span{font-size:1.35rem;font-weight:1000;color:#ffd24a}
+.momentum-bar{grid-column:1/-1;height:10px}.momentum-bar>div{background:linear-gradient(90deg,#ff5d73,#ffd24a,#3ddc97)}
+.upgrade-plan-card{padding:14px}.upgrade-plan-row{width:100%;display:flex;gap:10px;align-items:center;text-align:left;color:inherit;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:15px;padding:11px;margin-top:9px;cursor:pointer}
+.upgrade-plan-row:hover,.upgrade-plan-row:focus-visible{border-color:#ffd24a}.upgrade-plan-main{flex:1;min-width:0}.upgrade-plan-main small{display:block;line-height:1.35}
+.upgrade-plan-bar{display:block;height:8px;margin-top:7px;overflow:hidden}.upgrade-plan-bar>span{display:block;height:100%;background:linear-gradient(90deg,#3ddc97,#ffd24a);border-radius:999px}
+.upgrade-plan-action{flex:0 1 118px;text-align:right;color:#ffd24a}.upgrade-plan-action.ready{color:#3ddc97}
+@media(max-width:560px){.upgrade-plan-row{align-items:flex-start}.upgrade-plan-action{flex-basis:92px;font-size:.82rem}.momentum-card{padding:11px}}
+@media(prefers-reduced-motion:reduce){.momentum-card,.upgrade-plan-row{transition:none}}
+
+
+/* v4.4 · plan de colección legible y sin solapes en móvil */
+.collection-plan-card{padding:14px;margin-top:14px}
+.collection-plan-head{margin:8px 0 4px;line-height:1.4}
+.collection-plan-card .roadmap-row{margin-top:8px}
+.collection-plan-card p{line-height:1.45}
+@media(max-width:560px){.collection-plan-card{padding:12px}.collection-plan-head{font-size:.98rem}}
+@media(prefers-reduced-motion:reduce){.collection-plan-card{transition:none}}
+
+/* v4.5 tras capturas: resumen compacto en apaisado, sin recorte */
+@media (max-height:520px){
+  .match-recap{margin:6px 0;padding:7px 10px}
+  .match-recap .recap-timeline,.match-recap p{display:none}
+  .recap-head b{font-size:.95rem}.recap-head span{font-size:.8rem}
+  .result-box .result-rival-phrase{margin:0 0 2px;font-size:.9rem}
+  .result-box .result-throws th,.result-box .result-throws td{padding:5px 8px}
+}
+
+/* v4.6 equipaciones guardadas */
+.loadouts-card{padding:14px}.loadout-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.loadout-card{border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 10px 24px rgba(0,0,0,.18)}
+.loadout-card.active{border-color:#3ddc97;box-shadow:0 0 0 1px rgba(61,220,151,.45),0 12px 26px rgba(0,0,0,.2)}
+.loadout-card b{display:block;font-size:1rem}.loadout-card small{display:block;line-height:1.35;margin-top:3px}
+.loadout-headline{color:#ffd24a}.loadout-actions{margin-top:10px;flex-wrap:wrap}.loadout-actions .btn{flex:1 1 auto}
+@media(max-width:640px){.loadout-grid{grid-template-columns:1fr}.loadout-card{padding:11px}}
+@media(prefers-reduced-motion:reduce){.loadout-card{transition:none}}
+
+/* v4.7 · laboratorio de viento interactivo */
+.wind-lab-card{overflow:hidden}
+.wind-lab-badge{flex:0 0 auto;padding:5px 10px;border-radius:999px;background:rgba(74,222,128,.16);border:1px solid rgba(74,222,128,.45);color:#b7f7cf;font-size:.78rem;font-weight:900}
+#wind-lab-canvas{display:block;width:100%;height:auto;aspect-ratio:3/1;border-radius:18px;border:3px solid rgba(6,10,38,.85);box-shadow:0 10px 28px rgba(3,6,28,.38),inset 0 1px 0 rgba(255,255,255,.35);background:#3d8fd1}
+.wind-lab-controls{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+.wind-lab-controls label{display:block;font-weight:900}
+.wind-lab-controls b{color:#ffd24a}
+.wind-lab-controls input[type=range]{width:100%;min-height:44px;accent-color:#ffd24a;cursor:pointer}
+.wind-lab-presets{margin-top:4px;flex-wrap:wrap}
+.wind-lab-output{margin-top:12px;padding:12px;border-radius:16px;background:linear-gradient(135deg,rgba(74,222,128,.13),rgba(74,168,255,.12));border:1px solid rgba(255,255,255,.18);line-height:1.45}
+.wind-lab-output p{margin:10px 0 0}
+.wind-lab-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.wind-lab-metrics>div{padding:9px;border-radius:13px;background:rgba(6,10,38,.34);border:1px solid rgba(255,255,255,.12)}
+.wind-lab-metrics small{display:block;color:#c8d7ff}.wind-lab-metrics b{display:block;margin-top:2px;color:#fff}
+.wind-lab-good{color:#3ddc97}.wind-lab-warn{color:#ffb02e}
+.wind-lab-angles{display:flex;align-items:flex-end;gap:5px;height:58px;margin-top:12px;padding-top:8px;border-top:1px solid rgba(255,255,255,.13)}
+.wind-lab-angles>span{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+.wind-lab-angles i{display:block;width:100%;max-width:34px;min-height:5px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#4aa8ff,#2563eb)}
+.wind-lab-angles>span.best i{background:linear-gradient(180deg,#ffe873,#ffb02e);box-shadow:0 0 14px rgba(255,210,74,.55)}
+.wind-lab-angles small{font-size:.68rem;color:#d7e3ff}
+@media(max-width:640px){
+  .wind-lab-controls{grid-template-columns:1fr;gap:4px}
+  .wind-lab-metrics{grid-template-columns:repeat(2,1fr)}
+  .wind-lab-badge{display:none}
+  #wind-lab-canvas{border-radius:14px}
+}
+@media(max-height:520px){#wind-lab-canvas{width:min(100%,760px);margin:0 auto}}
+body.large-text .wind-lab-controls input[type=range]{min-height:56px}
+body.large-text .wind-lab-metrics{grid-template-columns:repeat(2,1fr)}
+@media(prefers-reduced-motion:reduce){.wind-lab-card,.wind-lab-output{transition:none}}
+@media(prefers-contrast:more){.wind-lab-output,.wind-lab-metrics>div{outline:1px solid rgba(255,255,255,.55)}}
+
+/* v4.8 · trayectorias del resultado y tendencia de forma */
+.trajectory-card{margin:12px 0;padding:12px;border-radius:18px;background:linear-gradient(160deg,rgba(74,168,255,.16),rgba(61,220,151,.10));border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 12px 28px rgba(3,6,28,.28)}
+.trajectory-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:9px;line-height:1.35}
+.trajectory-head span{color:#d7e3ff;text-align:right;font-size:.86rem}
+#result-trajectory,.form-trend-card canvas{display:block;width:100%;height:auto;border-radius:16px;border:3px solid rgba(6,10,38,.85);box-shadow:0 10px 28px rgba(3,6,28,.36),inset 0 1px 0 rgba(255,255,255,.3);background:#2f6fb8}
+#result-trajectory{aspect-ratio:3/1}
+.trajectory-legend{display:flex;flex-wrap:wrap;gap:7px 12px;margin-top:10px;font-size:.86rem;font-weight:800}
+.trajectory-legend span{display:inline-flex;align-items:center;gap:6px}
+.trajectory-legend i{width:22px;height:6px;border-radius:999px;display:inline-block;box-shadow:0 0 10px currentColor}
+.form-trend-card{margin:8px 0 14px;padding:12px;border-radius:18px;background:linear-gradient(160deg,rgba(61,220,151,.13),rgba(74,168,255,.10));border:1px solid rgba(255,255,255,.18)}
+.form-trend-card canvas{aspect-ratio:900/260}
+.form-trend-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;line-height:1.4}
+.form-trend-meta span:last-child{color:#ffd24a;font-weight:900}
+@media(max-width:640px){
+  .trajectory-card,.form-trend-card{padding:10px;border-radius:15px}
+  .trajectory-head{display:block}.trajectory-head span{display:block;text-align:left;margin-top:3px}
+  .trajectory-legend{font-size:.8rem;gap:6px 9px}
+  #result-trajectory,.form-trend-card canvas{border-radius:12px;border-width:2px}
+}
+@media(max-height:520px){
+  .trajectory-card{margin:7px 0;padding:8px 10px}
+  #result-trajectory{width:min(100%,720px);margin:0 auto}
+  .trajectory-legend{margin-top:6px;font-size:.78rem}
+  .trajectory-head{margin-bottom:6px}
+}
+body.large-text .trajectory-legend{font-size:.96rem}
+@media(prefers-reduced-motion:reduce){.trajectory-card,.form-trend-card{transition:none}}
+@media(prefers-contrast:more){.trajectory-card,.form-trend-card{outline:1px solid rgba(255,255,255,.55)}}
+
+/* v4.9 · colores seguros (daltonismo): azul/naranja en vez de verde/rojo */
+body.color-safe .meter-zone{background:rgba(47,123,255,.55)}
+body.color-safe .recap-dot.ahead{background:#2f7bff}
+body.color-safe .recap-dot.behind{background:#ff8a1a}
+body.color-safe .series-strategy{border-color:rgba(255,170,60,.75)}
+body.color-safe .throws .good{color:#7fd4ff}
+body.color-safe .throws .bad{color:#ffb02e}
+
+
+/* v5.0: perfil de lanzador y ritmo semanal en Perfil. */
+.dna-card{border:1px solid rgba(255,210,74,.45);border-radius:14px;
+  padding:12px 14px;margin:8px 0 14px;
+  background:linear-gradient(160deg,rgba(255,210,74,.14),rgba(47,123,255,.10))}
+.dna-card b{font-size:1.08rem;letter-spacing:.02em}
+.dna-card p{margin:6px 0 0}
+.rhythm-row{display:flex;align-items:flex-end;gap:8px;height:84px;
+  padding:10px 4px 0;margin:6px 0 4px}
+.rhythm-day{flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:flex-end;height:100%;gap:5px}
+.rhythm-day i{display:block;width:100%;max-width:34px;border-radius:7px 7px 3px 3px;
+  background:linear-gradient(180deg,#ffd24a,#ff8a1a);min-height:5px}
+.rhythm-day small{opacity:.75;font-size:.72rem}
+
+/* v5.1: serie completa: tabla de 6 tiros compacta en el resultado. */
+.result-throws.many-throws{border-spacing:0 3px}
+.result-throws.many-throws th,.result-throws.many-throws td{padding:4px 9px;font-size:.92rem}
+
+/* v5.2: sesión del entrenador en Inicio y comprobación en el resultado. */
+.training-card{background:linear-gradient(160deg,rgba(255,210,74,.13),rgba(74,168,255,.10));border:1px solid rgba(255,210,74,.35)}
+.training-drills{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.drill-card{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:16px;background:rgba(6,10,38,.34);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.drill-card small{display:inline-flex;align-items:center;gap:6px;color:#ffd24a;font-weight:900;text-transform:uppercase;letter-spacing:.04em}
+.drill-card h4{margin:0;font-size:1.02rem;line-height:1.2}
+.drill-card p{margin:0;line-height:1.4}
+.drill-card .btn{margin-top:auto;min-height:46px}
+.drill-fase{border-top:4px solid #3ddc97}.drill-viento{border-top:4px solid #4aa8ff}.drill-regularidad{border-top:4px solid #ffd24a}
+.drill-result{margin:10px 0;padding:12px 14px;border-radius:16px;text-align:left;border:2px solid rgba(255,210,74,.65);background:linear-gradient(160deg,rgba(255,210,74,.16),rgba(74,168,255,.10))}
+.drill-result.pass{border-color:rgba(61,220,151,.8)}
+.drill-result.miss{border-color:rgba(255,176,46,.75)}
+.drill-result-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.drill-result p{margin:8px 0 0;line-height:1.4}
+.drill-progress{margin-top:9px}
+.drill-progress>div{background:linear-gradient(90deg,#ffd24a,#3ddc97)}
+body.color-safe .drill-result.pass{border-color:rgba(47,123,255,.9)}
+body.color-safe .drill-progress>div{background:linear-gradient(90deg,#ff8a1a,#2f7bff)}
+@media(max-width:760px){.training-drills{grid-template-columns:1fr}.drill-card{padding:11px}}
+@media(max-height:520px){.drill-result{margin:6px 0;padding:8px 10px}.drill-result p{display:none}}
+body.large-text .drill-card .btn{min-height:56px}
+@media(prefers-contrast:more){.training-card,.drill-card,.drill-result{outline:1px solid rgba(255,255,255,.55)}}
+
+
+/* v5.3: parte de competición y peligro del rival en Inicio. */
+.competition-brief{margin-top:10px;padding:12px 14px;border-radius:16px;text-align:left;
+  border:1px solid rgba(74,168,255,.45);
+  background:linear-gradient(160deg,rgba(74,168,255,.16),rgba(255,210,74,.10));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.brief-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.brief-head>span:first-child{display:inline-flex;align-items:center;gap:7px;color:#bfe3ff;
+  text-transform:uppercase;letter-spacing:.04em;font-size:.82rem}
+.competition-brief p{margin:8px 0 0;line-height:1.45}
+.danger-pill{padding:5px 10px;border-radius:999px;font-weight:900;font-size:.82rem;
+  background:rgba(6,10,38,.55);border:1px solid rgba(255,255,255,.25)}
+.danger-max{color:#ffb3c0;border-color:rgba(255,93,115,.85)}
+.danger-high{color:#ffd2a1;border-color:rgba(255,176,46,.85)}
+.danger-mid{color:#fff0a6;border-color:rgba(255,210,74,.8)}
+.danger-low{color:#b9ffd8;border-color:rgba(61,220,151,.8)}
+.brief-danger{margin-top:10px}
+.brief-danger>div{background:linear-gradient(90deg,#3ddc97,#ffd24a 55%,#ff5d73)}
+body.color-safe .danger-max,body.color-safe .danger-high{color:#ffb02e;border-color:rgba(255,138,26,.9)}
+body.color-safe .danger-low{color:#9fd0ff;border-color:rgba(47,123,255,.9)}
+body.color-safe .brief-danger>div{background:linear-gradient(90deg,#2f7bff,#ffd24a 55%,#ff8a1a)}
+@media(max-width:760px){.competition-brief{padding:11px}.danger-pill{font-size:.78rem}}
+body.large-text .competition-brief p{font-size:1.05rem}
+@media(prefers-contrast:more){.competition-brief{outline:1px solid rgba(255,255,255,.55)}}
+
+
+/* v5.4: diario de competición en Perfil. */
+.diary-row{display:grid;grid-template-columns:1fr auto auto;gap:3px 12px;align-items:center;
+  padding:9px 0;border-top:1px solid rgba(255,255,255,.1);text-align:left}
+.diary-row small{display:block}
+.diary-row>small{grid-column:1/-1}
+.diary-row>span{font-weight:800;color:#bfe3ff;white-space:nowrap}
+.diary-row>b{color:#ffd24a;white-space:nowrap}
+@media(max-width:760px){.diary-row{grid-template-columns:1fr auto}.diary-row>b{grid-column:2}}
+body.large-text .diary-row{font-size:1.05rem}
+@media(prefers-contrast:more){.diary-row{outline:1px solid rgba(255,255,255,.35);outline-offset:-1px}}
+
+/* v5.4 tras capturas: el rótulo de capítulo de la repetición se ve
+   como píldora de tele sobre la escena (antes .finished lo ocultaba). */
+#match.finished.replaying .match-message{
+  display:flex!important;align-items:center;justify-content:center;text-align:center;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 26px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:94vw;padding:10px 18px;border-radius:999px;
+  background:rgba(8,14,48,.88);border:2px solid rgba(255,210,74,.85);
+  font-size:1rem;line-height:1.25;z-index:30;
+}
+@media(max-height:520px){
+  #match.finished.replaying .match-message{display:flex!important;bottom:14px;font-size:.9rem;padding:8px 14px}
+}
+body.large-text #match.finished.replaying .match-message{font-size:1.12rem}

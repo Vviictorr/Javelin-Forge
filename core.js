@@ -1,4 +1,4 @@
-/* Javelin Forge v5.7 · lógica pura del juego (sin DOM).
+/* Javelin Forge v5.9 · lógica pura del juego (sin DOM).
    Se carga como script clásico en el navegador (window.JF) y en Node para
    las pruebas (module.exports). Sin dependencias: funciona en GitHub Pages,
    en el ZIP file:// y sin conexión. */
@@ -2231,6 +2231,123 @@
       taps: taps.length, alternation: Math.round(alt * 100) / 100,
       rhythm: Math.round(rhythm * 100) / 100 };
   }
+  /* Postura de carrera (v5.9): modelo de zancada de verdad, puro y
+     comprobable. Antes las piernas eran un seno: los pies patinaban
+     sobre el suelo, el cruce se reiniciaba de golpe cada vuelta y el
+     torso giraba de una fase a otra sin transición («va un poco
+     rara», Víctor). Ahora cada pie tiene su apoyo (quieto en el suelo
+     mientras el cuerpo pasa por encima) y su balanceo (rodilla alta
+     hacia delante), el cruce alterna apoyo y cruce sin saltos y
+     `blend` (0 = frente, 1 = cruzado) mezcla las dos posturas para
+     entrar y salir sin tirones.
+     cycle va en pasos (cada entero = un apoyo), speed 0..1 manda en
+     zancada y elevación. Devuelve articulaciones relativas a la
+     cadera en el suelo (x avance, y altura, z lateral; z<0 lado de
+     lanzar) y qué pies están en apoyo. */
+  function gaitPose(cycle, blend, speed) {
+    var cyc = isFinite(cycle) ? cycle : 0;
+    var b = clamp01(isFinite(blend) ? blend : 0);
+    b = b * b * (3 - 2 * b); /* suave en los extremos */
+    var sp = clamp01(isFinite(speed) ? speed : 0.6);
+    function fract(v) { return v - Math.floor(v); }
+    function lerp(a, c, t) { return a + (c - a) * t; }
+    function mixPt(p, q) {
+      return { x: lerp(p.x, q.x, b), y: lerp(p.y, q.y, b), z: lerp(p.z, q.z, b) };
+    }
+    function ease(t) { return t * t * (3 - 2 * t); }
+    var hipY = 0.98 + Math.abs(Math.sin(cyc * Math.PI)) * (0.035 + sp * 0.03) - b * 0.03;
+    /* --- Pierna de frente: apoyo 38 %, balanceo 62 % --- */
+    function frontLeg(phase, zSide) {
+      var u = fract(phase), stride = 0.72 + sp * 0.5, foot, stance;
+      if (u < 0.38) { /* apoyo: el pie va hacia atrás a velocidad del cuerpo */
+        var p = u / 0.38;
+        foot = { x: stride * (0.5 - p), y: 0.045, z: zSide };
+        stance = true;
+      } else { /* balanceo: rodilla alta y pie que busca el suelo delante */
+        var q = (u - 0.38) / 0.62;
+        foot = { x: stride * (-0.5 + ease(q)), z: zSide,
+          y: 0.045 + Math.sin(q * Math.PI) * (0.3 + sp * 0.22) };
+        stance = false;
+      }
+      /* Rodilla continua: se flexiona al despegar, sube en el
+         balanceo y se extiende antes de apoyar (sin saltos). */
+      var bend, kneeLift;
+      if (stance) {
+        var pp = u / 0.38;
+        bend = 0.08 + 0.18 * ease(Math.max(0, (pp - 0.55) / 0.45));
+        kneeLift = 0.02;
+      } else {
+        var qq = (u - 0.38) / 0.62;
+        bend = lerp(0.26, 0.08, qq) + Math.sin(qq * Math.PI) * 0.32;
+        kneeLift = 0.02 + Math.sin(qq * Math.PI) * 0.09;
+      }
+      var knee = { x: foot.x * 0.42 + bend, y: (hipY + foot.y) / 2 + kneeLift,
+        z: zSide * 0.92 };
+      return { knee: knee, foot: foot, stance: stance };
+    }
+    /* --- Pierna cruzada: ciclo de dos pasos sin reinicio ---
+       Derecha: cruza por delante en el aire (z + -> -) y apoya
+       cruzada; izquierda: apoya y luego pasa por su lado. */
+    function crossLegs() {
+      var u = fract(cyc / 2), right, left;
+      if (u < 0.5) { /* derecha cruza en el aire, izquierda apoya */
+        var p = ease(u * 2);
+        right = { foot: { x: lerp(-0.58, 0.64, p), z: lerp(0.08, -0.26, p),
+            y: 0.045 + Math.sin(u * 2 * Math.PI) * 0.3 },
+          knee: { x: lerp(-0.26, 0.44, p), y: 0.54 + Math.sin(u * 2 * Math.PI) * 0.28,
+            z: lerp(0.02, -0.2, p) }, stance: false };
+        var q = u * 2;
+        left = { foot: { x: lerp(0.58, -0.64, q), y: 0.045, z: -0.18 },
+          knee: { x: lerp(0.34, -0.3, q), y: 0.52, z: -0.17 }, stance: true };
+      } else { /* derecha apoya cruzada, izquierda pasa por su lado */
+        var p2 = (u - 0.5) * 2;
+        right = { foot: { x: lerp(0.64, -0.58, p2), y: 0.045, z: lerp(-0.26, 0.08, p2) },
+          knee: { x: lerp(0.44, -0.26, p2), y: 0.54, z: lerp(-0.2, 0.02, p2) }, stance: true };
+        var q2 = ease(p2);
+        left = { foot: { x: lerp(-0.64, 0.58, q2), z: -0.19,
+            y: 0.045 + Math.sin(p2 * Math.PI) * 0.26 },
+          knee: { x: lerp(-0.3, 0.34, q2), y: 0.52 + Math.sin(p2 * Math.PI) * 0.24, z: -0.18 },
+          stance: false };
+      }
+      return { right: right, left: left };
+    }
+    var fL = frontLeg(cyc / 2, -0.16), fR = frontLeg(cyc / 2 + 0.5, 0.16);
+    var cr = crossLegs();
+    var legL = { knee: mixPt(fL.knee, cr.left.knee), foot: mixPt(fL.foot, cr.left.foot),
+      stance: b > 0.5 ? cr.left.stance : fL.stance };
+    var legR = { knee: mixPt(fR.knee, cr.right.knee), foot: mixPt(fR.foot, cr.right.foot),
+      stance: b > 0.5 ? cr.right.stance : fR.stance };
+    /* Tronco: de frente inclinado y estable a de lado, hombros
+       girados en contra de la cadera y cabeza mirando al sector. */
+    var sway = Math.sin(cyc * Math.PI) * 0.02;
+    var hip = { x: 0, y: hipY, z: sway * (1 - b) };
+    var chestF = { x: 0.17, y: hipY + 0.5, z: -sway };
+    var chestC = { x: -0.07, y: hipY + 0.48, z: 0.05 };
+    var chest = mixPt(chestF, chestC);
+    var head = { x: chest.x + lerp(0.1, 0.17, b), y: chest.y + 0.31, z: chest.z * 0.45 };
+    /* Brazos. Frente: el de lanzar quieto junto a la oreja (la
+       jabalina no se balancea), el libre bombea contra la pierna
+       izquierda. Cruzado: el de lanzar atrás y extendido, el libre
+       delante apuntando al sector. */
+    var pump = Math.sin(cyc * Math.PI) * (0.16 + sp * 0.14);
+    var elbowTF = { x: chestF.x - 0.04, y: chestF.y - 0.3, z: -0.3 };
+    var handTF = { x: chestF.x + 0.15, y: chestF.y + 0.24, z: -0.31 };
+    var elbowFF = { x: chestF.x - 0.02 - pump * 0.5, y: chestF.y - 0.32, z: 0.3 };
+    var handFF = { x: chestF.x + 0.1 - pump, y: chestF.y - 0.04 + Math.abs(pump) * 0.3, z: 0.32 };
+    var elbowTC = { x: chestC.x - 0.44, y: chestC.y + 0.05, z: -0.3 };
+    var handTC = { x: chestC.x - 0.84, y: chestC.y + 0.17, z: -0.35 };
+    var elbowFC = { x: chestC.x + 0.36, y: chestC.y - 0.2, z: 0.29 };
+    var handFC = { x: chestC.x + 0.64, y: chestC.y + 0.0, z: 0.33 };
+    return {
+      hip: hip, chest: chest, head: head, blend: b,
+      kneeL: legL.knee, footL: legL.foot, kneeR: legR.knee, footR: legR.foot,
+      elbowT: mixPt(elbowTF, elbowTC), handT: mixPt(handTF, handTC),
+      elbowF: mixPt(elbowFF, elbowFC), handF: mixPt(handFF, handFC),
+      contactL: legL.stance, contactR: legR.stance,
+      /* giro de hombros: 0 de frente, 1 de lado (para pintar el torso) */
+      twist: b
+    };
+  }
   /* Bloqueo: timing 0..1 de la aguja; la ventana buena es 0,62–0,82.
      Antes = frenas la carrera; después = te comes la línea. */
   function blockQuality(timing) {
@@ -3805,7 +3922,7 @@
 
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '5.7', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '5.9', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;
@@ -3877,6 +3994,7 @@
     runPower: runPower, aimFromDrag: aimFromDrag,
     TECH_PHASES: TECH_PHASES, rhythmQuality: rhythmQuality,
     frontRunQuality: frontRunQuality, crossoverQuality: crossoverQuality,
+    gaitPose: gaitPose,
     blockQuality: blockQuality, techniqueThrow: techniqueThrow,
     windIdealAngle: windIdealAngle, windAdvice: windAdvice,
     coachFeedback: coachFeedback, athleteLook: athleteLook,

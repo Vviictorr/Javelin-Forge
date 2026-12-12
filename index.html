@@ -101,10 +101,7 @@
         <div id="missions"></div>
       </div>
       <div class="card">
-        <h3>Sobre gratis</h3>
-        <p class="muted" id="free-pack-text">Un sobre Bronce gratis cada día.</p>
-        <button id="free-pack-btn" class="btn" type="button">Abrir sobre gratis</button>
-        <h3 class="mt">Tu equipo</h3>
+        <h3>Tu equipo</h3>
         <div id="home-equipped" class="equipped-mini"></div>
         <button class="btn btn-ghost" type="button" data-goto="cards">Mejorar equipo</button>
       </div>
@@ -158,8 +155,16 @@
   </section>
 
   <section id="view-packs" class="view hidden">
-    <h2 class="section-title">¡Abre sobres!</h2>
+    <h2 class="section-title">¡Abre cofres!</h2>
     <p class="muted">Se ganan jugando: monedas de partidos y misiones. Sin dinero real, nunca.</p>
+    <div class="card free-chest-card">
+      <div>
+        <small class="eyebrow">Cada día</small>
+        <h3>Cofre gratis</h3>
+        <p class="muted" id="free-pack-text">Un cofre Bronce gratis cada día.</p>
+      </div>
+      <button id="free-pack-btn" class="btn btn-big" type="button">Abrir cofre gratis</button>
+    </div>
     <p class="pack-arena-note" id="pack-arena-note"></p>
     <div class="card pity-card" id="pity-card"></div>
     <div id="pack-list" class="pack-list"></div>
@@ -286,7 +291,7 @@
         <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
       </div>
       <p class="muted small" id="install-hint"></p>
-      <p class="version">Javelin Forge v5.7 · 12 dic 2026</p>
+      <p class="version">Javelin Forge v5.9 · 12 dic 2026</p>
     </div>
   </section>
 </main>
@@ -294,7 +299,7 @@
 <nav class="bottom-nav" aria-label="Navegación principal">
   <button type="button" data-view="home" class="nav-btn active"><span data-icon="inicio"></span>Inicio</button>
   <button type="button" data-view="cards" class="nav-btn"><span data-icon="cartas"></span>Cartas</button>
-  <button type="button" data-view="packs" class="nav-btn"><span data-icon="sobre"></span>Sobres</button>
+  <button type="button" data-view="packs" class="nav-btn"><span data-icon="sobre"></span>Cofres</button>
   <button type="button" data-view="pass" class="nav-btn"><span data-icon="pase"></span>Pase<span class="nav-badge hidden" id="pass-badge"></span></button>
   <button type="button" data-view="league" class="nav-btn"><span data-icon="trofeo"></span>Liga</button>
   <button type="button" data-view="profile" class="nav-btn"><span data-icon="perfil"></span>Perfil</button>

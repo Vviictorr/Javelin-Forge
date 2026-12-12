@@ -1,4 +1,4 @@
-/* Javelin Forge v5.9 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v6.6 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -70,17 +70,50 @@
   var state;
   try { state = JF.sanitizeState(JSON.parse(localStorage.getItem(JF.SAVE_KEY) || 'null')); }
   catch (e) { state = JF.defaultState(); }
+  var saveWarned = false;
   function save() {
-    try { localStorage.setItem(JF.SAVE_KEY, JSON.stringify(state)); } catch (e) { /* sin espacio */ }
+    try { localStorage.setItem(JF.SAVE_KEY, JSON.stringify(state)); }
+    catch (e) {
+      /* Guardar falla en silencio era perder progreso (v6.2): avisa. */
+      if (!saveWarned) {
+        saveWarned = true;
+        setTimeout(function () {
+          toast('No se pudo guardar en este navegador. Haz una copia de seguridad en Perfil.');
+        }, 600);
+      }
+    }
   }
+  /* Dos pestañas (v6.2): si otra pestaña guarda progreso más nuevo,
+     esta lo adopta en vez de sobrescribirlo al cerrarse. En pleno
+     partido se espera a salir para no cambiar el suelo bajo los pies. */
+  var pendingExternalState = null;
+  window.addEventListener('storage', function (e) {
+    if (!e || e.key !== JF.SAVE_KEY || !e.newValue) return;
+    try {
+      var incoming = JF.sanitizeState(JSON.parse(e.newValue));
+      if (match && !$('match').classList.contains('hidden')) { pendingExternalState = incoming; return; }
+      state = incoming; rival = JF.makeRival(state.division); renderAll();
+      toast('Progreso actualizado desde otra pestaña.');
+    } catch (err) { /* copia ilegible: se ignora */ }
+  });
   var rival = JF.makeRival(state.division);
   var selectedMode = 'liga';
   var dailyMode = false;
   var slotFilter = 'todas';
+  /* Cartas v6.4: dos subpestañas y vista 360° arrastrable. */
+  var cardsTab = 'jabalina';
+  var JAVELIN_SLOTS = ['punta', 'asta', 'encordado', 'cola'];
+  var ATHLETE_SLOTS = ['camiseta', 'faja', 'codera', 'guante', 'botas', 'zapatillas'];
+  var javelinAngle = 25, athleteAngle = 0;
+  try {
+    cardsTab = localStorage.getItem('javelinforge_cards_tab') === 'personaje' ? 'personaje' : 'jabalina';
+  } catch (e) { /* ok */ }
   var cardSearch = '', rarityFilter = 'todas', setFilter = 'todos';
   var onlyNew = false, onlyFav = false;
   var eventMode = false;
   var pendingDrill = null; /* ejercicio del entrenador elegido en Inicio (v5.2) */
+  var currentView = 'home';
+  var dirtyViews = {}; /* vistas por repintar cuando se abran (v6.3) */
   var toastTimer = null, toastQueue = [], toastBusy = false;
   /* v3.5: cola de avisos. Ningún aviso (racha diaria incluida) tapa el
      VS ni el partido: si hay partido abierto se guarda y sale al volver
@@ -128,6 +161,7 @@
   /* v4.9 colores seguros: azul/naranja en vez de verde/rojo. */
   function applyColorSafe() {
     document.body.classList.toggle('color-safe', !!state.colorSafe);
+    document.body.classList.toggle('calm-mode', calmVisuals());
   }
   function safePalette() { return JF.colorSafePalette(!!state.colorSafe); }
   /* Vibración háptica opcional (ajuste en Perfil, guardado en el estado). */
@@ -258,6 +292,17 @@
       noise(0.5, 0.04, 4200, 2600);
     },
     tick: function () { beep(1560, 0.045, 'triangle', 0.035); },
+    /* v6.0: ruleta de altura: tic al entrar en el verde y golpe
+       según la banda donde la paras (verde celebra, rojo duele). */
+    rouletteGreen: function () { beep(1320, 0.07, 'triangle', 0.05); },
+    rouletteHit: function (zone) {
+      if (zone === 'verde') [880, 1175, 1568].forEach(function (f, i) {
+        setTimeout(function () { beep(f, 0.18, 'triangle', 0.1); }, i * 70);
+      });
+      else if (zone === 'amarillo') beep(740, 0.16, 'triangle', 0.09);
+      else if (zone === 'naranja') beep(440, 0.2, 'triangle', 0.09, 330);
+      else { beep(220, 0.3, 'square', 0.07, 140); noise(0.25, 0.06, 400, 180); }
+    },
     /* v3.3: la grada respira con el partido: murmullo que crece en la
        carrera del rival y estalla al clavar; pisada seca en el bloqueo. */
     crowdSwell: function () { noise(1.1, 0.07, 700, 1250); },
@@ -307,6 +352,61 @@
       else beep(330, 0.22, 'triangle', 0.07, 262);
     }
   };
+
+
+  /* Música de menú y ambiente (v6.1): bucle generado con WebAudio,
+     sin archivos. Marimba pentatónica + bajo suave en el menú; en el
+     partido baja a murmullo de estadio. Arranca con el primer toque
+     (los navegadores no dejan sonar antes) y respeta el ajuste de
+     sonido, la pestaña oculta y el modo tranquilo. */
+  var musicTimer = null, musicStep = 0;
+  /* Dos frases que se responden (v6.3) con silencios y colchón de
+     acorde: el bucle de 16 notas cansaba en sesiones largas. */
+  var MUSIC_NOTES = [523, 587, 659, 784, 880, 784, 659, 587,
+    523, 659, 784, 1046, 880, 784, 659, 587,
+    440, 523, 587, 659, 784, 659, 587, 523,
+    587, 659, 784, 880, 1046, 880, 784, 0];
+  var MUSIC_BASS = [131, 98, 110, 98, 110, 87, 98, 131];
+  function musicTick() {
+    if (!state.sound || document.hidden) return;
+    var inMatch = match && !$('match').classList.contains('hidden');
+    if (inMatch) {
+      if (!calmVisuals() && musicStep % 8 === 0) noise(2.2, 0.016, 650, 900);
+    } else if (!calmVisuals()) {
+      var note = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
+      if (note) {
+        beep(note, 0.34, 'triangle', 0.028);
+        beep(note * 2, 0.18, 'sine', 0.008);
+      }
+      if (musicStep % 4 === 0) beep(MUSIC_BASS[(musicStep / 4) % MUSIC_BASS.length | 0], 0.9, 'sine', 0.035);
+      if (musicStep % 16 === 0) {
+        var root = MUSIC_BASS[(musicStep / 16) % MUSIC_BASS.length | 0] * 2;
+        beep(root, 2.6, 'sine', 0.012);
+        beep(root * 1.5, 2.6, 'sine', 0.009);
+      }
+      if (musicStep % 16 === 8) noise(1.6, 0.012, 700, 1000);
+      /* Percusión suave y respuesta cada dos vueltas (v6.5): el
+         bucle respira y no suena a metrónomo en sesiones largas. */
+      if (musicStep % 2 === 1) noise(0.05, 0.006, 5200, 3800);
+      if (musicStep % 64 >= 48 && musicStep % 8 === 4) beep(1318, 0.22, 'sine', 0.01);
+    }
+    musicStep += 1;
+  }
+  function startMusic() {
+    if (musicTimer || !state.sound) return;
+    musicTimer = setInterval(musicTick, 430);
+  }
+  function stopMusic() {
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+  }
+  document.addEventListener('pointerdown', function () { startMusic(); }, { passive: true });
+  document.addEventListener('keydown', function () { startMusic(); });
+  var musicGestured = false;
+  document.addEventListener('pointerdown', function () { musicGestured = true; }, { passive: true });
+  document.addEventListener('keydown', function () { musicGestured = true; });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stopMusic(); else if (musicGestured) startMusic();
+  });
 
   /* ---------- Confeti de celebración ---------- */
   function confetti(n) {
@@ -521,9 +621,10 @@
         Math.abs(Math.sin((time || 0) * 6 + i)) * bounce;
       ctx.globalAlpha = 0.92;
       ctx.fillStyle = crowdColors[i % crowdColors.length];
-      ctx.beginPath(); ctx.ellipse(px, py + 5, 3.6, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(px, py + 6, 4.4, 5.8, 0, 0, Math.PI * 2); ctx.fill();
+      if (i % 5 === 0) { ctx.fillStyle = '#ffd24a'; ctx.fillRect(px - 4, py + 2, 8, 2.4); }
       ctx.fillStyle = skinTones[i % 4];
-      ctx.beginPath(); ctx.arc(px, py, 2.7, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, 3.3, 0, Math.PI * 2); ctx.fill();
       if ((excitement || 0) > 0.6 && i % 6 === 0) {
         ctx.strokeStyle = crowdColors[(i + 2) % crowdColors.length]; ctx.lineWidth = 2;
         ctx.beginPath();
@@ -626,20 +727,39 @@
   /* Atleta 2D con proporciones de persona y equipamiento visible (v2.9).
      pose: 'frente' | 'cruce' | 'bloqueo' | 'throw' | 'watch' | 'celebrate'
      (las antiguas 'run' se tratan como carrera de frente). */
-  function drawAthlete(ctx, x, groundY, pose, t) {
+  function drawAthlete(ctx, x, groundY, pose, t, lookOverride) {
     if (pose === 'run') pose = 'frente';
-    var look = JF.athleteLook(state);
+    var look = lookOverride || JF.athleteLook(state);
     var ap = look.appearance || {};
-    var h = 104 * (ap.height || 1), hipY = groundY - h * 0.52, shoulderY = groundY - h * 0.82;
+    var h = 104 * (ap.height || 1), hipY = groundY - h * 0.50, shoulderY = groundY - h * 0.80;
     var bw = ap.width || 1; /* físico: ligero / atlético / fuerte */
     var cycle = Math.sin(t * 13), cycle2 = Math.cos(t * 13);
     var lean = pose === 'frente' ? 10 : pose === 'cruce' ? 2 : pose === 'bloqueo' ? -6 : 8;
     var hipX = x, shX = x + lean;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    /* Miembros con volumen (v6.3): contorno tinta, vientre muscular
+       (segmento a segmento, más grueso en el muslo/brazo que en la
+       caña) y luz cenital. El mismo atleta alimenta Inicio, VS,
+       avatar, vestuario y perfil: mejora una vez, mejora todo. */
     function limb(points, color, w) {
-      ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
-      points.forEach(function (pt, i) { if (i === 0) ctx.moveTo(pt[0], pt[1]); else ctx.lineTo(pt[0], pt[1]); });
-      ctx.stroke();
+      function trace(width, style, dy) {
+        ctx.strokeStyle = style;
+        for (var i = 1; i < points.length; i++) {
+          ctx.lineWidth = width * (i === 1 ? 1.12 : 0.82);
+          ctx.beginPath();
+          ctx.moveTo(points[i - 1][0], points[i - 1][1] + (dy || 0));
+          ctx.lineTo(points[i][0], points[i][1] + (dy || 0));
+          ctx.stroke();
+        }
+        points.forEach(function (pt, i) {
+          if (!i || i === points.length - 1) return;
+          ctx.fillStyle = style;
+          ctx.beginPath(); ctx.arc(pt[0], pt[1] + (dy || 0), width * 0.42, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+      trace(w + 3.4, 'rgba(8,14,48,.55)');
+      trace(w, color);
+      trace(Math.max(2, w * 0.34), 'rgba(255,255,255,.28)', -w * 0.22);
     }
     function shoe(fx, fy, color, flip) {
       ctx.fillStyle = color;
@@ -669,15 +789,48 @@
       kneeR = [hipX - 12, hipY + 27]; footR = [hipX - 16, groundY];
     }
     var skin = ap.skin || '#c98a5e', skinDark = ap.skinDark || '#b57a50';
-    limb([[hipX, hipY], kneeR, footR], skinDark, 10 * bw);
-    limb([[hipX, hipY], kneeL, footL], skin, 10 * bw);
+    limb([[hipX, hipY], kneeR, footR], skinDark, 11.5 * bw);
+    limb([[hipX, hipY], kneeL, footL], skin, 11.5 * bw);
     shoe(footR[0], footR[1], look.botas.color, false);
     shoe(footL[0], footL[1], look.zapatillas.color, false);
-    /* pantalón corto y camiseta del conjunto */
-    limb([[hipX - 3, hipY - 8], [hipX + 3, hipY - 8]], '#17204a', 20 * bw);
-    /* camiseta equipada (o color de equipación del vestuario) */
-    limb([[hipX, hipY - 4], [shX, shoulderY]], look.jersey, 17 * bw);
-    limb([[hipX, hipY - 4], [shX, shoulderY]], 'rgba(255,255,255,.25)', 5);
+    /* Torso poligonal con volumen (v6.3): hombros anchos, cintura
+       estrecha, sombra lateral y luz; pantalón con perneras. */
+    var torsoGrad = ctx.createLinearGradient(hipX - 14 * bw, shoulderY, hipX + 14 * bw, hipY);
+    torsoGrad.addColorStop(0, look.jersey || '#1f6feb');
+    torsoGrad.addColorStop(0.55, look.jersey || '#1f6feb');
+    torsoGrad.addColorStop(1, 'rgba(8,14,48,.88)');
+    ctx.fillStyle = torsoGrad;
+    ctx.strokeStyle = 'rgba(8,14,48,.6)'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(shX - 16 * bw, shoulderY + 2);
+    ctx.lineTo(shX + 16 * bw, shoulderY + 2);
+    ctx.lineTo(hipX + 11 * bw, hipY - 2);
+    ctx.lineTo(hipX - 11 * bw, hipY - 2);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.30)';
+    ctx.beginPath();
+    ctx.moveTo(shX - 14 * bw, shoulderY + 3);
+    ctx.lineTo(shX - 3 * bw, shoulderY + 3);
+    ctx.lineTo(hipX - 5 * bw, hipY - 3);
+    ctx.lineTo(hipX - 10 * bw, hipY - 3);
+    ctx.closePath(); ctx.fill();
+    /* Hombros y pecho con volumen (v6.5), no un trapecio plano. */
+    ctx.fillStyle = 'rgba(255,255,255,.20)';
+    ctx.beginPath(); ctx.ellipse(shX, shoulderY + 10, 13 * bw, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(8,14,48,.35)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(shX, shoulderY + 8); ctx.lineTo((shX + hipX) / 2, hipY - 8); ctx.stroke();
+    ctx.fillStyle = '#17204a';
+    ctx.strokeStyle = 'rgba(8,14,48,.6)';
+    ctx.beginPath();
+    ctx.moveTo(hipX - 11 * bw, hipY - 7);
+    ctx.lineTo(hipX + 11 * bw, hipY - 7);
+    ctx.lineTo(hipX + 10 * bw, hipY + 8);
+    ctx.lineTo(hipX + 2, hipY + 4);
+    ctx.lineTo(hipX - 2, hipY + 8);
+    ctx.lineTo(hipX - 10 * bw, hipY + 8);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    /* cuello */
+    limb([[shX + 2, shoulderY + 4], [shX + 4, shoulderY - 7]], skinDark, 7 * bw);
     /* faja lumbar equipada: banda firme en la cintura */
     if (look.faja) {
       var beltY = hipY - 12;
@@ -703,8 +856,8 @@
       elbowT = [shX + 8 - cycle2 * 8, shoulderY + 16]; handT = [shX + 16 - cycle2 * 10, shoulderY - 8];
       elbowF = [shX - 6 + cycle2 * 10, shoulderY + 18]; handF = [shX + 4 + cycle2 * 14, shoulderY + 2];
     }
-    limb([[shX, shoulderY], elbowF, handF], skinDark, 8.5 * bw);
-    limb([[shX, shoulderY], elbowT, handT], skin, 8.5 * bw);
+    limb([[shX, shoulderY], elbowF, handF], skinDark, 9.5 * bw);
+    limb([[shX, shoulderY], elbowT, handT], skin, 9.5 * bw);
     /* codera equipada (v5.8): banda sobre el codo, no una bola */
     if (look.codera) {
       var codDx = handT[0] - elbowT[0], codDy = handT[1] - elbowT[1];
@@ -730,7 +883,10 @@
     /* cabeza con pelo y oreja: persona, no muñeco */
     var headX = shX + (pose === 'cruce' ? 8 : 5), headY = shoulderY - 17;
     ctx.fillStyle = skin;
-    ctx.beginPath(); ctx.arc(headX, headY, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(headX, headY, 12.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(8,14,48,.45)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.28)';
+    ctx.beginPath(); ctx.ellipse(headX - 4, headY - 5, 5, 3.4, -0.6, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = ap.hairColor || '#2b2118';
     if (ap.hairStyle === 'rapado') {
       ctx.beginPath(); ctx.arc(headX - 1, headY - 4, 11.4, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
@@ -747,44 +903,68 @@
     }
     ctx.fillStyle = skinDark;
     ctx.beginPath(); ctx.arc(headX - 4, headY + 2, 3.4, 0, Math.PI * 2); ctx.fill();
+    /* Cara mínima (v6.1): ojo, ceja, nariz y boca de esfuerzo. */
+    ctx.fillStyle = '#1c140e';
+    ctx.beginPath(); ctx.arc(headX + 6, headY - 1, 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = ap.hairColor || '#2b2118'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(headX + 2.5, headY - 5.5); ctx.lineTo(headX + 9, headY - 4.5); ctx.stroke();
+    ctx.strokeStyle = skinDark; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(headX + 10.5, headY + 1); ctx.lineTo(headX + 8.5, headY + 4); ctx.stroke();
+    ctx.strokeStyle = 'rgba(70,32,24,.85)';
+    ctx.beginPath(); ctx.arc(headX + 6.5, headY + 7, 3, 0.15 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+    /* Dorsal y franja de la camiseta: equipación con patrón. */
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.font = '900 11px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('1', (hipX + shX) / 2, (hipY + shoulderY) / 2 + 4);
     return { hand: handT, head: [headX, headY] };
   }
   var heroAnim = null;
   function drawHero() {
     var c = $('hero-canvas'), ctx = c.getContext('2d');
     if (calmVisuals()) {
+      if (heroAnim) { cancelAnimationFrame(heroAnim); heroAnim = null; }
       /* Sin animación: un fotograma fijo del estadio. */
       var gy = drawStadium(ctx, c.width, c.height, -6, 8, 0, 0.25, JF.currentVenue(state));
-      ctx.save(); ctx.translate(120, gy); ctx.scale(2.15, 2.15); ctx.translate(-120, -gy);
-      drawAthlete(ctx, 120, gy, 'bloqueo', 0);
+      ctx.save(); ctx.translate(170, gy); ctx.scale(2.7, 2.7); ctx.translate(-170, -gy);
+      drawAthlete(ctx, 170, gy, 'bloqueo', 0);
       ctx.restore();
       drawJavelin(ctx, 430, gy - 190, 0.35, 104, JF.equippedRarity(state));
       return;
     }
     function frame(now) {
-      if (document.hidden || $('view-home').classList.contains('hidden')) { heroAnim = null; return; }
+      if (document.hidden || $('view-home').classList.contains('hidden') || document.body.classList.contains('match-open') || calmVisuals()) { heroAnim = null; return; }
       var t = (now % 4200) / 4200; /* ciclo de vuelo de 4,2 s */
       var groundY = drawStadium(ctx, c.width, c.height, -6, 8, now / 1000, t > 0.82 ? 1 : 0.25, JF.currentVenue(state));
       /* Atleta protagonista en Inicio: grande, con sombra de contacto */
+      /* Foco de lobby (v6.3): luz tras el atleta y rival enfrente,
+         espejado, para leer «tú contra él» de un vistazo. */
+      var spot = ctx.createRadialGradient(190, groundY - 150, 30, 190, groundY - 150, 300);
+      spot.addColorStop(0, 'rgba(255,240,180,.34)');
+      spot.addColorStop(1, 'rgba(255,240,180,0)');
+      ctx.fillStyle = spot; ctx.fillRect(0, 0, c.width, c.height);
       ctx.fillStyle = 'rgba(10,30,15,.35)';
-      ctx.beginPath(); ctx.ellipse(128, groundY + 8, 62, 11, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.translate(120, groundY); ctx.scale(2.15, 2.15); ctx.translate(-120, -groundY);
-      drawAthlete(ctx, 120, groundY, t < 0.05 ? 'frente' : t < 0.09 ? 'cruce' : t < 0.12 ? 'bloqueo' : 'throw', now / 1000);
+      ctx.beginPath(); ctx.ellipse(178, groundY + 8, 78, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(790, groundY + 8, 54, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(790, groundY); ctx.scale(-1.85, 1.85); ctx.translate(-790, -groundY);
+      drawAthlete(ctx, 790, groundY, 'bloqueo', 0, JF.rivalLook(rival));
+      ctx.restore();
+      ctx.save(); ctx.translate(170, groundY); ctx.scale(2.7, 2.7); ctx.translate(-170, -groundY);
+      drawAthlete(ctx, 170, groundY, t < 0.05 ? 'frente' : t < 0.09 ? 'cruce' : t < 0.12 ? 'bloqueo' : t > 0.86 ? 'celebrate' : 'throw', now / 1000);
       ctx.restore();
       /* trayectoria punteada */
       ctx.strokeStyle = 'rgba(255,210,74,.28)'; ctx.lineWidth = 9; ctx.setLineDash([]); ctx.beginPath();
-      for (var gi = 0; gi <= 40; gi++) { var gu = gi / 40, gx = 170 + gu * 560, gy2 = (groundY - 108) - Math.sin(gu * Math.PI) * 120 + gu * 96; if (gi === 0) ctx.moveTo(gx, gy2); else ctx.lineTo(gx, gy2); }
+      for (var gi = 0; gi <= 40; gi++) { var gu = gi / 40, gx = 235 + gu * 500, gy2 = (groundY - 108) - Math.sin(gu * Math.PI) * 120 + gu * 96; if (gi === 0) ctx.moveTo(gx, gy2); else ctx.lineTo(gx, gy2); }
       ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 3; ctx.setLineDash([8, 9]);
       ctx.beginPath();
       for (var i = 0; i <= 40; i++) {
-        var u = i / 40, px = 170 + u * 560, py = (groundY - 108) - Math.sin(u * Math.PI) * 120 + u * 96;
+        var u = i / 40, px = 235 + u * 500, py = (groundY - 108) - Math.sin(u * Math.PI) * 120 + u * 96;
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
       ctx.stroke(); ctx.setLineDash([]);
       if (t >= 0.1) {
         var u2 = Math.min(1, (t - 0.1) / 0.72);
-        var jx = 170 + u2 * 560;
+        var jx = 235 + u2 * 500;
         var jy = (groundY - 108) - Math.sin(u2 * Math.PI) * 120 + u2 * 96;
         var ang = Math.atan2(-Math.cos(u2 * Math.PI) * 120 * Math.PI + 96, 560);
         /* estela */
@@ -792,7 +972,7 @@
           var uu = Math.max(0, u2 - k * 0.022);
           ctx.fillStyle = 'rgba(255,210,74,' + (0.34 - k * 0.045) + ')';
           ctx.beginPath();
-          ctx.arc(170 + uu * 560, (groundY - 108) - Math.sin(uu * Math.PI) * 120 + uu * 96, 7 - k * 0.7, 0, Math.PI * 2);
+          ctx.arc(235 + uu * 500, (groundY - 108) - Math.sin(uu * Math.PI) * 120 + uu * 96, 7 - k * 0.7, 0, Math.PI * 2);
           ctx.fill();
         }
         drawJavelin(ctx, jx, jy, -ang, 104, JF.equippedRarity(state));
@@ -819,20 +999,197 @@
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && !$('view-home').classList.contains('hidden')) drawHero();
   });
+  /* Jabalina 360° (v6.4): gira alrededor del eje vertical; cada
+     parte equipada se ve con su color y rareza desde cualquier
+     ángulo, escorzada al apuntar hacia ti. Arrastra para girar. */
+  function equippedChip(slotId) {
+    var slot = JF.SLOTS.filter(function (x) { return x.id === slotId; })[0];
+    var card = JF.CARD_BY_ID[state.equipped[slotId]];
+    var look = JF.athleteLook(state);
+    var col = look[slotId] ? look[slotId].color : JF.RARITIES[card.rarity].color;
+    var lvl = state.owned[card.id] ? state.owned[card.id].level : 1;
+    return '<button type="button" class="equipped-chip" data-equip-slot="' + slotId +
+      '" aria-label="Ver cartas de ' + esc(slot.name) + ': equipada ' + esc(card.name) + '">' +
+      '<span class="chip-top"><span class="wardrobe-dot" style="background:' + col + '"></span>' +
+      '<small>' + esc(slot.name) + '</small><em>Nv. ' + lvl + '</em></span>' +
+      '<b>' + esc(card.name) + '</b></button>';
+  }
+  function bindEquippedChips(root) {
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll('[data-equip-slot]'), function (btn) {
+      btn.addEventListener('click', function () {
+        slotFilter = btn.dataset.equipSlot; sfx.click(); renderCards();
+        $('slot-filters').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+  }
   function drawEquippedJavelin() {
-    var c = $('javelin-canvas'), ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, c.width, c.height);
-    var slotX = { cola: 0.1, zapatillas: 0.22, botas: 0.34, guante: 0.46, encordado: 0.58, asta: 0.72, punta: 0.9 };
-    drawJavelin(ctx, c.width / 2, c.height / 2 - 8, 0.06, c.width * 0.78, JF.equippedRarity(state));
-    ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center';
-    JF.SLOTS.forEach(function (slot) {
-      if (slotX[slot.id] == null) return; /* camiseta/faja/codera van en la persona */
-      var card = JF.CARD_BY_ID[state.equipped[slot.id]];
-      var x = c.width * (slotX[slot.id] || 0.5);
-      ctx.fillStyle = JF.RARITIES[card.rarity].color;
-      ctx.beginPath(); ctx.arc(x, c.height / 2 - 8 - Math.tan(0.06) * (x - c.width / 2), 9, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#f2f5ff';
-      ctx.fillText(slot.name, x, c.height - (slot.id === 'guante' || slot.id === 'asta' || slot.id === 'zapatillas' ? 30 : 12));
+    var c = $('javelin-canvas'); if (!c) return;
+    var ctx = c.getContext('2d');
+    var W = c.width, H = c.height;
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#8fd4ff'); bg.addColorStop(0.62, '#dff3ff');
+    bg.addColorStop(0.63, '#58b84d'); bg.addColorStop(1, '#2c7a38');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    /* pedestal y sombra que gira con la jabalina */
+    var spin = JF.spinPose(javelinAngle);
+    var cos = spin.cos, sin = spin.sin;
+    ctx.fillStyle = 'rgba(10,30,15,.35)';
+    ctx.beginPath();
+    ctx.ellipse(W / 2, H - 52, 110 + spin.shadowScale * 260, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(13,20,64,.82)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(W / 2 - 130, H - 46, 260, 26, 13); else ctx.rect(W / 2 - 130, H - 46, 260, 26);
+    ctx.fill();
+    /* Plataforma giratoria (v6.5): anillos en perspectiva y marcas
+       que se mueven con el giro, como un visor de coleccionables. */
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3;
+    [0.42, 0.62, 0.84].forEach(function (k) {
+      ctx.beginPath(); ctx.ellipse(W / 2, H - 42, 330 * k, 34 * k, 0, 0, Math.PI * 2); ctx.stroke();
+    });
+    ctx.fillStyle = '#ffd24a';
+    for (var ti = 0; ti < 12; ti++) {
+      var ta = (ti / 12) * Math.PI * 2 + javelinAngle * Math.PI / 180;
+      ctx.beginPath();
+      ctx.arc(W / 2 + Math.cos(ta) * 278, H - 42 + Math.sin(ta) * 29, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(13,20,64,.88)';
+    ctx.font = '900 25px system-ui'; ctx.textAlign = 'left';
+    ctx.fillText('360° · ' + spin.facing, 28, 42);
+    var look = JF.athleteLook(state);
+    var cx = W / 2, cy = H * 0.44;
+    /* Proyección 3D real (v6.5): cada punto del eje tiene X/Z y se
+       proyecta con perspectiva; la punta crece al apuntar a cámara
+       y la cola mengua, y al revés. Ya no se encoge de lado. */
+    var L = 800, F = 620, tilt = -0.13;
+    function pt(u) { /* u -0.5 cola .. 0.5 punta; [x,y,escala] */
+      var X = u * L * cos, Z = u * L * sin;
+      var sc = F / (F - Z);
+      return [cx + X * sc, cy + u * L * tilt * (0.22 + 0.78 * Math.abs(cos)) * sc, sc];
+    }
+    var dx = cos >= 0 ? 1 : -1;
+    function seg(u0, u1, slotId, w0, w1) {
+      var card = JF.CARD_BY_ID[state.equipped[slotId]];
+      var col = look[slotId] ? look[slotId].color : JF.RARITIES[card.rarity].color;
+      var a = pt(u0), b = pt(u1);
+      var depth = (a[2] + b[2]) / 2;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(8,14,48,.55)';
+      ctx.lineWidth = Math.max(w0, w1) * depth + 5;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      var grad = ctx.createLinearGradient(a[0], a[1] - 12, a[0], a[1] + 12);
+      grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.35, col); grad.addColorStop(1, col);
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = ((w0 + w1) / 2) * depth;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.65)';
+      ctx.lineWidth = Math.max(2, w0 * 0.28 * depth);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1] - w0 * 0.24 * a[2]); ctx.lineTo(b[0], b[1] - w1 * 0.24 * b[2]); ctx.stroke();
+    }
+    seg(-0.50, -0.34, 'cola', 9, 13);
+    seg(-0.34, 0.30, 'asta', 15, 11);
+    seg(0.02, 0.20, 'encordado', 20, 18);
+    /* encordado: vueltas visibles */
+    ctx.strokeStyle = 'rgba(8,14,48,.7)'; ctx.lineWidth = 3;
+    for (var i = 0; i < 7; i++) {
+      var p0 = pt(0.03 + i * 0.024);
+      ctx.beginPath(); ctx.moveTo(p0[0] - 4 * p0[2], p0[1] + 9 * p0[2]); ctx.lineTo(p0[0] + 4 * p0[2], p0[1] - 9 * p0[2]); ctx.stroke();
+    }
+    /* punta triangular, grande cuando apunta hacia ti */
+    var tipBase = pt(0.30), tip = pt(0.52);
+    var tipCard = JF.CARD_BY_ID[state.equipped.punta];
+    ctx.fillStyle = look.punta ? look.punta.color : JF.RARITIES[tipCard.rarity].color;
+    ctx.strokeStyle = 'rgba(8,14,48,.6)'; ctx.lineWidth = 3;
+    var tw = 15 * tipBase[2];
+    ctx.beginPath();
+    ctx.moveTo(tipBase[0], tipBase[1] - tw);
+    ctx.lineTo(tip[0], tip[1]);
+    ctx.lineTo(tipBase[0], tipBase[1] + tw);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (Math.abs(sin) > 0.55) { /* punta mirando a cámara: disco con brillo */
+      var nearTip = sin > 0 ? tip : tailPt0();
+      function tailPt0() { return pt(-0.5); }
+      ctx.fillStyle = look.punta ? look.punta.color : '#d8dee9';
+      ctx.beginPath(); ctx.ellipse(nearTip[0], nearTip[1], 9 * nearTip[2], 13 * nearTip[2], 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.beginPath(); ctx.ellipse(nearTip[0] - 3 * nearTip[2], nearTip[1] - 4 * nearTip[2], 3 * nearTip[2], 4.5 * nearTip[2], -0.4, 0, Math.PI * 2); ctx.fill();
+    }
+    /* aletas de la cola */
+    var tail = pt(-0.50);
+    ctx.fillStyle = look.cola ? look.cola.color : '#9fb3c8';
+    ctx.beginPath();
+    ctx.moveTo(tail[0], tail[1]);
+    ctx.lineTo(tail[0] - dx * 34 * tail[2], tail[1] - 30 * tail[2]);
+    ctx.lineTo(tail[0] - dx * 12 * tail[2], tail[1]);
+    ctx.lineTo(tail[0] - dx * 34 * tail[2], tail[1] + 30 * tail[2]);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    /* Brillo de rareza que viaja por el asta al girar (v6.5). */
+    var glowR = JF.equippedRarity(state);
+    if (glowR >= 2) {
+      var gp = pt(-0.4 + ((spin.deg % 180) / 180) * 0.8);
+      var gg = ctx.createRadialGradient(gp[0], gp[1], 2, gp[0], gp[1], 54);
+      gg.addColorStop(0, JF.RARITIES[glowR].color); gg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = 0.35; ctx.fillStyle = gg;
+      ctx.beginPath(); ctx.arc(gp[0], gp[1], 54, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    var deg = spin.deg;
+    if ($('javelin-spin-deg')) $('javelin-spin-deg').textContent = deg + '°';
+    var range = $('javelin-spin');
+    if (range && document.activeElement !== range) range.value = deg;
+    var chips = $('equipped-javelin');
+    if (chips) { chips.innerHTML = JAVELIN_SLOTS.map(equippedChip).join(''); bindEquippedChips(chips); }
+  }
+  /* Giro 360° arrastrable + deslizador accesible, para ambas vistas. */
+  function bindSpin(canvasId, rangeId, getAngle, setAngle, redraw) {
+    var c = $(canvasId), range = $(rangeId);
+    if (!c || c.dataset.spinBound) return;
+    c.dataset.spinBound = '1';
+    var drag = null, spinVel = 0, spinAnim = null;
+    c.addEventListener('pointerdown', function (e) {
+      if (spinAnim) { cancelAnimationFrame(spinAnim); spinAnim = null; }
+      spinVel = 0;
+      drag = { x: e.clientX, angle: getAngle(), lastX: e.clientX, lastT: performance.now() };
+      try { c.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+    });
+    c.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var now = performance.now(), dt = Math.max(1, now - drag.lastT);
+      spinVel = (e.clientX - drag.lastX) * 0.55 / dt * 16;
+      drag.lastX = e.clientX; drag.lastT = now;
+      setAngle(drag.angle + (e.clientX - drag.x) * 0.55);
+      redraw();
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      c.addEventListener(ev, function () {
+        if (!drag) return;
+        drag = null;
+        /* Inercia con imán suave a 0/90/180/270 (v6.5). */
+        if (calmVisuals() || Math.abs(spinVel) < 0.4) return;
+        var stepSpin = function () {
+          spinVel *= 0.94;
+          setAngle(getAngle() + spinVel);
+          var near = Math.round(getAngle() / 90) * 90;
+          if (Math.abs(spinVel) < 1.2 && Math.abs(getAngle() - near) < 7) {
+            setAngle(getAngle() + (near - getAngle()) * 0.25);
+            if (Math.abs(getAngle() - near) < 0.4) { setAngle(near); redraw(); spinAnim = null; return; }
+          }
+          redraw();
+          if (Math.abs(spinVel) > 0.08) spinAnim = requestAnimationFrame(stepSpin);
+          else spinAnim = null;
+        };
+        spinAnim = requestAnimationFrame(stepSpin);
+      });
+    });
+    if (range) range.addEventListener('input', function () {
+      setAngle(Number(range.value)); redraw();
+    });
+    c.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      setAngle(getAngle() + (e.key === 'ArrowRight' ? 15 : -15));
+      redraw();
     });
   }
 
@@ -846,6 +1203,64 @@
     $('sound-btn').innerHTML = icon(state.sound ? 'sonido' : 'silencio');
   }
   /* Ilustración de cada parte dibujada en SVG, teñida por la rareza. */
+  /* Motivo de conjunto (v6.1): cada conjunto se reconoce sin leer,
+     como los materiales de las cartas de los juegos famosos. */
+  function setMotif(card) {
+    var set = JF.SET_BY_ID[card.set] || {};
+    var col = set.color || '#fff';
+    var common = 'stroke="' + col + '" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"';
+    switch (card.set) {
+      case 'viento': return '<g ' + common + '><path d="M4 24 q16 -8 30 0 M2 36 q14 -7 26 0 M70 66 q16 -8 30 0"/></g>';
+      case 'forja': return '<g fill="' + col + '" opacity=".85"><path d="M10 78 l6 -14 l6 14 Z M82 78 l6 -14 l6 14 Z"/></g>';
+      case 'campeones': return '<g ' + common + '><path d="M8 14 l8 8 M96 14 l-8 8"/><circle cx="52" cy="12" r="5"/></g>';
+      case 'olimpo': return '<path d="M88 6 L76 26 L86 26 L72 46 L96 22 L85 22 Z" fill="' + col + '" opacity=".9"/>';
+      case 'leyendas': return '<path d="M8 20 L16 10 L24 20 L20 27 L12 27 Z" fill="' + col + '" opacity=".95"/>';
+      default: return '<g ' + common + '><path d="M4 72 q10 -10 20 0 M80 72 q10 -10 20 0"/></g>';
+    }
+  }
+  /* Escenario de conjunto a sangre completa (v6.3): el conjunto se
+     reconoce por el fondo, no por una pegatina en la esquina.
+     Patrón además de color, para el modo colores seguros. */
+  function setBackdrop(card) {
+    var set = JF.SET_BY_ID[card.set] || {};
+    var col = set.color || '#fff';
+    switch (card.set) {
+      case 'viento': return '<g stroke="' + col + '" stroke-width="4" fill="none" stroke-linecap="round" opacity=".5">' +
+        '<path d="M-6 20 q30 -12 58 -2 M-6 38 q36 -14 70 -2 M40 70 q34 -12 70 -2"/></g>';
+      case 'forja': return '<rect x="0" y="0" width="104" height="88" fill="rgba(30,10,4,.55)"/>' +
+        '<g fill="' + col + '" opacity=".8"><circle cx="16" cy="70" r="2.6"/><circle cx="34" cy="80" r="2"/><circle cx="72" cy="74" r="2.8"/><circle cx="90" cy="62" r="2"/><circle cx="54" cy="82" r="2.2"/></g>' +
+        '<path d="M0 88 L26 58 L48 88 L72 52 L104 88 Z" fill="rgba(255,110,40,.28)"/>';
+      case 'campeones': return '<g stroke="' + col + '" stroke-width="3" opacity=".45">' +
+        '<path d="M52 44 L6 6 M52 44 L52 2 M52 44 L98 6 M52 44 L102 44 M52 44 L2 44 M52 44 L10 82 M52 44 L94 82"/></g>';
+      case 'olimpo': return '<g fill="rgba(255,255,255,.5)"><ellipse cx="22" cy="76" rx="26" ry="9"/><ellipse cx="58" cy="82" rx="30" ry="10"/><ellipse cx="92" cy="74" rx="24" ry="9"/></g>' +
+        '<g fill="' + col + '" opacity=".55"><rect x="8" y="18" width="7" height="44"/><rect x="89" y="18" width="7" height="44"/></g>';
+      case 'leyendas': return '<g stroke="#ffd24a" stroke-width="3" opacity=".6">' +
+        '<path d="M52 44 L6 6 M52 44 L52 2 M52 44 L98 6 M52 44 L102 44 M52 44 L2 44"/></g>' +
+        '<circle cx="52" cy="44" r="34" fill="none" stroke="#ffd24a" stroke-width="2" opacity=".5"/>';
+      default: return '<path d="M0 62 L104 62 L104 88 L0 88 Z" fill="rgba(46,125,50,.45)"/>' +
+        '<path d="M0 62 L104 62" stroke="' + col + '" stroke-width="3" opacity=".7"/>' +
+        '<g stroke="rgba(255,255,255,.5)" stroke-width="2.4"><path d="M18 88 L34 62 M52 88 L58 62 M86 88 L82 62"/></g>';
+    }
+  }
+  /* Variante por carta (v6.3): bandas/accesorio según la carta, para
+     que las 15 de una parte no sean la misma silueta recoloreada. */
+  function cardVariant(card) {
+    var h = 0, id = String(card.id);
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    var bands = h % 4; /* 0-3 bandas */
+    var out = '';
+    for (var b = 0; b < bands; b++) {
+      var x = 30 + b * 13, y = 60 - b * 6.5;
+      out += '<path d="M' + (x - 5) + ' ' + (y + 6) + ' L' + (x + 5) + ' ' + (y - 6) +
+        '" stroke="rgba(255,255,255,.9)" stroke-width="3.6" stroke-linecap="round"/>';
+    }
+    if (h % 3 === 0) {
+      out += '<circle cx="16" cy="16" r="6" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.6"/>';
+    } else if (h % 3 === 1) {
+      out += '<path d="M10 22 L16 10 L22 22 Z" fill="rgba(255,255,255,.85)"/>';
+    }
+    return out;
+  }
   function cardArt(card) {
     var c = card.edition === 'dorada' ? '#ffd24a' : JF.RARITIES[card.rarity].color;
     var bodyC = card.color || c;
@@ -897,16 +1312,32 @@
       '<stop offset="0" stop-color="' + c + '" stop-opacity=".5"/>' +
       '<stop offset="1" stop-color="' + c + '" stop-opacity="0"/></radialGradient></defs>' +
       '<rect x="0" y="0" width="104" height="88" fill="url(#' + gid + 'r)"/>' +
-      '<g stroke="rgba(255,255,255,.20)" stroke-width="3">' +
-      '<path d="M52 44 L6 6 M52 44 L52 2 M52 44 L98 6 M52 44 L102 44 M52 44 L2 44"/></g>' +
+      setBackdrop(card) +
       '<ellipse cx="52" cy="76" rx="38" ry="6" fill="rgba(4,10,34,.5)"/>' +
       '<path d="M0 78 L104 78" stroke="rgba(255,255,255,.35)" stroke-width="2"/>' +
       '<path d="M8 84 L96 84" stroke="rgba(255,255,255,.16)" stroke-width="2"/>' +
+      setMotif(card) +
+      (card.rarity >= 2
+        ? '<g fill="' + c + '">' + [0,1,2].slice(0, card.rarity - 1).map(function (i) {
+            return '<path d="M' + (88 + i * 0) + ' ' + (12 + i * 11) + ' l5 6 l-5 6 l-5 -6 Z" opacity="' + (0.95 - i * 0.18) + '"/>';
+          }).join('') + '</g>'
+        : '') +
       (card.edition === 'dorada'
         ? '<circle cx="52" cy="44" r="40" fill="none" stroke="#ffd24a" stroke-width="2.4" stroke-dasharray="5 5" opacity=".9"/>' +
           '<path d="M38 16 L46 8 L52 17 L58 8 L66 16 L63 23 L41 23 Z" fill="#c9a24a"/>'
         : '') +
-      '<g style="filter:drop-shadow(0 5px 4px rgba(3,6,28,.55))">' + artHtml + '</g>' +
+      /* Pieza protagonista sobre pedestal (v6.5): centrada y sin
+         recortes, como la carta de un coleccionable famoso. */
+      '<g opacity=".55" stroke="' + c + '" stroke-width="2.4">' +
+      '<path d="M52 44 L14 8 M52 44 L52 4 M52 44 L90 8 M52 44 L100 44 M52 44 L4 44"/></g>' +
+      '<ellipse cx="52" cy="74" rx="34" ry="7" fill="rgba(8,14,48,.75)"/>' +
+      '<ellipse cx="52" cy="72" rx="34" ry="7" fill="' + c + '" opacity=".35"/>' +
+      ((card.slot === 'botas' || card.slot === 'zapatillas')
+        ? '<g transform="translate(40 34) scale(.72) translate(-52 -44)" opacity=".55">' + artHtml + '</g>' : '') +
+      (card.slot === 'guante'
+        ? '<path d="M6 84 L98 18" stroke="#d8dee9" stroke-width="6" stroke-linecap="round" opacity=".8"/>' : '') +
+      '<g transform="translate(52 42) scale(1.04) translate(-52 -44)" style="filter:drop-shadow(0 5px 4px rgba(3,6,28,.55))">' + artHtml + '</g>' +
+      cardVariant(card) +
       '<path d="M10 12 C34 4 70 4 94 12" stroke="rgba(255,255,255,.55)" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
   }
   function cardHTML(card, opts) {
@@ -928,30 +1359,21 @@
     var set = JF.SET_BY_ID[card.set];
     var isFav = !!(state.favorites && state.favorites[card.id]);
     var isNewCard = opts.isNew || !!(state.newCards && state.newCards[card.id]);
-    return '<' + tag + (opts.static ? '' : ' type="button"') + ' class="game-card rarity-' + card.rarity +
+    return '<' + tag + (opts.static ? '' : ' type="button"') + ' class="game-card set-' + card.set + ' rarity-' + card.rarity +
       (owned ? '' : ' locked') + (arenaLocked ? ' arena-locked' : '') +
       (prog && prog.ready ? ' ready-upgrade' : '') + (equipped ? ' equipped' : '') +
       (card.edition === 'dorada' ? ' edition-dorada' : '') +
       '" data-card="' + card.id + '" aria-label="' + esc(card.name) + ', ' +
       (card.edition === 'dorada' ? 'Leyenda Dorada' : rarity.name) + ', conjunto ' + esc(set.name) + '"' +
       ' style="--rc:' + (card.edition === 'dorada' ? '#ffd24a' : rarity.color) +
-      ';--glow:' + (card.edition === 'dorada' ? 'rgba(255,210,74,.75)' : rarity.glow) + '">' +
+      ';--glow:' + (card.edition === 'dorada' ? 'rgba(255,210,74,.75)' : rarity.glow) + ';--sc:' + set.color + '">' +
+      /* Carta limpia estilo Clash Royale (v6.4): arte, nombre,
+         potencia y barrita. El detalle vive en la ficha al tocar. */
       '<span class="power">' + JF.cardPowerAt(card, level) + '</span>' +
-      '<span class="slot">' + esc(slot.name) + '</span>' +
       cardArt(card) +
-      '<span class="card-stars" aria-hidden="true">' + '★'.repeat(card.rarity + 1) + '</span><br>' +
-      '<span class="name">' + esc(card.name) + '</span><br>' +
-      '<span class="rarity">' + (card.edition === 'dorada' ? 'Leyenda Dorada' : rarity.name) + '</span>' +
-      '<span class="card-set" style="--sc:' + set.color + '">' + icon(set.icon, 'ic-sm') + esc(set.name) +
-      (card.kind ? ' · ' + esc(card.kind) : '') + '</span>' +
-      '<span class="card-topstats">' + topStats.map(function (k) {
-        return '<span>' + JF.STAT_NAMES[k].slice(0, 4) + ' ' + String(cs[k]).replace('.', ',') + '</span>';
-      }).join('') + '</span>' +
-      '<div class="meta">' + (owned
-        ? 'Nivel ' + level + '/' + JF.MAX_LEVEL
-        : arenaLocked
-          ? icon('candado', 'ic-sm') + 'Se desbloquea en ' + esc(unlockVenue.short)
-          : 'Sin desbloquear · sale en sobres') + '</div>' +
+      '<span class="name">' + esc(card.name) + '</span>' +
+      '<span class="card-sub">' + esc(slot.name) + (owned ? ' · Nv. ' + level : arenaLocked
+        ? ' · ' + esc(unlockVenue.short) : ' · En sobres') + '</span>' +
       (owned
         ? '<div class="upgrade-bar' + (prog.ready ? ' ready' : '') + '" role="progressbar" ' +
           'aria-label="Copias para mejorar ' + esc(card.name) + '" aria-valuenow="' + prog.pct +
@@ -981,6 +1403,8 @@
     $('hero-venue').textContent = venue.name;
     $('record').textContent = fmtM(state.record);
     $('team-power').textContent = stats.total;
+    var deck = JF.deckRating(state);
+    if ($('deck-rating')) { $('deck-rating').textContent = deck.label; $('deck-rating').title = deck.advice; }
     $('wins').textContent = state.wins;
     $('rival-name').textContent = rival.name;
     $('rival-division').textContent = JF.DIVISIONS[state.division].name;
@@ -1016,10 +1440,13 @@
         danger.score + '" aria-valuemin="0" aria-valuemax="100"><div style="width:' + danger.score + '%"></div></div>' +
         '<p class="muted small">' + esc(danger.detail) + ' ' + esc(danger.cue) + '</p>';
     }
-    $('rival-avatar').style.borderColor = er.color;
-    $('rival-avatar').textContent = rival.name.split(' ').map(function (w) {
-      return w.charAt(0);
-    }).slice(0, 2).join('').toUpperCase();
+    var ra = $('rival-avatar');
+    ra.style.borderColor = er.color;
+    ra.innerHTML = '<canvas width="160" height="160" aria-hidden="true"></canvas>';
+    var raCtx = ra.querySelector('canvas').getContext('2d');
+    raCtx.save(); raCtx.translate(80, 150); raCtx.scale(1.22, 1.22); raCtx.translate(-80, -150);
+    drawAthlete(raCtx, 80, 150, 'bloqueo', 0.2, JF.rivalLook(rival));
+    raCtx.restore();
     $('mode-chips').innerHTML = JF.MODES.map(function (m) {
       return '<button type="button" role="tab" aria-selected="' + (m.id === selectedMode) +
         '" class="mode-chip' +
@@ -1033,9 +1460,11 @@
     });
     $('mode-desc').textContent = mode.desc +
       (mode.rewardMult > 1 ? ' Premio ×' + String(mode.rewardMult).replace('.', ',') + '.' : '');
-    $('play-btn').textContent = selectedMode === 'liga' ? '¡JUGAR!'
+    $('play-btn').innerHTML = (selectedMode === 'liga' ? '¡JUGAR!'
       : selectedMode === 'serie' ? '¡JUGAR LA SERIE!'
-      : '¡JUGAR · ' + mode.name.toUpperCase() + '!';
+      : '¡JUGAR · ' + esc(mode.name.toUpperCase()) + '!') +
+      '<small>' + esc(mode.name) + ' · premio ' + fmt(reward) + ' monedas · ' +
+      JF.DIVISIONS[state.division].trophies + ' trofeos</small>';
     /* Barra de liga bajo el botón: cuánto falta para la siguiente, siempre
        a la vista como en los juegos de arenas. */
     var lp = JF.leagueProgress(state.trophies);
@@ -1291,7 +1720,7 @@
       premBtn.textContent = 'Activar premium · ' + fmt(JF.PASS_PREMIUM_COST) + ' monedas';
     }
     var wk = JF.weekKey();
-    if (state.pass.week !== wk) { state.pass.week = wk; state.pass.weekly = {}; state.pass.weeklyClaimed = {}; }
+    JF.settlePassWeek(state); if (!state.pass.week) state.pass.week = wk;
     $('pass-weekly').innerHTML = JF.passWeeklyMissions(wk).map(function (m) {
       var prog = Math.min(m.goal, state.pass.weekly[m.metric] || 0);
       var claimed = !!state.pass.weeklyClaimed[m.id];
@@ -1318,6 +1747,10 @@
         passRewardCell(lvl, 'premium', pp.level) + '</div>';
     }
     $('pass-levels').innerHTML = rows;
+    var nextRow = document.querySelector('#pass-levels .pass-row.next');
+    if (nextRow && nextRow.scrollIntoView) {
+      try { nextRow.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* sin scroll */ }
+    }
     Array.prototype.forEach.call(document.querySelectorAll('[data-pass-claim]'), function (btn) {
       btn.addEventListener('click', function () {
         var r = JF.claimPassReward(state, Number(btn.dataset.passClaim), btn.dataset.passTrack);
@@ -1388,31 +1821,57 @@
     ctx.fillRect(120, c.height - 26, 640, 7);
     ctx.fillStyle = 'rgba(10,30,15,.35)';
     ctx.beginPath(); ctx.ellipse(450, c.height - 18, 120, 15, 0, 0, Math.PI * 2); ctx.fill();
+    /* Personaje 360° (v6.4): al girar se escorza, se espeja y de
+       espaldas se le ve el dorsal; la jabalina gira con él. */
+    var spinA = JF.spinPose(athleteAngle);
+    var cosA = spinA.cos, sinA = spinA.sin;
+    var widthScale = spinA.widthScale;
+    var flip = spinA.flip;
+    var backView = spinA.back;
+    /* Plataforma y rótulo de vista (v6.5). */
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3;
+    [0.45, 0.68, 0.9].forEach(function (k) {
+      ctx.beginPath(); ctx.ellipse(450, c.height - 24, 300 * k, 30 * k, 0, 0, Math.PI * 2); ctx.stroke();
+    });
+    ctx.fillStyle = 'rgba(13,20,64,.88)';
+    ctx.font = '900 25px system-ui'; ctx.textAlign = 'left';
+    ctx.fillText('360° · ' + spinA.facing, 28, 42);
     ctx.save();
-    ctx.translate(520, c.height - 22); ctx.scale(2.55, 2.55);
-    ctx.translate(-520, -(c.height - 22));
-    drawAthlete(ctx, 520, c.height - 22, 'bloqueo', 0.35);
+    ctx.translate(470, c.height - 30);
+    ctx.scale(flip * widthScale * 2.75, 2.75);
+    ctx.translate(-470, -(c.height - 30));
+    drawAthlete(ctx, 470, c.height - 30, spinA.profile ? 'cruce' : 'bloqueo', 0.35);
     ctx.restore();
-    drawJavelin(ctx, 470, 108, 0.16, 300, JF.equippedRarity(state));
-    /* v5.8: rótulo con pastilla, sin solaparse con el atleta */
-    ctx.fillStyle = 'rgba(8,14,48,.72)';
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(16, 16, 348, 66, 14); else ctx.rect(16, 16, 348, 66);
-    ctx.fill();
-    ctx.font = '900 24px system-ui'; ctx.textAlign = 'left';
-    ctx.fillStyle = '#ffffff';
-    var buildName = (JF.APPEARANCE.builds.filter(function (b) {
-      return b.id === ap.build; })[0] || {}).name || '';
-    ctx.fillText('Físico ' + buildName.toLowerCase(), 26, 42);
-    ctx.font = '700 16px system-ui'; ctx.fillStyle = 'rgba(255,255,255,.88)';
-    ctx.fillText(look.camiseta.name + ' · ' + look.faja.name + ' · ' + look.codera.name, 26, 68);
-    $('wardrobe-equipped').innerHTML = JF.SLOTS.map(function (slot) {
-      var card = JF.CARD_BY_ID[state.equipped[slot.id]];
-      var col = look[slot.id] ? look[slot.id].color : JF.RARITIES[card.rarity].color;
-      return '<div><small class="muted">' + esc(slot.name) + '</small>' +
-        '<b><span class="wardrobe-dot" style="background:' + col + '"></span>' +
-        esc(card.name) + '</b></div>';
-    }).join('');
+    if (backView) {
+      /* Espaldas: camiseta con dorsal grande y pelo tapando la cara. */
+      ctx.fillStyle = look.jersey || '#1f6feb';
+      ctx.strokeStyle = 'rgba(8,14,48,.6)'; ctx.lineWidth = 3;
+      var bw2 = 74 * widthScale;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(470 - bw2 / 2, c.height - 238, bw2, 104, 18);
+      else ctx.rect(470 - bw2 / 2, c.height - 238, bw2, 104);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.95)';
+      ctx.font = '900 54px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('1', 470, c.height - 168);
+      ctx.fillStyle = ap.hairColor || '#2b2118';
+      ctx.beginPath(); ctx.arc(470, c.height - 272, 34 * widthScale + 8, 0, Math.PI * 2); ctx.fill();
+    }
+    /* Sombra lateral según profundidad: el giro se lee en volumen. */
+    if (spinA.profile) {
+      var shade = ctx.createRadialGradient(470 + (sinA > 0 ? 46 : -46), 210, 10, 470, 230, 190);
+      shade.addColorStop(0, 'rgba(8,14,48,.20)');
+      shade.addColorStop(1, 'rgba(8,14,48,0)');
+      ctx.fillStyle = shade;
+      ctx.beginPath(); ctx.ellipse(470, 230, 105 * widthScale, 165, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    drawJavelin(ctx, 470 + sinA * 85, 118, 0.16 + sinA * 0.35, 300 * spinA.lengthScale, JF.equippedRarity(state));
+    var degA = spinA.deg;
+    if ($('athlete-spin-deg')) $('athlete-spin-deg').textContent = degA + '°';
+    var rangeA = $('athlete-spin');
+    if (rangeA && document.activeElement !== rangeA) rangeA.value = degA;
+    $('wardrobe-equipped').innerHTML = ATHLETE_SLOTS.map(equippedChip).join('');
+    bindEquippedChips($('wardrobe-equipped'));
     function group(label, key, options, current) {
       return '<div class="wardrobe-group"><span>' + label + '</span><div class="wardrobe-options">' +
         options.map(function (o) {
@@ -1542,7 +2001,18 @@
         });
       });
     }
-    var filters = [{ id: 'todas', name: 'Todas' }].concat(JF.SLOTS);
+    /* Subpestañas (v6.4): cada vista con sus partes y sus cartas. */
+    Array.prototype.forEach.call(document.querySelectorAll('[data-cards-tab]'), function (btn) {
+      var active = btn.dataset.cardsTab === cardsTab;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active);
+    });
+    $('panel-jabalina').classList.toggle('hidden', cardsTab !== 'jabalina');
+    $('panel-personaje').classList.toggle('hidden', cardsTab !== 'personaje');
+    var tabSlots = cardsTab === 'jabalina' ? JAVELIN_SLOTS : ATHLETE_SLOTS;
+    if (slotFilter !== 'todas' && tabSlots.indexOf(slotFilter) < 0) slotFilter = 'todas';
+    var filters = [{ id: 'todas', name: 'Todas' }].concat(
+      JF.SLOTS.filter(function (x) { return tabSlots.indexOf(x.id) >= 0; }));
     $('slot-filters').innerHTML = filters.map(function (f) {
       return '<button type="button" role="tab" aria-selected="' + (slotFilter === f.id) +
         '" class="filter-btn' + (slotFilter === f.id ? ' active' : '') +
@@ -1554,7 +2024,7 @@
     var cards = JF.filterCards(state, {
       search: cardSearch, slot: slotFilter, rarity: rarityFilter, set: setFilter,
       onlyNew: onlyNew, onlyFavorites: onlyFav
-    });
+    }).filter(function (c) { return tabSlots.indexOf(c.slot) >= 0; });
     $('card-count').textContent = cards.length + ' carta' + (cards.length === 1 ? '' : 's');
     $('card-grid').innerHTML = cards.length
       ? cards.map(function (c) { return cardHTML(c); }).join('')
@@ -1566,7 +2036,7 @@
   }
   function renderCollection() {
     var cp = JF.collectionProgress(state);
-    $('collection-title').textContent = 'Tu colección · ' + cp.total + ' cartas';
+    $('collection-title').textContent = 'Tu colección · ' + cp.owned + '/' + cp.total + ' cartas · álbum de conjuntos';
     var slotBars = JF.SLOTS.map(function (slot) {
       var b = cp.bySlot[slot.id];
       return '<div class="collection-row"><span>' + esc(slot.name) + '</span>' +
@@ -1635,7 +2105,7 @@
     var up = owned ? JF.canUpgrade(state, id) : null;
     var equipped = state.equipped[card.slot] === id;
     var cmp = JF.compareCard(state, id);
-    var html = '<div style="max-width:230px;margin:0 auto">' + cardArt(card) + '</div>' +
+    var html = '<div class="detail-hero" style="--rc:'+(card.edition==='dorada'?'#ffd24a':rarity.color)+'">' + cardArt(card) + '</div>' +
       '<h2>' + esc(card.name) + '</h2>' +
       '<p><b style="color:' + (card.edition === 'dorada' ? '#ffd24a' : rarity.color) + '">' +
       (card.edition === 'dorada' ? 'Leyenda Dorada (edición especial)' : rarity.name) + '</b> · ' + esc(slot.name) +
@@ -1870,12 +2340,12 @@
       '<button class="btn btn-ghost" type="button" id="reveal-skip">Saltar al resumen</button>' +
       '<button class="btn btn-big" type="button" id="reveal-next">¡Abrir el cofre!</button></div>' +
       '<div id="reveal-summary" class="hidden"></div></div>';
-    showModal(html);
+    showModal(html, { onClose: function () { dead = true; renderAll(); } });
     var stage = $('pack-stage'), slot = $('pack-card-slot'), burst = $('pack-burst');
     var hint = $('reveal-hint'), counter = $('reveal-counter'), nextBtn = $('reveal-next');
     var skipBtn = $('reveal-skip'), banner = $('pack-banner'), chest = $('pack-chest');
     if (nextBtn) nextBtn.focus();
-    function alive() { return !dead && stage && document.body.contains(stage); }
+    function alive() { return !dead && stage && document.body.contains(stage) && !$('modal').classList.contains('hidden'); }
     function burstParticles(tier, big) {
       if (!burst || calm) return;
       var card = JF.CARD_BY_ID[results[order[idx]].id];
@@ -2052,6 +2522,17 @@
       $('league-progress-text').textContent = state.trophies + ' trofeos · Prestigio ' + prestige +
         ' · Te faltan ' + (JF.nextPrestigeAt(state.trophies) - state.trophies) +
         ' para el Prestigio ' + (prestige + 1) + ' (premio en monedas).';
+    }
+    var journey = JF.leagueJourney(state);
+    var journeyEl = $('league-journey');
+    if (journeyEl) {
+      journeyEl.innerHTML = '<div class="journey-head"><b>Camino al Olimpo</b><span>' + esc(journey.label) + '</span></div>' +
+        '<div class="journey-track">' + journey.stops.map(function (st) {
+          return '<div class="journey-stop ' + st.status + '" title="' + esc(st.name) + ' · ' + st.at + ' trofeos">' +
+            '<span class="journey-dot" style="--stop:' + st.color + '">' + icon(st.icon, 'ic-sm') + '</span>' +
+            '<small>' + esc(st.name.replace('Liga de ', '').replace('Liga del ', '').replace('Liga ', '')) + '</small>' +
+            '<em>' + (st.status === 'done' ? '✔' : st.status === 'current' ? 'Tú' : st.missing) + '</em></div>';
+        }).join('<span class="journey-line" aria-hidden="true"></span>') + '</div>';
     }
     $('division-list').innerHTML = JF.DIVISIONS.map(function (d, i) {
       var cls = i === state.division ? ' current' : (i > state.division ? ' locked' : '');
@@ -2315,6 +2796,28 @@
       ', en ' + trend.matches + ' partidos.');
   }
   function renderProfile() {
+    /* Tarjeta de jugador (v6.1): identidad primero, datos después. */
+    var deck = JF.deckRating(state);
+    if ($('player-rating')) $('player-rating').textContent = deck.label;
+    if ($('player-title')) $('player-title').textContent =
+      (state.equippedTitle && JF.TITLE_BY_ID[state.equippedTitle] ? JF.TITLE_BY_ID[state.equippedTitle].name + ' · ' : '') +
+      JF.DIVISIONS[state.division].name;
+    if ($('player-lines')) $('player-lines').innerHTML =
+      '<span>Récord <b>' + fmtM(state.record) + '</b></span>' +
+      '<span>Equipo <b>' + deck.total + '</b></span>' +
+      '<span>Sinergia <b>+' + deck.synergyPct + '%</b></span>' +
+      '<small>' + esc(deck.advice) + '</small>';
+    var pc = $('player-canvas');
+    if (pc) {
+      var pctx = pc.getContext('2d');
+      var gy = drawStadium(pctx, pc.width, pc.height, -4, 5, 0, 0.4, JF.currentVenue(state));
+      pctx.fillStyle = 'rgba(10,30,15,.35)';
+      pctx.beginPath(); pctx.ellipse(180, gy + 8, 74, 12, 0, 0, Math.PI * 2); pctx.fill();
+      pctx.save(); pctx.translate(180, gy); pctx.scale(2.3, 2.3); pctx.translate(-180, -gy);
+      drawAthlete(pctx, 180, gy, 'bloqueo', 0);
+      pctx.restore();
+      drawJavelin(pctx, 268, gy - 196, 0.42, 118, JF.equippedRarity(state));
+    }
     var ownedCount = Object.keys(state.owned).length;
     var ps = JF.personalStats(state);
     var items = [
@@ -2561,23 +3064,52 @@
       });
     });
   }
-  function renderAll() {
-    renderWallet(); renderHome(); renderCards(); renderPacks(); renderPass();
-    renderLeague(); renderProfile();
+  /* Repintado por vista (v6.3): antes cada renderAll repintaba las
+     6 vistas (160 cartas incluidas) aunque solo se viera una, y en
+     gama baja se notaba. Ahora se repinta la visible y las demás
+     quedan marcadas; al abrirlas se pintan frescas. La cartera y la
+     insignia del pase se actualizan siempre. */
+  var VIEW_RENDERERS = null;
+  function renderView(view) {
+    if (!VIEW_RENDERERS) VIEW_RENDERERS = { home: renderHome, cards: renderCards,
+      packs: renderPacks, pass: renderPass, league: renderLeague, profile: renderProfile };
+    if (VIEW_RENDERERS[view]) { VIEW_RENDERERS[view](); dirtyViews[view] = false; }
+  }
+  function renderAll(forceAll) {
+    renderWallet();
+    var badge = $('pass-badge');
+    if (badge) {
+      var claimable = JF.passClaimable(state);
+      badge.textContent = claimable || '';
+      badge.classList.toggle('hidden', !claimable);
+    }
+    ['home', 'cards', 'packs', 'pass', 'league', 'profile'].forEach(function (v) {
+      if (forceAll || v === currentView) renderView(v);
+      else dirtyViews[v] = true;
+    });
   }
 
   /* ---------- Modal ---------- */
-  var lastFocused = null;
-  function showModal(html) {
-    lastFocused = document.activeElement;
+  var lastFocused = null, modalOnClose = null;
+  function showModal(html, opts) {
+    if ($('modal').classList.contains('hidden')) lastFocused = document.activeElement;
+    modalOnClose = opts && opts.onClose ? opts.onClose : null;
     $('modal-box').innerHTML = html;
     $('modal').classList.remove('hidden');
-    var first = $('modal-box').querySelector('button:not([disabled]), [href], input');
+    /* Foco seguro (v6.6): nunca el «Sí» destructivo por defecto. */
+    var safe = $('modal-box').querySelector('[data-safe-focus]');
+    if (!safe) Array.prototype.forEach.call(
+      $('modal-box').querySelectorAll('button:not([disabled])'), function (b) {
+        if (!safe && /cancelar|cerrar|seguir|volver|no,/i.test(b.textContent)) safe = b;
+      });
+    var first = safe || $('modal-box').querySelector('button:not([disabled]), [href], input');
     if (first) first.focus();
   }
   function closeModal() {
     $('modal').classList.add('hidden');
-    if (lastFocused && lastFocused.focus) lastFocused.focus();
+    var cb = modalOnClose; modalOnClose = null;
+    if (cb) cb();
+    if (lastFocused && document.body.contains(lastFocused) && lastFocused.focus) lastFocused.focus();
   }
   $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
   document.addEventListener('keydown', function (e) {
@@ -2600,6 +3132,22 @@
     else if (focusables.indexOf(document.activeElement) < 0) { e.preventDefault(); first.focus(); }
   });
 
+  /* Wake lock (v6.6): la pantalla no se apaga en una Serie larga. */
+  var wakeLock = null;
+  function requestWakeLock() {
+    try {
+      if (navigator.wakeLock && !wakeLock) {
+        navigator.wakeLock.request('screen').then(function (wl) {
+          wakeLock = wl;
+          wl.addEventListener('release', function () { wakeLock = null; });
+        }).catch(function () { /* sin wake lock */ });
+      }
+    } catch (e) { /* sin wake lock */ }
+  }
+  function releaseWakeLock() {
+    try { if (wakeLock) wakeLock.release(); } catch (e) { /* ok */ }
+    wakeLock = null;
+  }
   /* ---------- Partido ---------- */
   var match = null;
   var rafId = null;
@@ -2703,13 +3251,14 @@
      Sale de pantalla completa, devuelve confeti/toast al body y deja la
      app en Inicio con todo actualizado. */
   function exitMatchToHome() {
+    document.querySelectorAll('.topbar, main, .bottom-nav').forEach(function (el) { el.inert = false; });
     if (match) { match.finished = true; match.flow = 'home'; }
     clearMatchTimers();
     cancelAnimationFrame(rafId);
     hideMatchSheets();
     $('match').classList.add('hidden');
     $('match').classList.remove('finished');
-    document.body.classList.remove('match-open');
+    document.body.classList.remove('match-open'); releaseWakeLock();
     exitMatchFullscreen();
     restoreOverlays();
     tutorialHint(null);
@@ -2781,8 +3330,10 @@
     setMatchFlow('cancel-quit');
     $('quit-confirm').classList.add('hidden');
     /* La carrera no corre mientras dudabas: se desplaza su reloj. */
-    if (match.phase === 'power' && match.runStart && match._confirmAt) {
-      shiftRunClock(performance.now() - match._confirmAt);
+    if (match._confirmAt) {
+      var pausedMs = performance.now() - match._confirmAt;
+      if (match.phase === 'power' && match.runStart) shiftRunClock(pausedMs);
+      if (match.rouletteStart) match.rouletteStart += pausedMs;
     }
     match._confirmAt = 0;
     sfx.click();
@@ -2802,7 +3353,8 @@
       modeId: mode.id, mode: mode, throwsTotal: mode.throws,
       target: mode.id === 'diana'
         ? (daily && daily.target ? daily.target : JF.dianaTarget(state.division)) : null,
-      daily: daily || null, event: ev, drill: drill,
+      daily: daily || null, dailyDay: daily ? JF.dayKey() : '', event: ev, drill: drill,
+      startDay: JF.dayKey(), startWeek: JF.weekKey(), startSeason: JF.seasonOf().id,
       bestResult: null, ghostPoints: null, excitement: 0.25,
       prestigeBefore: JF.prestigeForTrophies(state.trophies),
       arenaBefore: JF.currentArena(state), crowd: 0.25,
@@ -2817,7 +3369,7 @@
     $('quit-match').classList.remove('hidden');
     $('match').classList.remove('hidden');
     holdToastsForMatch();
-    document.body.classList.add('match-open');
+    document.body.classList.add('match-open'); requestWakeLock();
     moveOverlaysIntoMatch();
     enterMatchFullscreen();
     resizeMatchCanvas();
@@ -2825,6 +3377,10 @@
     updateScore();
     setPhase('power');
     drawMatchScene(null, 0);
+    /* Foco dentro del partido (v6.2): Enter no reinicia desde ¡JUGAR!
+       y Tab no se escapa a controles tapados por el overlay. */
+    document.querySelectorAll('.topbar, main, .bottom-nav').forEach(function (el) { el.inert = true; });
+    var tb = $('throw-btn'); if (tb) tb.focus({ preventScroll: true });
     showVsSplash();
     startWatchdog();
     sfx.click(); sfx.ambience(venue.id);
@@ -2869,12 +3425,9 @@
       /* Rival espejado, con su color y su jabalina de rareza. */
       rctx.save(); rctx.translate(vsRivalCanvas.width, 0); rctx.scale(-1, 1);
       rctx.translate(150, 238); rctx.scale(2.0, 2.0); rctx.translate(-150, -238);
-      drawAthlete(rctx, 150, 238, 'bloqueo', 0.2);
+      drawAthlete(rctx, 150, 238, 'bloqueo', 0.2, JF.rivalLook(match.rival));
       rctx.restore();
-      /* tinte rojo sobre el rival para distinguirlo de un vistazo */
-      rctx.save(); rctx.globalCompositeOperation = 'source-atop';
-      rctx.fillStyle = 'rgba(230,57,80,.28)';
-      rctx.fillRect(0, 0, vsRivalCanvas.width, vsRivalCanvas.height); rctx.restore();
+      /* rival con identidad propia (v6.1): sin tinte */
       drawJavelin(rctx, vsRivalCanvas.width - 96, 92, Math.PI - 0.14, 210,
         match.rival.equipRarity || 0);
       rctx.fillStyle = 'rgba(255,255,255,.95)';
@@ -2942,6 +3495,17 @@
         (match.target ? ' · ' + String(match.target).replace('.', ',') + ' m' : '')
       : 'Resultado final';
     $('wind-label').textContent = windText(match.wind);
+    /* Momento del partido (v6.1): barra de impulso de retransmisión. */
+    var mom = JF.matchMomentum(match.you, match.rivalThrows, match.throwsTotal);
+    var momEl = $('match-momentum');
+    if (momEl) {
+      $('momentum-fill').style.width = mom.pctYou + '%';
+      $('momentum-dot').style.left = mom.pctYou + '%';
+      $('momentum-label').textContent = mom.label + ' · ' + mom.stakes;
+      $('momentum-rival').textContent = (match.rival.name || 'Rival').split(' ')[0].toUpperCase();
+      momEl.setAttribute('aria-label', 'Momento del partido: ' + mom.label + '. ' + mom.stakes);
+      momEl.className = 'match-momentum leader-' + mom.leader + ' pressure-' + mom.pressure;
+    }
     /* Estrategia de serie (v4.1): lectura del entrenador según el
        marcador y los tiros que quedan. Solo se reescribe si cambia,
        para no repetir el anuncio de lector de pantalla. */
@@ -2991,7 +3555,7 @@
     frente:  { title: '1 · Carrera de frente', instruction: 'Toca rápido y con ritmo, jabalina junto a la oreja.' },
     cruce:   { title: '2 · Pasos cruzados', instruction: 'Alterna izquierda y derecha, cuerpo de lado y jabalina atrás.' },
     bloqueo: { title: '3 · Bloqueo', instruction: 'Toca cuando la aguja esté en la ventana verde.' },
-    apunta:  { title: '4 · Altura', instruction: 'Arrastra en la escena y suelta para fijar la altura.' },
+    apunta:  { title: '4 · Altura', instruction: 'La aguja oscila: toca y suelta cuando pase por el verde.' },
     suelta:  { title: '5 · Suelta', instruction: 'Desliza hacia arriba, rápido y recto: latigazo final.' },
     vuelo:   { title: '¡Vuela!', instruction: 'Mira dónde clava la jabalina.' },
     rival:   { title: 'Turno del rival', instruction: 'A ver qué marca pone.' }
@@ -3016,7 +3580,7 @@
           rivalBest: bestOf(match.rivalThrows),
           youFouls: match.you.filter(function (t) { return t.foul; }).length,
           modeId: match.modeId, target: match.target }));
-        ins.textContent = brief.headline + ' ' + brief.detail + ' Arrastra y suelta.';
+        ins.textContent = brief.headline + ' ' + brief.detail + ' Para la aguja en el verde.';
       } else ins.textContent = info.instruction;
     }
     var panel = $('section-panel');
@@ -3179,6 +3743,62 @@
     else if (match.tech.stage === 'cruce') setTechStage('bloqueo');
     else if (match.tech.stage === 'bloqueo') finishRun(1);
   }
+  /* Ruleta de altura (v6.0): la aguja oscila de arriba a abajo
+     sobre las bandas de colores y el verde se mueve con el viento.
+     Se fija al soltar un toque/arrastre nuevo o la tecla Espacio;
+     el dedo que venía de fases anteriores no la dispara (v5.7). */
+  function setupRoulette() {
+    match.roulette = JF.heightRoulette(match.wind, {
+      division: state.division, modeId: match.modeId, calm: calmVisuals() });
+    match.rouletteStart = performance.now() + 320;
+    match.rouletteZone = null;
+    match.angle = match.roulette.min;
+    match.aimOffset = 0;
+    var el = $('height-roulette'), track = $('roulette-track');
+    if (el && track) {
+      var stops = match.roulette.zones.map(function (z) {
+        var a = (z.from - match.roulette.min) / (match.roulette.max - match.roulette.min) * 100;
+        var b = (z.to - match.roulette.min) / (match.roulette.max - match.roulette.min) * 100;
+        var col = state.colorSafe
+          ? ({ rojo: '#7a4a21', naranja: '#ff8a3d', amarillo: '#ffd23f', verde: '#2f7fe0' }[z.id] || z.color)
+          : z.color;
+        return col + ' ' + a.toFixed(1) + '%, ' + col + ' ' + b.toFixed(1) + '%';
+      }).join(', ');
+      track.style.background = 'linear-gradient(to top, ' + stops + ')';
+      var tag = $('roulette-green-tag');
+      if (tag) tag.style.bottom = match.roulette.greenCenterPct + '%';
+      var windEl = $('roulette-wind');
+      if (windEl) windEl.textContent = JF.windRead(match.wind).label + ' · ' + match.roulette.advice;
+      el.classList.remove('hidden', 'locked', 'in-green');
+    }
+    updateRoulette(performance.now());
+  }
+  function hideRoulette() {
+    var el = $('height-roulette');
+    if (el) el.classList.add('hidden');
+  }
+  function currentRouletteAngle(nowMs) {
+    if (!match || !match.roulette) return match ? match.angle : 38;
+    return JF.rouletteAngleAt((nowMs || performance.now()) - match.rouletteStart, match.roulette);
+  }
+  function updateRoulette(nowMs) {
+    if (!match || match.phase !== 'angle' || !match.roulette) return;
+    match.angle = currentRouletteAngle(nowMs);
+    var zone = JF.rouletteZoneAt(match.angle, match.roulette);
+    var pct = (match.angle - match.roulette.min) /
+      (match.roulette.max - match.roulette.min) * 100;
+    var needle = $('roulette-needle'), deg = $('roulette-deg'), el = $('height-roulette');
+    if (needle) needle.style.bottom = pct + '%';
+    if (deg) deg.textContent = Math.round(match.angle) + '°';
+    if (el) el.classList.toggle('in-green', zone.id === 'verde');
+    if (zone.id === 'verde' && match.rouletteZone !== 'verde') { sfx.rouletteGreen(); buzz(6); }
+    match.rouletteZone = zone.id;
+    setMeterFill(pct);
+    $('meter-needle').style.left = pct + '%';
+    $('meter-value').textContent = Math.round(match.angle) + '° · ' + zone.label +
+      ' · verde ' + Math.round(match.roulette.greenLow) + '–' +
+      Math.round(match.roulette.greenHigh) + '°';
+  }
   function setPhase(phase) {
     markHeldStale();
     match.phase = phase;
@@ -3195,6 +3815,7 @@
       match.tech = { stage: 'frente', stageStart: 0, deadline: 0,
         frontTaps: [], crossTaps: [], crossSides: [], blockTiming: null, result: null };
       match._runAnim = null; match._camSmooth = null; /* zancada nueva (v5.9) */
+      hideRoulette();
       match.coachLines = [];
       setMeterFill(0);
       $('meter-needle').style.left = '0%';
@@ -3213,22 +3834,21 @@
          (sin arrastre empezado en esta fase); un arrastre nuevo, aunque
          empiece enseguida, siempre cuenta y al soltar fija la altura. */
       match.phaseInputAt = Date.now() + 400;
-      var win = JF.releaseWindow(match.wind);
-      $('meter-title').textContent = 'Altura de suelta';
-      $('meter-value').textContent = Math.round(match.angle) + '° · ' + win.label.toLowerCase();
+      setupRoulette();
+      var win = { low: match.roulette.greenLow, high: match.roulette.greenHigh };
+      $('meter-title').textContent = 'Ruleta de altura';
       zone.style.left = ((win.low - 20) / 32 * 100) + '%';
       zone.style.width = ((win.high - win.low) / 32 * 100) + '%';
-      var pct = (match.angle - 20) / 32 * 100;
-      setMeterFill(pct);
-      $('meter-needle').style.left = pct + '%';
-      btn.textContent = 'ARRASTRA Y SUELTA';
+      btn.textContent = '¡SUELTA EN EL VERDE!';
       setSection('apunta', match.tech && match.tech.result
         ? JF.blockQuality(match.tech.blockTiming).quality : null);
       $('match-message').textContent = '';
     } else if (phase === 'stability') {
       match.phaseInputAt = Date.now() + 300;
+      hideRoulette();
       $('meter-title').textContent = 'Latigazo';
-      var idealQ = Math.max(0, 1 - Math.abs(match.angle - JF.windIdealAngle(match.wind)) / 14);
+      var idealQ = match.rouletteResult ? match.rouletteResult.quality
+        : Math.max(0, 1 - Math.abs(match.angle - JF.windIdealAngle(match.wind)) / 14);
       setSection('suelta', idealQ);
       $('meter-value').textContent = '';
       zone.style.left = '44%'; zone.style.width = '12%';
@@ -3272,6 +3892,7 @@
     var wait = Math.max(30, match.runDeadline - performance.now() + 40);
     setTimeout(function () {
       if (!match || match.token !== token || match.finished || match.phase !== 'power') return;
+      if (match.flow === 'confirm-quit') { scheduleRunEnd(); return; }
       if (performance.now() < match.runDeadline - 30) { scheduleRunEnd(); return; }
       advanceTechStage();
     }, wait);
@@ -3280,6 +3901,7 @@
     cancelAnimationFrame(rafId);
     function step(now) {
       if (!match || match.finished) return;
+      if (match.flow === 'confirm-quit') { rafId = requestAnimationFrame(step); return; }
       noteFrameTime(now);
       if (match.phase === 'power' && match.runStart && match.tech) {
         var left = match.tech.deadline - now;
@@ -3295,17 +3917,18 @@
           setMeterFill(cross.quality * 100);
           $('meter-needle').style.left = (cross.quality * 100) + '%';
           $('meter-value').textContent = cross.taps + ' cruces · alternancia ' +
-            Math.round(cross.alternation * 100) + '%';
+            Math.round(cross.alternation * 100) + '% · ' + cross.cadenceLabel;
         } else {
           var front = JF.frontRunQuality(match.tech.frontTaps.map(function (t) { return t - base; }));
           setMeterFill(front.quality * 100);
           $('meter-needle').style.left = (front.quality * 100) + '%';
           $('meter-value').textContent = front.taps + ' toques · ritmo ' +
-            Math.round(front.rhythm * 100) + '%';
+            Math.round(front.rhythm * 100) + '% · ' + front.cadenceLabel;
         }
         drawMatchScene(null, now / 1000);
         if (left <= 0) { advanceTechStage(); if (!match || match.phase !== 'power') return; }
       } else if (match.phase === 'angle') {
+        updateRoulette(now);
         drawMatchScene(null, now / 1000);
       }
       rafId = requestAnimationFrame(step);
@@ -3317,6 +3940,9 @@
      teclado: Espacio toca/fija y las flechas apuntan. */
   function pressDown(e) {
     if (!match || match.animating || match.finished || (match.flow && match.flow !== 'playing')) return;
+    /* El VS tapa la pantalla (v6.2): tocar a ciegas no arranca la carrera. */
+    var vsEl = $('vs-splash');
+    if (vsEl && !vsEl.classList.contains('hidden') && !vsEl.classList.contains('vs-out')) return;
     if (isStalePointer(e)) { showInputHint('Suelta y toca de nuevo'); return; }
     if (e && e.code && match.heldKeys && match.heldKeys[e.code]) {
       showInputHint('Suelta la tecla y pulsa de nuevo'); return;
@@ -3409,16 +4035,10 @@
     var x = e && e.clientX != null ? e.clientX : 0;
     var y = e && e.clientY != null ? e.clientY : 0;
     if (match.phase === 'angle' && match.drag) {
+      /* Ruleta (v6.0): arrastrar no apunta, la aguja sigue oscilando
+         y se fija al soltar. Solo se recuerda el dedo. */
       if (e && e.preventDefault) e.preventDefault();
       match.drag.lastX = x; match.drag.lastY = y;
-      var aim = JF.aimFromDrag(match.drag.angle, match.drag.offset, x - match.drag.x, y - match.drag.y);
-      match.angle = aim.angle; match.aimOffset = aim.offset;
-      var pct = (match.angle - 20) / 32 * 100;
-      setMeterFill(pct);
-      $('meter-needle').style.left = pct + '%';
-      $('meter-value').textContent = Math.round(match.angle) + '° · ' + JF.releaseWindow(match.wind).label.toLowerCase() +
-        (Math.abs(match.aimOffset) > 1 ? ' · desvío ' + Math.abs(match.aimOffset).toFixed(0) + '°' : '');
-      drawMatchScene(null, performance.now() / 1000);
     } else if (match.phase === 'stability' && match.swipe) {
       if (e && e.preventDefault) e.preventDefault();
       match.swipe.lastX = x; match.swipe.lastY = y;
@@ -3431,17 +4051,33 @@
      cancele el puntero o perder la captura: nunca se queda pillado. */
   function finalizeAngle(e) {
     if (!match || match.phase !== 'angle' || match.finished) return false;
-    var drag = match.drag;
-    if (drag) {
-      var x = e && e.clientX != null ? e.clientX : drag.lastX;
-      var y = e && e.clientY != null ? e.clientY : drag.lastY;
-      var aim = JF.aimFromDrag(drag.angle, drag.offset, x - drag.x, y - drag.y);
-      match.angle = aim.angle; match.aimOffset = aim.offset;
-      match.drag = null;
-    }
+    /* La aguja aún no arrancó (v6.2): no fijar el 20° de nacimiento. */
+    if (match.rouletteStart && performance.now() < match.rouletteStart) return false;
+    /* Se para la aguja donde está en el instante de soltar, no en
+       el último fotograma dibujado: precisión de ruleta de verdad. */
+    match.angle = currentRouletteAngle(performance.now());
+    match.aimOffset = 0;
+    match.rouletteResult = JF.rouletteQuality(match.angle, match.wind, {
+      division: state.division, modeId: match.modeId, calm: calmVisuals() });
+    match.drag = null;
     match.activePointerId = null;
     match.spaceDownPhase = null;
-    buzz(15);
+    var el = $('height-roulette');
+    if (el) el.classList.add('locked');
+    sfx.rouletteHit(match.rouletteResult.zone);
+    buzz(match.rouletteResult.zone === 'verde' ? [25, 35, 25]
+      : match.rouletteResult.zone === 'rojo' ? 55 : 18);
+    if (match.rouletteResult.quality >= 0.97) {
+      match.perfectRoulette = true;
+      sfx.crowdSwell();
+    }
+    $('match-message').textContent = match.rouletteResult.quality >= 0.97
+      ? '¡PERFECTA! ' + Math.round(match.angle) + '° en el centro del verde'
+      : match.rouletteResult.zone === 'verde'
+      ? '¡En el verde! ' + Math.round(match.angle) + '°'
+      : match.rouletteResult.label + ' · ' + Math.round(match.angle) + '° (verde ' +
+        Math.round(match.rouletteResult.greenLow) + '–' +
+        Math.round(match.rouletteResult.greenHigh) + '°)';
     setPhase('stability');
     return true;
   }
@@ -3491,7 +4127,10 @@
         var dy = sw.y - y, dx = x - sw.x;
         var dt = Math.max(30, now - sw.t);
         var dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 24) {
+        if (dy <= 0 && dist >= 24) {
+          /* Deslizar hacia abajo no es soltar (v6.2): peor que tocar. */
+          match.stability = 0.45;
+        } else if (dist < 24) {
           /* Toque sin deslizar: suelta floja pero válida, nunca atasco. */
           match.stability = 0.62;
         } else {
@@ -3539,8 +4178,10 @@
     match.lastCoach = match.coachLines.join(' ');
     sfx.throwIt(); buzz(18);
     var flightSettled = false;
+    var flightToken = match.token;
     match.flightDone = function () {
-      if (flightSettled || !match || match.finished) return;
+      /* v6.2: un vuelo abandonado no se inyecta en el partido siguiente. */
+      if (flightSettled || !match || match.token !== flightToken || match.finished) return;
       flightSettled = true;
       match.flightDone = null;
       try { onFlightDone(); } catch (err) {
@@ -3572,7 +4213,7 @@
           match.ghostPoints = result.points.slice();
         }
       }
-      match.excitement = result.foul ? 0.1 : Math.min(1, result.distance / 80);
+      match.excitement = JF.crowdReaction({ distance: result.distance, record: state.record, foul: result.foul, decisive: isDecisiveThrow() }).level;
       match.crowd = match.excitement;
       rivalReact(result.foul ? 'youFoul'
         : result.distance >= Math.max(55, rivalBest) ? 'youBig'
@@ -3599,7 +4240,7 @@
         sfx.land(result.distance >= 65 || isRecord);
         if (result.distance > state.record) state.record = result.distance;
         if (result.distance >= 65) sfx.gasp();
-        sfx.cheer(result.distance >= 65 || isRecord);
+        sfx.cheer(JF.crowdReaction({ distance: result.distance, record: state.record, decisive: isDecisiveThrow() }).big || isRecord);
         if (isRecord) { confetti(160); buzz([30, 50, 30, 50, 90]); }
         else buzz(25);
         if (result.distance > 55) { bumpMission('big55', 1); JF.recordPassActivity(state, 'big55', 1); }
@@ -3626,8 +4267,9 @@
     sfx.crowdSwell();
     drawMatchScene(null, performance.now() / 1000, 'rival');
     var rivalSettled = false;
+    var rivalToken = match.token;
     match.rivalDone = function () {
-      if (rivalSettled || !match || match.finished) return;
+      if (rivalSettled || !match || match.token !== rivalToken || match.finished) return;
       rivalSettled = true;
       match.rivalDone = null;
       try { onRivalDone(); } catch (err) {
@@ -3703,7 +4345,7 @@
           (match.round + 1 >= match.throwsTotal ? '' : ' Tu turno.'); }
       else {
         sfx.land(t.distance >= 75);
-        match.excitement = Math.min(1, t.distance / 85); match.crowd = match.excitement;
+        match.excitement = JF.crowdReaction({ distance: t.distance }).level; match.crowd = match.excitement;
         var yourBest = bestOf(match.you), rivalBestNow = bestOf(match.rivalThrows);
         if (t.distance >= 60) sfx.cheer(t.distance >= 75);
         rivalReact(t.distance >= 65 ? 'rivalBig'
@@ -3796,20 +4438,22 @@
         state.venueWins[match.venue.id] = (state.venueWins[match.venue.id] || 0) + 1;
       }
       state.modeWins[match.modeId] = (state.modeWins[match.modeId] || 0) + 1;
-      if (match.daily && state.dailyDoneDay !== JF.dayKey()) {
-        state.dailyDoneDay = JF.dayKey();
+      /* Reto anclado a su día (v6.3): si el partido cruza medianoche,
+         cobras el reto que empezaste sin marcar hecho el de hoy. */
+      if (match.daily && state.dailyDoneDay !== match.dailyDay) {
+        if (match.dailyDay === JF.dayKey()) state.dailyDoneDay = match.dailyDay;
         coins += match.daily.bonus;
         body += '<br><br><b>¡Reto del día completado!</b> +' + match.daily.bonus + ' monedas extra.';
       }
     }
     if (match.event) {
-      JF.recordEventResult(state, youScore > themScore);
+      /* Evento anclado a su semana (v6.3), igual que el reto a su día. */
+      var esNow = JF.recordEventResultForWeek(state, youScore > themScore, match.event.week);
       if (youScore > themScore) JF.recordPassActivity(state, 'eventWins', 1);
-      var esNow = JF.ensureEventState(state);
       body += '<br><br><b>' + esc(match.event.name) + ':</b> ' +
         Math.min(esNow.wins, match.event.goalWins) + '/' + match.event.goalWins +
         ' victorias esta semana' + (youScore > themScore ? ' (premio +50 % incluido).' : '.');
-      var evReward = JF.claimEventReward(state, state.division);
+      var evReward = JF.claimEventRewardForWeek(state, match.event.week, match.event.coinReward);
       if (evReward.ok) {
         body += '<br><b>¡Premio del evento!</b> +' + fmt(evReward.coins) + ' monedas' +
           (evReward.legendId ? ' y <b>' + esc(JF.CARD_BY_ID[evReward.legendId].name) + '</b>' : '') + '.';
@@ -3993,6 +4637,7 @@
     if (drillOutcome) { sfx.drill(drillOutcome.pass); if (drillOutcome.pass) buzz([25, 45, 25, 45, 80]); }
     countUp($('result-coins'), totalCoins, '+');
     renderAll();
+    checkPeriodRollover();
   }
 
   /* ---------- Escena 3D del partido (v2.7) ----------
@@ -4269,17 +4914,15 @@
       var rate = n && sum > 0 ? 1000 / (sum / n) : 2.5;
       return Math.max(lo, Math.min(hi, 1.55 + rate * 0.52));
     }
-    var cam, target;
+    var cam, target, flightPlan = null;
     if (flight) {
-      var p = flight.p == null ? (flight.landed ? 1 : 0.4) : flight.p;
-      var side = Math.min(1, p * 1.6);
-      cam = {
-        x: flight.x - 15 + side * 8,
-        y: Math.max(3.2, flight.y * 0.58 + 2.4),
-        z: 4 + side * 13
-      };
-      target = { x: flight.x + 1, y: Math.max(0.5, flight.y * 0.55), z: 0 };
-      if (flight.landed) { cam = { x: flight.x - 13, y: 4.6, z: 11 }; target = { x: flight.x + 2, y: 0.4, z: 0 }; }
+      /* Cámara que va con la jabalina (v6.0): persecución de tres
+         cuartos en la salida, lateral abierto en el crucero para
+         leer sector y marcas, y zoom de clavada al aterrizar.
+         El plan es puro (core.js) y suave por construcción. */
+      flightPlan = JF.flightCameraPlan({ p: flight.p, x: flight.x, y: flight.y,
+        landed: flight.landed, calm: calmVisuals(), portrait: W < H });
+      cam = flightPlan.cam; target = flightPlan.target;
     } else {
       /* Lateral cercana, a la altura del atleta y siguiéndolo en la
          carrera: el muñeco ocupa buena parte de la pantalla y se le
@@ -4322,7 +4965,7 @@
     var right = norm3(cross3(fwd, { x: 0, y: 1, z: 0 }));
     var up = cross3(right, fwd);
     var focal = Math.max(W, H) * (W < H ? 0.94 : 0.86);
-    if (flight && !flight.landed) focal *= 1 + Math.sin(Math.min(1, flight.p || 0) * Math.PI) * 0.07;
+    if (flightPlan) focal *= flightPlan.focalBoost;
     var cx = W * (flight ? 0.5 : (W < H ? 0.62 : 0.5)), cy = H * (flight ? 0.5 : (W > H ? 0.43 : 0.4));
     /* Cámara con vida: balanceo suave de retransmisión y sacudida
        breve al clavar la jabalina. */
@@ -5009,12 +5652,12 @@
          botas, guante y jabalina por partes según cartas equipadas.
          Postura según la fase técnica: frente, cruzando, bloqueo,
          apuntar/suelta o vuelo. El rival lleva su propio equipo. */
-      var look = JF.athleteLook(state);
+      var look = rival && match ? JF.rivalLook(match.rival) : JF.athleteLook(state);
       var ap = look.appearance || {};
-      var jersey = rival ? '#e63950' : look.jersey;
-      var skin = rival ? '#8a5a3b' : (ap.skin || '#c98a5e');
-      var skinDark = rival ? '#74492e' : (ap.skinDark || '#b57a50');
-      var bw = rival ? 1 : (ap.width || 1); /* físico del vestuario */
+      var jersey = look.jersey;
+      var skin = ap.skin || '#c98a5e';
+      var skinDark = ap.skinDark || '#b57a50';
+      var bw = ap.width || 1; /* físico: el tuyo o el del rival (v6.3) */
       var shorts = rival ? '#232c52' : '#17204a';
       var stage = flight ? 'vuelo'
         : rival && match && match.phase === 'rival' ? (match.rivalPose || 'frente')
@@ -5200,8 +5843,8 @@
       limb3(hip, kneeL, 0.31, 0.2, skin); limb3(kneeL, footL, 0.21, 0.11, skin);
       limb3({ x: (kneeL.x + footL.x) / 2, y: (kneeL.y + footL.y) / 2, z: footL.z }, footL, 0.13, 0.11, '#f4f7ff');
       limb3({ x: (kneeR.x + footR.x) / 2, y: (kneeR.y + footR.y) / 2, z: footR.z }, footR, 0.13, 0.11, '#dfe6f2');
-      shoe3(footR, rival ? '#f2f2f2' : look.botas.color);
-      shoe3(footL, rival ? '#ffd24a' : look.zapatillas.color);
+      shoe3(footR, look.botas.color);
+      shoe3(footL, look.zapatillas.color);
       /* Torso como polígono con hombros, cintura y luz lateral: ya no
          es una línea gruesa, es una camiseta sobre un cuerpo. */
       /* Hombros girados contra la cadera al cruzar (v5.9): el de
@@ -5219,7 +5862,7 @@
       line3({ x: hip.x + 0.05, y: hip.y + 0.3, z: hip.z - 0.2 },
             { x: hip.x + 0.05, y: hip.y + 0.3, z: hip.z + 0.2 }, 'rgba(255,255,255,.75)', 0.07);
       /* Faja lumbar equipada (v5.7): banda firme con hebilla dorada */
-      if (!rival && look.faja) {
+      if (look.faja) {
         poly([{ x: hip.x - 0.03, y: hip.y + 0.24, z: hip.z - 0.22 * bw },
               { x: hip.x - 0.03, y: hip.y + 0.24, z: hip.z + 0.22 * bw },
               { x: hip.x - 0.03, y: hip.y + 0.06, z: hip.z + 0.21 * bw },
@@ -5276,7 +5919,7 @@
       limb3(chest, elbowF, 0.2 * bw, 0.15, jersey); limb3(elbowF, handF, 0.17 * bw, 0.1, skinDark);
       limb3(chest, elbowT, 0.21 * bw, 0.16, jersey); limb3(elbowT, handT, 0.18 * bw, 0.1, skin);
       /* Codera equipada (v5.7) en el codo del brazo de lanzar */
-      if (!rival && look.codera) {
+      if (look.codera) {
         var codP = proj(elbowT);
         if (codP) {
           ctx.fillStyle = look.codera.color;
@@ -5287,7 +5930,7 @@
       }
       var gloveP = proj(handT);
       if (gloveP) {
-        ctx.fillStyle = rival ? '#232c52' : look.guante.color;
+        ctx.fillStyle = look.guante.color;
         ctx.beginPath(); ctx.arc(gloveP.x, gloveP.y, Math.max(2.6, gloveP.s * 0.082), 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = 'rgba(8,14,48,.6)'; ctx.lineWidth = Math.max(1.2, gloveP.s * 0.02); ctx.stroke();
       }
@@ -5873,6 +6516,31 @@
       ctx.stroke();
     }
     ctx.restore();
+    /* Cine de vuelo (v6.0): bandas de retransmisión que entran al
+       salir la jabalina y estelas de velocidad en los bordes en el
+       crucero. Fuera en modo tranquilo; nunca tapan el centro. */
+    if (flight && !calmVisuals()) {
+      var fp = flight.p == null ? 1 : flight.p;
+      var barIn = Math.min(1, fp / 0.12) * (flight.landed ? 0.55 : 1);
+      var barH = H * 0.035 * barIn;
+      ctx.fillStyle = 'rgba(3,6,24,.62)';
+      ctx.fillRect(0, 0, W, barH); ctx.fillRect(0, H - barH, W, barH);
+      if (!flight.landed && fp > 0.1 && fp < 0.88) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (var sl = 0; sl < 14; sl++) {
+          var sly = H * (0.08 + (sl % 7) * 0.13);
+          var slx = W - ((sl * 173 + time * 620) % (W * 0.55));
+          var sllen = W * (0.05 + (sl % 3) * 0.025);
+          var edge = sly < H * 0.3 || sly > H * 0.72;
+          if (!edge) continue;
+          ctx.strokeStyle = 'rgba(255,255,255,' + (0.10 + (sl % 3) * 0.05) + ')';
+          ctx.lineWidth = 2 + (sl % 2);
+          ctx.beginPath(); ctx.moveTo(slx, sly); ctx.lineTo(slx + sllen, sly); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
     drawJudgeInset(ctx, W, H, flight, time);
   }
   function drawMatchScene(flight, t, who) {
@@ -5936,7 +6604,7 @@
           ctx.fill();
         });
       }
-      drawJavelin(ctx, jx, jy, flight.angle, 86, JF.equippedRarity(state));
+      drawJavelin(ctx, jx, jy, flight.angle, Math.max(118, c.width * 0.17), JF.equippedRarity(state));
       /* distancia en vivo */
       ctx.fillStyle = 'rgba(11,16,38,.75)';
       ctx.beginPath();
@@ -5998,6 +6666,8 @@
     var pts = (result && result.points && result.points.length)
       ? result.points : [{ x: 0, y: 1.9 }, { x: result ? result.rawDistance || 0 : 0, y: 0 }];
     var settled = false;
+    var flightAnimToken = match ? match.token : 0;
+    function staleFlight() { return !match || match.token !== flightAnimToken; }
     function settle() {
       if (settled) return;
       settled = true;
@@ -6009,6 +6679,7 @@
        apagada, cambio de app, notificación), el vuelo termina igual por
        temporizador. Antes esto dejaba el juego pillado en la suelta. */
     var fallbackId = setTimeout(function () {
+      if (staleFlight()) { settled = true; return; }
       var lastPt = pts[pts.length - 1];
       try {
         drawMatchScene({ x: lastPt.x, y: lastPt.y, angle: -0.6, landed: true, trail: [], p: 1, foul: result && result.foul }, 0, who);
@@ -6035,19 +6706,44 @@
     }
     var start = performance.now();
     var crossedMarks = {};
+    /* Cámara lenta de clavada (v6.0, como la repetición de la tele
+       en los juegos de deporte): si el tiro va para batir la marca
+       o es decisivo, el último tramo se estira un poco. El reloj
+       total no cambia: se gana tiempo al final y se pierde al
+       principio, así el watchdog y la duración quedan igual. */
+    var projectedDist = result && isFinite(result.rawDistance) ? result.rawDistance : 0;
+    var slowLanding = !slowFactor && !calmVisuals() && !(result && result.foul) &&
+      projectedDist > 0 && match &&
+      (isDecisiveThrow() || projectedDist > (state.record || 0) ||
+       projectedDist > bestOf(who === 'rival' ? match.you : match.rivalThrows));
+    function warpP(raw) {
+      if (!slowLanding) return raw;
+      if (raw < 0.78) return raw * 1.09;
+      return 0.85 + (raw - 0.78) / 0.22 * 0.15;
+    }
     function frame(now) {
       if (settled) return;
+      if (staleFlight()) { settled = true; clearTimeout(fallbackId); return; }
       /* Causa raíz del atasco: el timestamp de requestAnimationFrame puede
          ser anterior al performance.now() capturado al soltar; p salía
          negativo, el índice también, pts[idx] era undefined y la excepción
          mataba la animación sin llamar nunca al callback: botón
          deshabilitado y partido pillado en la suelta. Se acota p y el
          índice, y cualquier error de dibujo termina el vuelo igual. */
-      var p = Math.max(0, Math.min(1, (now - start) / duration));
-      var idx = Math.max(0, Math.min(pts.length - 1, Math.floor(p * pts.length)));
-      var pt = pts[idx];
-      var next = pts[Math.min(pts.length - 1, idx + 1)] || pt;
-      var angle = Math.atan2((next.y - pt.y), Math.max(0.01, next.x - pt.x));
+      var pRaw = Math.max(0, Math.min(1, (now - start) / duration));
+      var p = warpP(pRaw);
+      /* Interpolación entre puntos (v6.0): la jabalina y la cámara
+         ya no avanzan a saltitos de punto en punto. */
+      var fIdx = p * (pts.length - 1);
+      var idx = Math.max(0, Math.min(pts.length - 1, Math.floor(fIdx)));
+      var frac = Math.max(0, Math.min(1, fIdx - idx));
+      var pa = pts[idx];
+      var next = pts[Math.min(pts.length - 1, idx + 1)] || pa;
+      var pt = { x: pa.x + (next.x - pa.x) * frac,
+        y: pa.y + (next.y - pa.y) * frac,
+        pitch: pa.pitch != null && next.pitch != null
+          ? pa.pitch + (next.pitch - pa.pitch) * frac : pa.pitch };
+      var angle = Math.atan2((next.y - pa.y), Math.max(0.01, next.x - pa.x));
       try {
         drawMatchScene({
           x: pt.x, y: pt.y, angle: angle, pitch: pt.pitch, landed: p >= 1, p: p,
@@ -6065,7 +6761,7 @@
           });
         }
       } catch (err) { settle(); return; }
-      if (p < 1) requestAnimationFrame(frame);
+      if (pRaw < 1) requestAnimationFrame(frame);
       else setTimeout(settle, 350);
     }
     requestAnimationFrame(frame);
@@ -6075,7 +6771,7 @@
     showModal('<h2>Cómo se juega</h2>' +
       '<ol class="howto" style="text-align:left">' +
       '<li><b>Partido 3D a pantalla completa:</b> al pulsar ¡JUGAR! el partido ocupa toda la pantalla (botón ⛶ para volver a ella si sales).</li>' +
-       '<li><b>Lanzar por secciones separadas:</b> una cada vez en el panel de abajo: 1) carrera de frente tocando con ritmo; 2) pasos cruzados alternando lados; 3) bloqueo en la ventana verde; 4) altura arrastrando en la escena; 5) suelta deslizando hacia arriba.</li>' +
+       '<li><b>Lanzar por secciones separadas:</b> una cada vez en el panel de abajo: 1) carrera de frente tocando con ritmo; 2) pasos cruzados alternando lados; 3) bloqueo en la ventana verde; 4) altura con la ruleta de colores: la aguja oscila de arriba a abajo y sueltas en el verde, que se mueve según el viento (en contra abajo, a favor arriba); 5) suelta deslizando hacia arriba.</li>' +
       '<li><b>Viento y altura:</b> con viento en contra lánzala más bajita y plana (unos 35°) y deja que el viento la suba; lanzarla alta en contra solo la frena. Con viento a favor busca más altura (unos 42°), porque el aire no la sostiene. Tras cada tiro, tu entrenador te dice qué fase salió bien y cuánto sumó o restó el viento.</li>' +
       '<li><b>Mapa de caída:</b> en Perfil ves en qué bandas caen tus tiros recientes y cuál es la siguiente banda a conquistar. En vuelo, un tic te avisa al cruzar 40, 60 y 80 metros.</li>' +
       '<li><b>Parte de competición:</b> en Inicio, antes de jugar, ves el cielo del estadio, el viento posible, la superficie, las ventanas si sale en contra o a favor y el peligro del rival según su estilo y vuestro cara a cara.</li>' +
@@ -6092,6 +6788,7 @@
 
   /* ---------- Navegación e inicio ---------- */
   function showView(view) {
+    currentView = view;
     ['home', 'cards', 'packs', 'pass', 'league', 'profile'].forEach(function (v) {
       $('view-' + v).classList.toggle('hidden', v !== view);
     });
@@ -6101,19 +6798,36 @@
       else btn.removeAttribute('aria-current');
     });
     try { localStorage.setItem('javelinforge_nav_v2', view); } catch (e) { /* ok */ }
+    if (dirtyViews[view]) { renderWallet(); renderView(view); }
     window.scrollTo({ top: 0 });
   }
   Array.prototype.forEach.call(document.querySelectorAll('.nav-btn'), function (btn) {
-    btn.addEventListener('click', function () { sfx.click(); showView(btn.dataset.view); renderAll(); });
+    btn.addEventListener('click', function () { sfx.click(); showView(btn.dataset.view); });
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-goto]'), function (btn) {
-    btn.addEventListener('click', function () { showView(btn.dataset.goto); renderAll(); });
+    btn.addEventListener('click', function () { showView(btn.dataset.goto); });
   });
   $('play-btn').addEventListener('click', function () { dailyMode = false; eventMode = false; pendingDrill = null; startMatch(); });
   $('event-btn').addEventListener('click', function () {
     dailyMode = false; eventMode = true; startMatch(null, true);
   });
   /* Filtros de la colección */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cards-tab]'), function (btn) {
+    btn.addEventListener('click', function () {
+      cardsTab = btn.dataset.cardsTab;
+      slotFilter = 'todas';
+      try { localStorage.setItem('javelinforge_cards_tab', cardsTab); } catch (e) { /* ok */ }
+      sfx.click(); buzz(12); renderCards();
+    });
+  });
+  bindSpin('javelin-canvas', 'javelin-spin',
+    function () { return javelinAngle; },
+    function (a) { javelinAngle = a; },
+    drawEquippedJavelin);
+  bindSpin('wardrobe-canvas', 'athlete-spin',
+    function () { return athleteAngle; },
+    function (a) { athleteAngle = a; },
+    renderWardrobe);
   (function initCardTools() {
     var sel = $('set-filter');
     JF.SETS.forEach(function (x) {
@@ -6300,13 +7014,9 @@
       e.preventDefault(); pressDown(e);
     }
     if (match && match.flow === 'playing' && match.phase === 'angle' && e.code.indexOf('Arrow') === 0) {
+      /* Ruleta (v6.0): con teclado se para con Espacio (pulsar y
+         soltar en el verde); las flechas ya no apuntan a mano. */
       e.preventDefault();
-      if (e.code === 'ArrowUp') match.angle = Math.min(52, match.angle + 1);
-      if (e.code === 'ArrowDown') match.angle = Math.max(20, match.angle - 1);
-      if (e.code === 'ArrowLeft') match.aimOffset = Math.max(-12, match.aimOffset - 1);
-      if (e.code === 'ArrowRight') match.aimOffset = Math.min(12, match.aimOffset + 1);
-      $('meter-value').textContent = Math.round(match.angle) + '° · ' + JF.releaseWindow(match.wind).label.toLowerCase();
-      drawMatchScene(null, performance.now() / 1000);
     }
   });
   document.addEventListener('keyup', function (e) {
@@ -6319,7 +7029,7 @@
   });
   $('sound-btn').addEventListener('click', function () {
     state.sound = !state.sound; save(); renderWallet();
-    if (state.sound) sfx.click();
+    if (state.sound) { sfx.click(); startMusic(); } else stopMusic();
   });
   $('auto-equip-btn').addEventListener('click', function () {
     var before = JF.teamStats(state).total;
@@ -6456,11 +7166,56 @@
     }).catch(function () { /* sin SW el juego funciona igual */ });
     var hadController = !!navigator.serviceWorker.controller, reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
-      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+      if (!hadController || reloaded) return;
+      /* Nunca recargar en mitad de un partido o un sobre (v6.6). */
+      var busy = document.body.classList.contains('match-open') ||
+        !$('modal').classList.contains('hidden');
+      if (busy) { toast('Actualización lista: se aplicará al salir a Inicio.'); return; }
+      reloaded = true; location.reload();
     });
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);
+
+  /* Cambio de periodo con la app abierta (v6.3): si cruza medianoche,
+     el lunes o el mes mientras juegas o dejas la app abierta, la
+     racha, el pase (con su cobro automático) y las misiones se ponen
+     al día sin reiniciar. En pleno partido solo se prepara el pase;
+     el resto espera a salir para no tocar el suelo bajo los pies. */
+  var lastPeriodDay = JF.dayKey();
+  function checkPeriodRollover() {
+    var today = JF.dayKey();
+    if (today === lastPeriodDay) return;
+    var inMatch = match && !$('match').classList.contains('hidden') && !match.finished;
+    var roll = JF.ensurePass(state);
+    JF.settlePassWeek(state);
+    /* En partido no se consume el día: al salir se procesa entero
+       (racha, misiones y resumen no se pierden). */
+    if (inMatch) { save(); return; }
+    lastPeriodDay = today;
+    var settled = JF.settleDailyMissions(state, today);
+    if (settled.count) JF.recordPassActivity(state, 'missions', settled.count);
+    var streak = JF.claimDailyStreak(state, today);
+    if (streak.claimed) JF.recordPassActivity(state, 'daily', 1);
+    JF.ensureEventState(state);
+    save(); renderAll();
+    if (settled.count) {
+      toast('Misiones de ayer cobradas: +' + fmt(settled.coins) + ' monedas.');
+    }
+    if (roll.rolled && roll.summary && roll.summary.rewards.length) {
+      toast('Nueva temporada: cobradas ' + roll.summary.rewards.length +
+        ' recompensas del pase anterior. Míralo en Pase.');
+    } else if (streak.claimed) {
+      toast('Nuevo día: racha de ' + streak.count + ' días (+' + streak.reward +
+        ' monedas), reto y cofre gratis renovados.');
+    } else {
+      toast('Nuevo día: reto, misiones y cofre gratis renovados.');
+    }
+  }
+  setInterval(checkPeriodRollover, 30000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkPeriodRollover();
+  });
 
   /* Arranque */
   var savedView = 'home';
@@ -6469,10 +7224,12 @@
   hydrateIcons(document);
   applyTextSize(); applyColorSafe();
   var passRoll = JF.ensurePass(state);
+  var settledMissions = JF.settleDailyMissions(state, JF.dayKey());
   var streakClaim = JF.claimDailyStreak(state, JF.dayKey());
   if (streakClaim.claimed) JF.recordPassActivity(state, 'daily', 1);
   var startupAch = JF.checkAchievements(state);
-  if (streakClaim.claimed || startupAch.length || passRoll.rolled) save();
+  if (streakClaim.claimed || startupAch.length || passRoll.rolled || settledMissions.count) save();
+  currentView = savedView;
   renderAll();
   showView(savedView);
   refreshInstall();
@@ -6509,7 +7266,7 @@
     showModal('<h2>Bienvenido a Javelin Forge</h2>' +
       '<p>Equipa <b>cartas</b> en las 10 partes de tu equipo (punta, asta, encordado, cola, botas, guante, zapatillas, camiseta, faja y codera), ' +
       'gana partidos contra rivales de tu liga y sube hasta la <b>Liga del Olimpo</b>.</p>' +
-      '<p class="muted">Lanzar es técnica real: carrera de frente, pasos cruzados, bloqueo, altura según el viento y suelta. Las cartas hacen el resto.</p>' +
+      '<p class="muted">Lanzar es técnica real: carrera de frente, pasos cruzados, bloqueo, ruleta de altura según el viento y suelta. Las cartas hacen el resto.</p>' +
       '<button class="btn btn-big" type="button" id="tutorial-ok">¡A lanzar!</button>');
     $('tutorial-ok').addEventListener('click', function () {
       state.tutorialDone = true; save(); closeModal(); sfx.win();

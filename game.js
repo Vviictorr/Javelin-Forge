@@ -1,4 +1,4 @@
-/* Javelin Forge v7.0 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v7.3 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -794,8 +794,8 @@
       kneeR = [hipX - 12, hipY + 27]; footR = [hipX - 16, groundY];
     }
     var skin = ap.skin || '#c98a5e', skinDark = ap.skinDark || '#b57a50';
-    limb([[hipX, hipY], kneeR, footR], skinDark, 11.5 * bw);
-    limb([[hipX, hipY], kneeL, footL], skin, 11.5 * bw);
+    limb([[hipX, hipY], kneeR, footR], skinDark, 14.5 * bw);
+    limb([[hipX, hipY], kneeL, footL], skin, 14.5 * bw);
     shoe(footR[0], footR[1], look.botas.color, false);
     shoe(footL[0], footL[1], look.zapatillas.color, false);
     /* Torso poligonal con volumen (v6.3): hombros anchos, cintura
@@ -807,8 +807,8 @@
     ctx.fillStyle = torsoGrad;
     ctx.strokeStyle = 'rgba(8,14,48,.6)'; ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(shX - 16 * bw, shoulderY + 2);
-    ctx.lineTo(shX + 16 * bw, shoulderY + 2);
+    ctx.moveTo(shX - 19 * bw, shoulderY + 2);
+    ctx.lineTo(shX + 19 * bw, shoulderY + 2);
     ctx.lineTo(hipX + 11 * bw, hipY - 2);
     ctx.lineTo(hipX - 11 * bw, hipY - 2);
     ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -861,8 +861,8 @@
       elbowT = [shX + 8 - cycle2 * 8, shoulderY + 16]; handT = [shX + 16 - cycle2 * 10, shoulderY - 8];
       elbowF = [shX - 6 + cycle2 * 10, shoulderY + 18]; handF = [shX + 4 + cycle2 * 14, shoulderY + 2];
     }
-    limb([[shX, shoulderY], elbowF, handF], skinDark, 9.5 * bw);
-    limb([[shX, shoulderY], elbowT, handT], skin, 9.5 * bw);
+    limb([[shX, shoulderY], elbowF, handF], skinDark, 11.5 * bw);
+    limb([[shX, shoulderY], elbowT, handT], skin, 11.5 * bw);
     /* codera equipada (v5.8): banda sobre el codo, no una bola */
     if (look.codera) {
       var codDx = handT[0] - elbowT[0], codDy = handT[1] - elbowT[1];
@@ -888,7 +888,7 @@
     /* cabeza con pelo y oreja: persona, no muñeco */
     var headX = shX + (pose === 'cruce' ? 8 : 5), headY = shoulderY - 17;
     ctx.fillStyle = skin;
-    ctx.beginPath(); ctx.arc(headX, headY, 12.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(headX, headY, 11.2, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(8,14,48,.45)'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,.28)';
     ctx.beginPath(); ctx.ellipse(headX - 4, headY - 5, 5, 3.4, -0.6, 0, Math.PI * 2); ctx.fill();
@@ -923,16 +923,6 @@
     ctx.fillText('1', (hipX + shX) / 2, (hipY + shoulderY) / 2 + 4);
     return { hand: handT, head: [headX, headY] };
   }
-  /* Cuerpo sólido 360° (v7.0): Víctor no quiere hojas de papel.
-     El personaje es un sólido pseudo-3D de verdad: torso y cadera
-     como anillos con anchura Y profundidad (JF.bodyVolume), muslos,
-     brazos y cuello como cilindros cónicos con luz, cabeza esférica
-     con cara, orejas y pelo que giran con el cuerpo, y la equipación
-     con forma en todos los ángulos (camiseta con dorsal delante y
-     detrás, faja con hebilla, codera, guante, pantalón, zapatillas
-     con suela y la jabalina agarrada sobre el hombro). Todo se ordena
-     por profundidad: de perfil se ve pecho, vientre, glúteo y muslo,
-     nunca una lámina que se estrecha. Sin dependencias, solo canvas. */
   function shadeColor(hex, f) {
     var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
     if (!m) return hex || '#888';
@@ -944,6 +934,16 @@
     }
     return 'rgb(' + ch(r) + ',' + ch(g) + ',' + ch(b) + ')';
   }
+  /* Cuerpo UNO 360° (v7.3): una sola malla (JF.bodyMesh) con la
+     ropa pintada en la superficie. Víctor: «le sigue desapareciendo
+     la ropa y sigue yendo por secciones, quiero que el cuerpo sea
+     uno». Ya no hay esferas, cilindros ni piezas que se tapen: se
+     proyectan los vértices compartidos, se descartan las caras que
+     miran hacia dentro, se ordenan las demás por profundidad y se
+     rellenan con luz según su normal. Al girar, cada zona de ropa
+     se escorza y se oculta tras el cuerpo de forma continua, como
+     una skin de Fortnite o un jugador de FIFA. */
+  var bodyMeshCache = {};
   function drawBody360(ctx, cx, groundY, heightPx, angleDeg, lookOverride, opts) {
     opts = opts || {};
     var look = lookOverride || JF.athleteLook(state);
@@ -951,288 +951,126 @@
     var bw = ap.width || 1;
     var vol = JF.bodyVolume(angleDeg, bw);
     var cosA = vol.cos, sinA = vol.sin;
-    var scale = heightPx / 1.9;
+    var scale = heightPx / 1.98;
     var skin = ap.skin || '#c98a5e', skinDark = ap.skinDark || '#b57a50';
     var jersey = look.jersey || '#1f6feb';
     var hair = ap.hairColor || '#2b2118';
-    var parts = [];
-    function proj(p) {
-      var sx = p.x * cosA + p.z * sinA;
-      var depth = -p.x * sinA + p.z * cosA;
-      var persp = 4.4 / (4.4 - depth * 0.6);
-      return { x: cx + sx * scale * persp, y: groundY - p.y * scale * persp,
-        s: scale * persp, depth: depth };
+    var shorts = '#141c42';
+    function slotColor(slot, fallback) {
+      return look[slot] && look[slot].color ? look[slot].color : fallback;
     }
-    function add(z, fn) { parts.push({ z: z, fn: fn }); }
-    /* Cilindro cónico entre articulaciones, con luz lateral. */
-    function cylinder(a, b, rA, rB, color, zBias) {
-      var pa = proj(a), pb = proj(b);
-      add((pa.depth + pb.depth) / 2 + (zBias || 0), function () {
-        var dx = pb.x - pa.x, dy = pb.y - pa.y;
-        var len = Math.hypot(dx, dy) || 1;
-        var nx = -dy / len, ny = dx / len;
-        var ra = rA * pa.s, rb = rB * pb.s;
-        var grad = ctx.createLinearGradient(
-          (pa.x + pb.x) / 2 - nx * ra, (pa.y + pb.y) / 2 - ny * ra,
-          (pa.x + pb.x) / 2 + nx * ra, (pa.y + pb.y) / 2 + ny * ra);
-        grad.addColorStop(0, shadeColor(color, -0.42));
-        grad.addColorStop(0.3, shadeColor(color, 0.3));
-        grad.addColorStop(0.58, color);
-        grad.addColorStop(1, shadeColor(color, -0.5));
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(pa.x - nx * ra, pa.y - ny * ra);
-        ctx.quadraticCurveTo((pa.x + pb.x) / 2 - nx * (ra + rb) * 0.58,
-          (pa.y + pb.y) / 2 - ny * (ra + rb) * 0.58, pb.x - nx * rb, pb.y - ny * rb);
-        ctx.lineTo(pb.x + nx * rb, pb.y + ny * rb);
-        ctx.quadraticCurveTo((pa.x + pb.x) / 2 + nx * (ra + rb) * 0.58,
-          (pa.y + pb.y) / 2 + ny * (ra + rb) * 0.58, pa.x + nx * ra, pa.y + ny * ra);
-        ctx.closePath(); ctx.fill();
+    var zoneColors = {
+      skin: skin, skinDark: skinDark, cheek: shadeColor(skin, -0.14),
+      hair: hair, eye: '#241610', eyeWhite: shadeColor(skin, 0.38), lip: '#9c463c',
+      jersey: jersey, jerseyDark: shadeColor(jersey, -0.30),
+      stripe: '#ffffff', number: '#ffffff', crest: '#ffd24a',
+      faja: slotColor('faja', '#2e4053'), buckle: '#ffd24a',
+      shorts: shorts, shortsStripe: shadeColor(shorts, 0.45),
+      shortsHem: shadeColor(shorts, 0.22), sock: '#f4f7ff',
+      shoeL: slotColor('zapatillas', '#f4f6f7'),
+      shoeR: slotColor('botas', '#f4f6f7'), sole: '#c9d2e8',
+      codera: slotColor('codera', jersey), glove: slotColor('guante', '#2e4053'),
+      javCola: slotColor('cola', '#d5d8dc'), javAsta: slotColor('asta', '#d5d8dc'),
+      javGrip: slotColor('encordado', '#5a3a1e'),
+      javGripDark: shadeColor(slotColor('encordado', '#5a3a1e'), -0.35),
+      javPunta: slotColor('punta', '#d5d8dc')
+    };
+    if (opts.zoneColors) {
+      Object.keys(opts.zoneColors).forEach(function (k) {
+        zoneColors[k] = opts.zoneColors[k];
       });
     }
-    function sphere(c, r, color, zBias, squashY) {
-      var pc = proj(c);
-      add(pc.depth + (zBias || 0), function () {
-        var rr = r * pc.s;
-        var grad = ctx.createRadialGradient(
-          pc.x - rr * 0.38, pc.y - rr * 0.42, rr * 0.12, pc.x, pc.y, rr * 1.08);
-        grad.addColorStop(0, shadeColor(color, 0.42));
-        grad.addColorStop(0.55, color);
-        grad.addColorStop(1, shadeColor(color, -0.45));
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(pc.x, pc.y, rr, rr * (squashY || 1), 0, 0, Math.PI * 2);
-        ctx.fill();
-      });
+    if (opts.shadow !== false) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(4,8,32,.20)';
+      ctx.beginPath();
+      ctx.ellipse(cx, groundY + heightPx * 0.014, heightPx * 0.30,
+        heightPx * 0.040, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(4,8,32,.34)';
+      ctx.beginPath();
+      ctx.ellipse(cx, groundY + heightPx * 0.010, heightPx * 0.21,
+        heightPx * 0.028, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.restore();
     }
-    /* Anillos de un sólido de revolución elíptico (torso, cadera,
-       faja, pantalón): cada cara se sombrea según su normal y la luz,
-       y se ordena por profundidad con el resto del cuerpo. */
-    function lathe(rings, colorFn) {
-      var SEG = 18;
-      for (var ri = 0; ri < rings.length - 1; ri++) {
-        for (var si = 0; si < SEG; si++) {
-          (function (r0, r1, s0) {
-            var phi0 = s0 / SEG * Math.PI * 2, phi1 = (s0 + 1) / SEG * Math.PI * 2;
-            function pt(ring, phi) {
-              return { x: Math.cos(phi) * ring.rx, y: ring.y,
-                z: (ring.cz || 0) + Math.sin(phi) * ring.rz };
-            }
-            var quad = [pt(r0, phi0), pt(r0, phi1), pt(r1, phi1), pt(r1, phi0)];
-            var projQ = quad.map(proj);
-            var zAvg = projQ.reduce(function (a, q) { return a + q.depth; }, 0) / 4;
-            var phiM = (phi0 + phi1) / 2;
-            var nx = Math.cos(phiM), nz = Math.sin(phiM);
-            var wnx = nx * cosA + nz * sinA, wnz = -nx * sinA + nz * cosA;
-            var light = Math.max(-1, Math.min(1, wnx * -0.42 + wnz * 0.78 + 0.18));
-            var base = colorFn((r0.y + r1.y) / 2, phiM);
-            add(zAvg, function () {
-              ctx.fillStyle = shadeColor(base, light * 0.34 - 0.06);
-              ctx.beginPath();
-              projQ.forEach(function (q, i) {
-                if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
-              });
-              ctx.closePath(); ctx.fill();
-            });
-          })(rings[ri], rings[ri + 1], si);
-        }
+    var key = bw.toFixed(3) + '|' + (ap.hairStyle || 'corto') + '|' +
+      (opts.number || '1');
+    var mesh = bodyMeshCache[key];
+    if (!mesh) {
+      mesh = JF.bodyMesh(bw, ap.hairStyle || 'corto', opts.number || '1');
+      bodyMeshCache = {};
+      bodyMeshCache[key] = mesh;
+    }
+    /* Proyección de todos los vértices compartidos (arrays planos:
+       girar arrastrando repinta miles de caras y tiene que ir fino). */
+    if (!mesh._flat) {
+      var fv = new Float32Array(mesh.vertices.length * 3);
+      mesh.vertices.forEach(function (v, i) {
+        fv[i * 3] = v[0]; fv[i * 3 + 1] = v[1]; fv[i * 3 + 2] = v[2];
+      });
+      var ff = new Uint32Array(mesh.faces.length * 4);
+      var fn = new Float32Array(mesh.faces.length * 3);
+      var fc = new Float32Array(mesh.faces.length * 3);
+      var fz = new Array(mesh.faces.length);
+      mesh.faces.forEach(function (f, i) {
+        ff.set(f.v, i * 4); fn.set(f.n, i * 3); fc.set(f.c, i * 3);
+        fz[i] = f.zone;
+      });
+      mesh._flat = { v: fv, f: ff, n: fn, c: fc, z: fz };
+    }
+    var flat = mesh._flat, nv = mesh.vertices.length, nf = mesh.faces.length;
+    var px = new Float32Array(nv), py = new Float32Array(nv);
+    for (var i = 0; i < nv; i++) {
+      var vx = flat.v[i * 3], vy = flat.v[i * 3 + 1], vz = flat.v[i * 3 + 2];
+      var sx = vx * cosA + vz * sinA;
+      var depth = -vx * sinA + vz * cosA;
+      var persp = 4.6 / (4.6 - depth * 0.55);
+      px[i] = cx + sx * scale * persp;
+      py[i] = groundY - vy * scale * persp;
+    }
+    /* Caras visibles ordenadas de lejos a cerca: la oclusión la
+       resuelve la propia superficie, no el orden de las piezas. */
+    var order = [], depths = new Float32Array(nf);
+    var light = new Float32Array(nf);
+    for (var fi = 0; fi < nf; fi++) {
+      var zone = flat.z[fi];
+      if (opts.javelin === false && zone.indexOf('jav') === 0) continue;
+      var nnx = flat.n[fi * 3], nny = flat.n[fi * 3 + 1], nnz = flat.n[fi * 3 + 2];
+      var nz = -nnx * sinA + nnz * cosA;
+      if (nz <= 0.012) continue; /* mira hacia dentro del cuerpo */
+      var nx = nnx * cosA + nnz * sinA;
+      depths[fi] = -flat.c[fi * 3] * sinA + flat.c[fi * 3 + 2] * cosA;
+      /* Luz de estudio: foco arriba a la izquierda + contorno
+         luminoso en la silueta, como presentación de videojuego. */
+      var dot = nx * -0.42 + nny * 0.52 + nz * 0.74;
+      var rim = (1 - nz) * (1 - nz) * 0.16;
+      light[fi] = Math.max(-0.48, Math.min(0.30,
+        -0.34 + 0.52 * Math.max(0, dot) + rim));
+      order.push(fi);
+    }
+    order.sort(function (a, b) { return depths[a] - depths[b]; });
+    var shadeCache = {};
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(0.7, heightPx * 0.0016);
+    for (var vi = 0; vi < order.length; vi++) {
+      var idx = order[vi], base = zoneColors[flat.z[idx]] || '#888888';
+      var fill = base;
+      if (!opts.flat) {
+        var level = Math.round(light[idx] * 24);
+        var ck = flat.z[idx] + '|' + base + '|' + level;
+        fill = shadeCache[ck] ||
+          (shadeCache[ck] = shadeColor(base, level / 24));
       }
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = fill; /* mismo color: sella sin crear secciones */
+      var o = idx * 4;
+      ctx.beginPath();
+      ctx.moveTo(px[flat.f[o]], py[flat.f[o]]);
+      ctx.lineTo(px[flat.f[o + 1]], py[flat.f[o + 1]]);
+      ctx.lineTo(px[flat.f[o + 2]], py[flat.f[o + 2]]);
+      ctx.lineTo(px[flat.f[o + 3]], py[flat.f[o + 3]]);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
     }
-    function lerpPt(a, b, t) {
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t,
-        z: a.z + (b.z - a.z) * t };
-    }
-    /* Pose de atleta con la jabalina sobre el hombro, peso repartido. */
-    var hipL = { x: -0.105 * bw, y: 0.97, z: 0.01 }, hipR = { x: 0.105 * bw, y: 0.97, z: -0.01 };
-    var kneeL = { x: -0.145 * bw, y: 0.53, z: 0.07 }, kneeR = { x: 0.155 * bw, y: 0.53, z: -0.05 };
-    var ankleL = { x: -0.155 * bw, y: 0.1, z: 0.11 }, ankleR = { x: 0.175 * bw, y: 0.1, z: -0.09 };
-    var shL = { x: -0.215 * bw, y: 1.5, z: 0.01 }, shR = { x: 0.215 * bw, y: 1.5, z: -0.01 };
-    var elbowL = { x: -0.335 * bw, y: 1.23, z: 0.09 }, handL = { x: -0.285 * bw, y: 1.0, z: 0.17 };
-    var elbowR = { x: 0.38 * bw, y: 1.29, z: -0.06 }, handR = { x: 0.325 * bw, y: 1.56, z: 0.06 };
-    var headC = { x: 0, y: 1.72, z: 0.015 };
-    /* Piernas: muslo grueso, gemelo con vientre, calcetín. */
-    [[hipL, kneeL, ankleL, skin], [hipR, kneeR, ankleR, skinDark]].forEach(function (leg) {
-      cylinder(leg[0], leg[1], 0.098 * bw, 0.066 * bw, leg[3]);
-      sphere(leg[1], 0.064 * bw, leg[3]);
-      cylinder(leg[1], leg[2], 0.066 * bw, 0.04 * bw, leg[3]);
-      var calf = lerpPt(leg[1], leg[2], 0.24); calf.z -= 0.028;
-      sphere(calf, 0.062 * bw, leg[3], -0.01, 1.25);
-      cylinder(lerpPt(leg[1], leg[2], 0.78), leg[2], 0.045 * bw, 0.04 * bw, '#f4f7ff');
-      /* pernera del pantalón sobre el muslo */
-      cylinder(lerpPt(leg[0], leg[1], -0.04), lerpPt(leg[0], leg[1], 0.52),
-        0.112 * bw, 0.088 * bw, '#17204a', 0.012);
-    });
-    /* Zapatillas con volumen: caja con puntera, talón y suela. */
-    function shoe(ankle, color) {
-      var heel = { x: ankle.x, y: 0.055, z: ankle.z - 0.085 };
-      var toe = { x: ankle.x, y: 0.04, z: ankle.z + 0.19 };
-      var top = { x: ankle.x, y: 0.13, z: ankle.z + 0.02 };
-      var w = 0.052 * bw;
-      [[-w, -0.25], [w, 0.1]].forEach(function (side) {
-        var quad = [
-          { x: heel.x + side[0], y: 0.015, z: heel.z },
-          { x: toe.x + side[0] * 0.82, y: 0.015, z: toe.z },
-          { x: toe.x + side[0] * 0.82, y: toe.y + 0.035, z: toe.z - 0.03 },
-          { x: top.x + side[0], y: top.y, z: top.z },
-          { x: heel.x + side[0], y: 0.11, z: heel.z + 0.01 }
-        ];
-        var pq = quad.map(proj);
-        add(pq.reduce(function (a, q) { return a + q.depth; }, 0) / pq.length, function () {
-          ctx.fillStyle = shadeColor(color, side[1]);
-          ctx.beginPath();
-          pq.forEach(function (q, i) { if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); });
-          ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = Math.max(1.6, scale * 0.012);
-          ctx.beginPath(); ctx.moveTo(pq[0].x, pq[0].y); ctx.lineTo(pq[1].x, pq[1].y); ctx.stroke();
-        });
-      });
-      cylinder(ankle, top, 0.045 * bw, 0.055 * bw, color, 0.02);
-    }
-    shoe(ankleL, look.zapatillas ? look.zapatillas.color : '#f4f6f7');
-    shoe(ankleR, look.botas ? look.botas.color : '#f4f6f7');
-    /* Cadera/pantalón y torso/camiseta como sólidos con profundidad. */
-    lathe([
-      { y: 0.8, rx: 0.175 * bw, rz: 0.132 * bw, cz: 0 },
-      { y: 0.92, rx: 0.19 * bw, rz: 0.142 * bw, cz: 0 },
-      { y: 1.0, rx: 0.175 * bw, rz: 0.132 * bw, cz: 0.005 }
-    ], function () { return '#17204a'; });
-    lathe([
-      { y: 0.97, rx: 0.168 * bw, rz: 0.126 * bw, cz: 0.005 },
-      { y: 1.1, rx: 0.152 * bw, rz: 0.114 * bw, cz: 0.012 },
-      { y: 1.24, rx: 0.172 * bw, rz: 0.126 * bw, cz: 0.014 },
-      { y: 1.38, rx: 0.205 * bw, rz: 0.136 * bw, cz: 0.008 },
-      { y: 1.48, rx: 0.222 * bw, rz: 0.128 * bw, cz: 0 },
-      { y: 1.545, rx: 0.155 * bw, rz: 0.105 * bw, cz: -0.004 },
-      { y: 1.575, rx: 0.075 * bw, rz: 0.07 * bw, cz: 0 }
-    ], function (y, phi) {
-      if (y > 1.25 && y < 1.31) return '#ffffff'; /* franja del pecho */
-      if (Math.abs(Math.sin(phi)) < 0.16 && y < 1.3) return shadeColor(jersey, -0.18);
-      return jersey;
-    });
-    /* Faja con hebilla delante. */
-    if (look.faja) {
-      lathe([
-        { y: 1.035, rx: 0.172 * bw, rz: 0.132 * bw, cz: 0.01 },
-        { y: 1.125, rx: 0.166 * bw, rz: 0.128 * bw, cz: 0.012 }
-      ], function () { return look.faja.color; });
-      var buckleP = proj({ x: 0, y: 1.08, z: 0.145 * bw });
-      if (vol.faceVisible) add(buckleP.depth + 0.03, function () {
-        ctx.fillStyle = '#ffd24a';
-        var bs = scale * 0.045 * Math.max(0.25, cosA);
-        ctx.fillRect(buckleP.x - bs / 2, buckleP.y - bs * 0.38, bs, bs * 0.76);
-      });
-    }
-    /* Dorsal delante y detrás, pegado a la superficie del torso. */
-    [[1, vol.faceVisible], [-1, vol.backVisible]].forEach(function (side) {
-      if (!side[1]) return;
-      var np = proj({ x: 0, y: 1.425, z: side[0] * 0.142 * bw });
-      add(np.depth + 0.04, function () {
-        ctx.save();
-        ctx.translate(np.x, np.y);
-        ctx.scale(Math.max(0.18, Math.abs(cosA)), 1);
-        ctx.fillStyle = 'rgba(255,255,255,.95)';
-        ctx.font = '900 ' + Math.round(scale * 0.17) + 'px system-ui';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(opts.number || '1', 0, 0);
-        ctx.restore();
-      });
-    });
-    /* Brazos: manga, bíceps, antebrazo; codera y guante equipados. */
-    [[shL, elbowL, handL, skin], [shR, elbowR, handR, skin]].forEach(function (arm, idx) {
-      sphere(arm[0], 0.082 * bw, jersey, 0.01);
-      cylinder(arm[0], lerpPt(arm[0], arm[1], 0.42), 0.074 * bw, 0.064 * bw, jersey, 0.008);
-      cylinder(lerpPt(arm[0], arm[1], 0.3), arm[1], 0.066 * bw, 0.052 * bw, arm[3]);
-      sphere(arm[1], 0.052 * bw, arm[3]);
-      cylinder(arm[1], arm[2], 0.054 * bw, 0.04 * bw, arm[3]);
-      if (idx === 1 && look.codera) {
-        cylinder(lerpPt(arm[1], arm[2], -0.08), lerpPt(arm[1], arm[2], 0.3),
-          0.062 * bw, 0.058 * bw, look.codera.color, 0.02);
-      }
-      sphere(arm[2], 0.048 * bw, idx === 1 && look.guante ? look.guante.color : arm[3], 0.02, 1.15);
-    });
-    /* Cuello y cabeza esférica con cara y pelo en 3D. */
-    cylinder({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 1.65, z: 0.008 }, 0.062 * bw, 0.052 * bw, skinDark, -0.01);
-    var hairStyle = ap.hairStyle || 'corto';
-    if (hairStyle === 'coleta') {
-      cylinder({ x: 0, y: 1.8, z: -0.1 }, { x: 0.02, y: 1.48, z: -0.17 },
-        0.042, 0.028, hair, -0.02);
-    }
-    /* Pelo como esfera trasera/superior y cara como esfera frontal:
-       al girar, la cara se esconde y manda la nuca, como una persona. */
-    var hairOff = hairStyle === 'rapado' ? 0.02 : 0.048;
-    sphere({ x: headC.x, y: headC.y + hairOff, z: headC.z - hairOff * 0.9 },
-      0.112, hair, -0.015, 1.02);
-    sphere({ x: headC.x, y: headC.y - 0.016, z: headC.z + 0.032 }, 0.109, skin, 0.012, 1.12);
-    if (hairStyle === 'cresta') {
-      var fin = [
-        { x: 0, y: 1.78, z: -0.1 }, { x: 0, y: 1.97, z: -0.045 },
-        { x: 0, y: 1.99, z: 0.035 }, { x: 0, y: 1.79, z: 0.1 }
-      ].map(proj);
-      add(fin.reduce(function (a, q) { return a + q.depth; }, 0) / 4 + 0.01, function () {
-        ctx.fillStyle = shadeColor(hair, 0.08);
-        ctx.beginPath();
-        fin.forEach(function (q, i) { if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); });
-        ctx.closePath(); ctx.fill();
-      });
-    }
-    /* Orejas, nariz, ojos, cejas y boca sobre la superficie. */
-    [-1, 1].forEach(function (side) {
-      sphere({ x: side * 0.112, y: 1.71, z: 0.005 }, 0.03, skinDark, 0, 1.25);
-    });
-    sphere({ x: 0, y: 1.7, z: 0.132 }, 0.026, skin, 0.03, 1.2);
-    if (vol.faceVisible) {
-      [-1, 1].forEach(function (side) {
-        var eye = proj({ x: side * 0.043, y: 1.735, z: 0.122 });
-        var browA = proj({ x: side * 0.02, y: 1.772, z: 0.118 });
-        var browB = proj({ x: side * 0.068, y: 1.765, z: 0.105 });
-        add(eye.depth + 0.05, function () {
-          ctx.globalAlpha = Math.max(0.15, Math.min(1, cosA + 0.35));
-          ctx.fillStyle = '#1c140e';
-          ctx.beginPath();
-          ctx.ellipse(eye.x, eye.y, Math.max(1.4, scale * 0.011), Math.max(1.8, scale * 0.014), 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = hair; ctx.lineWidth = Math.max(1.6, scale * 0.01); ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(browA.x, browA.y); ctx.lineTo(browB.x, browB.y); ctx.stroke();
-          ctx.globalAlpha = 1;
-        });
-      });
-      var mouth = [{ x: -0.032, y: 1.645, z: 0.118 }, { x: 0, y: 1.632, z: 0.128 },
-        { x: 0.032, y: 1.645, z: 0.118 }].map(proj);
-      add(mouth[1].depth + 0.05, function () {
-        ctx.globalAlpha = Math.max(0.15, Math.min(1, cosA + 0.35));
-        ctx.strokeStyle = 'rgba(96,42,32,.9)';
-        ctx.lineWidth = Math.max(1.6, scale * 0.009); ctx.lineCap = 'round';
-        ctx.beginPath();
-        mouth.forEach(function (q, i) { if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); });
-        ctx.stroke(); ctx.globalAlpha = 1;
-      });
-    }
-    /* Jabalina agarrada: cilindro por partes que gira con el cuerpo. */
-    if (opts.javelin !== false) {
-      var dir = { x: 0.05, y: 0.11, z: 1 };
-      var dl = Math.hypot(dir.x, dir.y, dir.z);
-      dir = { x: dir.x / dl, y: dir.y / dl, z: dir.z / dl };
-      function along(t) {
-        return { x: handR.x + dir.x * t, y: handR.y + dir.y * t, z: handR.z + dir.z * t };
-      }
-      var segs = [
-        [-1.18, -0.78, look.cola, 0.016, 0.024],
-        [-0.78, -0.1, look.asta, 0.026, 0.028],
-        [-0.1, 0.14, look.encordado, 0.034, 0.034],
-        [0.14, 0.92, look.asta, 0.027, 0.02],
-        [0.92, 1.34, look.punta, 0.02, 0.002]
-      ];
-      segs.forEach(function (sg) {
-        cylinder(along(sg[0]), along(sg[1]), sg[3], sg[4],
-          sg[2] ? sg[2].color : '#d5d8dc', 0.015);
-      });
-      for (var gi = 0; gi < 6; gi++) {
-        sphere(along(-0.07 + gi * 0.038), 0.036,
-          look.encordado ? look.encordado.color : '#5a3a1e', 0.02, 0.55);
-      }
-    }
-    parts.sort(function (a, b) { return a.z - b.z; });
-    parts.forEach(function (part) { part.fn(); });
     return vol;
   }
   var heroAnim = null;
@@ -1381,9 +1219,13 @@
        proyecta con perspectiva; la punta crece al apuntar a cámara
        y la cola mengua, y al revés. Ya no se encoge de lado. */
     var L = 800, F = 620, tilt = -0.13;
+    /* Zoom del visor (v7.1): al apuntar a cámara la jabalina se
+       acerca, como en un visor de coleccionables; de perfil no se
+       queda en un puntito. */
+    var viewerZoom = 1 + Math.abs(sin) * Math.abs(sin) * 1.15;
     function pt(u) { /* u -0.5 cola .. 0.5 punta; [x,y,escala] */
       var X = u * L * cos, Z = u * L * sin;
-      var sc = F / (F - Z);
+      var sc = F / (F - Z) * viewerZoom;
       return [cx + X * sc, cy + u * L * tilt * (0.22 + 0.78 * Math.abs(cos)) * sc, sc];
     }
     var dx = cos >= 0 ? 1 : -1;
@@ -1428,23 +1270,68 @@
       ctx.lineTo(b[0] + dir.nx * r1, b[1] + dir.ny * r1);
       ctx.lineTo(a[0] + dir.nx * r0, a[1] + dir.ny * r0);
       ctx.closePath(); ctx.fill();
-      /* sección del extremo que mira a cámara */
-      if (Math.abs(sin) > 0.3) {
-        if (b[2] > a[2]) sectionEllipse(b, w1 / 2, dir, col);
-        else sectionEllipse(a, w0 / 2, dir, col);
-      }
+      /* sección del extremo cercano, con alfa continuo (v7.1):
+         crece al apuntar a cámara, nunca aparece de golpe. */
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, (Math.abs(sin) - 0.08) / 0.5));
+      if (b[2] > a[2]) sectionEllipse(b, w1 / 2, dir, col);
+      else sectionEllipse(a, w0 / 2, dir, col);
+      ctx.restore();
     }
-    /* De lejos a cerca para que lo cercano tape a lo lejano. */
-    if (sin >= 0) {
-      seg(-0.50, -0.34, 'cola', 10, 14);
-      seg(-0.34, 0.30, 'asta', 16, 12);
-      seg(0.02, 0.20, 'encordado', 21, 19);
-    } else {
-      seg(0.14, 0.30, 'asta', 13, 12);
-      seg(0.02, 0.20, 'encordado', 21, 19);
-      seg(-0.34, 0.02, 'asta', 16, 15);
-      seg(-0.50, -0.34, 'cola', 10, 14);
-    }
+    /* Orden por profundidad continuo (v7.1): cada pieza (cola, asta,
+       encordado, punta, aletas) se dibuja de lejos a cerca según su
+       escala en este ángulo exacto. Sin cambios de orden de golpe ni
+       piezas que aparezcan/desaparezcan al girar: una sola jabalina. */
+    var drawables = [];
+    function addDrawable(uMid, fn) { drawables.push({ depth: pt(uMid)[2], fn: fn }); }
+    addDrawable(-0.42, function () { seg(-0.50, -0.32, 'cola', 10, 14); });
+    addDrawable(-0.16, function () { seg(-0.36, 0.04, 'asta', 16, 15); });
+    addDrawable(0.11, function () { seg(0.02, 0.20, 'encordado', 21, 19); });
+    addDrawable(0.25, function () { seg(0.16, 0.32, 'asta', 14, 12); });
+    addDrawable(0.41, function () {
+      /* Punta cónica con facetas y base circular. */
+      var tipBase = pt(0.30), tip = pt(0.52);
+      var tipCard = JF.CARD_BY_ID[state.equipped.punta];
+      var tipCol = look.punta ? look.punta.color : JF.RARITIES[tipCard.rarity].color;
+      var tdir = axisDir(tipBase, tip);
+      var tw = 8 * tipBase[2];
+      [[-1, 0.28], [1, -0.38]].forEach(function (facet) {
+        ctx.fillStyle = shadeColor(tipCol, facet[1]);
+        ctx.beginPath();
+        ctx.moveTo(tipBase[0] + tdir.nx * tw * facet[0], tipBase[1] + tdir.ny * tw * facet[0]);
+        ctx.lineTo(tip[0], tip[1]);
+        ctx.lineTo(tipBase[0], tipBase[1]);
+        ctx.closePath(); ctx.fill();
+      });
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, (Math.abs(sin) - 0.08) / 0.5)) *
+        (tipBase[2] >= tip[2] ? 1 : 0.35);
+      sectionEllipse(tipBase, 8, tdir, tipCol);
+      ctx.restore();
+    });
+    addDrawable(-0.46, function () {
+      /* Aletas de la cola en dos planos que se cruzan al girar. */
+      var tail = pt(-0.50), tailIn = pt(-0.40);
+      var tailCol = look.cola ? look.cola.color : '#9fb3c8';
+      var finV = 30 * tail[2] * (0.3 + 0.7 * Math.abs(cos));
+      ctx.fillStyle = shadeColor(tailCol, 0.1);
+      ctx.strokeStyle = 'rgba(8,14,48,.55)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(tailIn[0], tailIn[1]);
+      ctx.lineTo(tail[0] - dx * 16 * tail[2] * Math.abs(cos), tail[1] - finV);
+      ctx.lineTo(tail[0], tail[1]);
+      ctx.lineTo(tail[0] - dx * 16 * tail[2] * Math.abs(cos), tail[1] + finV);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = shadeColor(tailCol, -0.28);
+      ctx.beginPath();
+      ctx.moveTo(tailIn[0], tailIn[1]);
+      ctx.lineTo(tail[0] + 30 * tail[2] * sin, tail[1] + 13 * tail[2] * Math.abs(sin));
+      ctx.lineTo(tail[0], tail[1]);
+      ctx.lineTo(tail[0] - 30 * tail[2] * sin, tail[1] - 13 * tail[2] * Math.abs(sin));
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+    drawables.sort(function (a, b) { return a.depth - b.depth; });
+    drawables.forEach(function (d) { d.fn(); });
     /* encordado: vueltas como anillos alrededor del tubo */
     for (var i = 0; i < 7; i++) {
       var pu = 0.035 + i * 0.023;
@@ -1456,42 +1343,6 @@
         9.5 * p0[2], Math.atan2(gdir.y, gdir.x), 0, Math.PI * 2);
       ctx.stroke();
     }
-    /* Punta cónica con facetas y base circular. */
-    var tipBase = pt(0.30), tip = pt(0.52);
-    var tipCard = JF.CARD_BY_ID[state.equipped.punta];
-    var tipCol = look.punta ? look.punta.color : JF.RARITIES[tipCard.rarity].color;
-    var tdir = axisDir(tipBase, tip);
-    var tw = 8 * tipBase[2];
-    [[-1, 0.28], [1, -0.38]].forEach(function (facet) {
-      ctx.fillStyle = shadeColor(tipCol, facet[1]);
-      ctx.beginPath();
-      ctx.moveTo(tipBase[0] + tdir.nx * tw * facet[0], tipBase[1] + tdir.ny * tw * facet[0]);
-      ctx.lineTo(tip[0], tip[1]);
-      ctx.lineTo(tipBase[0], tipBase[1]);
-      ctx.closePath(); ctx.fill();
-    });
-    if (Math.abs(sin) > 0.3 && tipBase[2] >= tip[2]) {
-      sectionEllipse(tipBase, 8, tdir, tipCol);
-    }
-    /* Aletas de la cola en dos planos que se cruzan al girar. */
-    var tail = pt(-0.50), tailIn = pt(-0.40);
-    var tailCol = look.cola ? look.cola.color : '#9fb3c8';
-    var finV = 30 * tail[2] * (0.3 + 0.7 * Math.abs(cos));
-    ctx.fillStyle = shadeColor(tailCol, 0.1);
-    ctx.strokeStyle = 'rgba(8,14,48,.55)'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(tailIn[0], tailIn[1]);
-    ctx.lineTo(tail[0] - dx * 16 * tail[2] * Math.abs(cos), tail[1] - finV);
-    ctx.lineTo(tail[0], tail[1]);
-    ctx.lineTo(tail[0] - dx * 16 * tail[2] * Math.abs(cos), tail[1] + finV);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = shadeColor(tailCol, -0.28);
-    ctx.beginPath();
-    ctx.moveTo(tailIn[0], tailIn[1]);
-    ctx.lineTo(tail[0] + 30 * tail[2] * sin, tail[1] + 13 * tail[2] * Math.abs(sin));
-    ctx.lineTo(tail[0], tail[1]);
-    ctx.lineTo(tail[0] - 30 * tail[2] * sin, tail[1] - 13 * tail[2] * Math.abs(sin));
-    ctx.closePath(); ctx.fill(); ctx.stroke();
     /* Brillo de rareza que viaja por el asta al girar (v6.5). */
     var glowR = JF.equippedRarity(state);
     if (glowR >= 2) {
@@ -2174,40 +2025,42 @@
     var ctx = c.getContext('2d');
     var look = JF.athleteLook(state);
     var ap = look.appearance;
+    /* Escenario de presentación (v7.2): estudio oscuro con foco,
+       pedestal y personaje GRANDE, como la carta de un FIFA. */
     var sky = ctx.createLinearGradient(0, 0, 0, c.height);
-    sky.addColorStop(0, '#7ec8ff'); sky.addColorStop(0.62, '#dff3ff');
-    sky.addColorStop(0.63, '#3f9e4d'); sky.addColorStop(1, '#2c7a38');
+    sky.addColorStop(0, '#0a1440'); sky.addColorStop(0.55, '#16307a');
+    sky.addColorStop(0.82, '#1d4a3a'); sky.addColorStop(1, '#123524');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, c.width, c.height);
-    /* pasillo y línea de falta bajo los pies */
-    ctx.fillStyle = '#c96f3b';
+    var glow = ctx.createRadialGradient(c.width / 2, c.height * 0.42, 40,
+      c.width / 2, c.height * 0.42, c.width * 0.62);
+    glow.addColorStop(0, 'rgba(140,200,255,.42)');
+    glow.addColorStop(0.55, 'rgba(90,140,255,.16)');
+    glow.addColorStop(1, 'rgba(90,140,255,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = 'rgba(255,244,200,.10)';
     ctx.beginPath();
-    ctx.moveTo(90, c.height); ctx.lineTo(430, c.height * 0.63);
-    ctx.lineTo(560, c.height * 0.63); ctx.lineTo(760, c.height);
+    ctx.moveTo(c.width * 0.38, 0); ctx.lineTo(c.width * 0.62, 0);
+    ctx.lineTo(c.width * 0.86, c.height); ctx.lineTo(c.width * 0.14, c.height);
     ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(120, c.height - 26, 640, 7);
-    ctx.fillStyle = 'rgba(10,30,15,.35)';
-    ctx.beginPath(); ctx.ellipse(450, c.height - 18, 120, 15, 0, 0, Math.PI * 2); ctx.fill();
-    /* Personaje 360° (v7.0): cuerpo sólido con volumen en todos los
-       ángulos (drawBody360), nada de escalar un dibujo plano. La
-       jabalina va agarrada sobre el hombro y gira con él. */
     var spinA = JF.spinPose(athleteAngle);
-    /* Plataforma y rótulo de vista (v6.5). */
-    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3;
-    [0.45, 0.68, 0.9].forEach(function (k) {
-      ctx.beginPath(); ctx.ellipse(450, c.height - 24, 300 * k, 30 * k, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,210,74,.75)'; ctx.lineWidth = 4;
+    [0.42, 0.62, 0.82].forEach(function (k) {
+      ctx.beginPath();
+      ctx.ellipse(c.width / 2, c.height - 34, c.width * 0.40 * k, 34 * k, 0, 0, Math.PI * 2);
+      ctx.stroke();
     });
     ctx.fillStyle = '#ffd24a';
     for (var ti2 = 0; ti2 < 12; ti2++) {
       var ta2 = (ti2 / 12) * Math.PI * 2 + athleteAngle * Math.PI / 180;
       ctx.beginPath();
-      ctx.arc(450 + Math.cos(ta2) * 252, c.height - 24 + Math.sin(ta2) * 26, 4, 0, Math.PI * 2);
+      ctx.arc(c.width / 2 + Math.cos(ta2) * c.width * 0.33,
+        c.height - 34 + Math.sin(ta2) * 28, 5, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = 'rgba(13,20,64,.88)';
-    ctx.font = '900 25px system-ui'; ctx.textAlign = 'left';
-    ctx.fillText('360° · ' + spinA.facing, 28, 42);
-    drawBody360(ctx, 450, c.height - 16, c.height - 30, athleteAngle, look, { number: '1' });
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.font = '900 27px system-ui'; ctx.textAlign = 'left';
+    ctx.fillText('360° · ' + spinA.facing, 28, 44);
+    drawBody360(ctx, c.width / 2, c.height - 26, c.height - 64, athleteAngle, look, { number: '1' });
     var degA = spinA.deg;
     if ($('athlete-spin-deg')) $('athlete-spin-deg').textContent = degA + '°';
     var rangeA = $('athlete-spin');
@@ -3154,8 +3007,8 @@
       var pctx = pc.getContext('2d');
       var gy = drawStadium(pctx, pc.width, pc.height, -4, 5, 0, 0.4, JF.currentVenue(state));
       pctx.fillStyle = 'rgba(10,30,15,.35)';
-      pctx.beginPath(); pctx.ellipse(180, gy + 8, 74, 12, 0, 0, Math.PI * 2); pctx.fill();
-      drawBody360(pctx, 168, gy + 6, 234, 32, null, { number: '1' });
+      pctx.beginPath(); pctx.ellipse(190, gy + 16, 92, 14, 0, 0, Math.PI * 2); pctx.fill();
+      drawBody360(pctx, 190, gy + 14, 322, 32, null, { number: '1' });
     }
     var ownedCount = Object.keys(state.owned).length;
     var ps = JF.personalStats(state);
@@ -3748,11 +3601,11 @@
     if (vsCanvas) {
       var vctx = vsCanvas.getContext('2d');
       vctx.clearRect(0, 0, vsCanvas.width, vsCanvas.height);
-      drawBody360(vctx, 150, 242, 238, 38, null, { number: '1' });
+      drawBody360(vctx, 170, 348, 336, 38, null, { number: '1' });
       var lookVs = JF.athleteLook(state);
       vctx.fillStyle = 'rgba(255,255,255,.95)';
       vctx.font = '800 15px system-ui'; vctx.textAlign = 'center';
-      vctx.fillText(lookVs.zapatillas.name, 150, 258);
+      vctx.fillText(lookVs.zapatillas.name, 170, 368);
     }
     var vsRivalCanvas = $('vs-rival-athlete');
     if (vsRivalCanvas) {
@@ -3760,10 +3613,10 @@
       rctx.clearRect(0, 0, vsRivalCanvas.width, vsRivalCanvas.height);
       /* Rival espejado, con su color y su jabalina de rareza. */
       /* rival con identidad propia (v6.1) y cuerpo sólido (v7.0) */
-      drawBody360(rctx, 150, 242, 238, -38, JF.rivalLook(match.rival), { number: '7' });
+      drawBody360(rctx, 170, 348, 336, -38, JF.rivalLook(match.rival), { number: '7' });
       rctx.fillStyle = 'rgba(255,255,255,.95)';
       rctx.font = '800 15px system-ui'; rctx.textAlign = 'center';
-      rctx.fillText('Jabalina ' + JF.RARITIES[match.rival.equipRarity || 0].name, 150, 258);
+      rctx.fillText('Jabalina ' + JF.RARITIES[match.rival.equipRarity || 0].name, 170, 368);
     }
     vs.classList.remove('hidden');
     vs.classList.remove('vs-out');
@@ -3949,6 +3802,52 @@
       : beat.rating === 'bien' ? 'q-good' : 'q-bad');
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   }
+  /* Flujo encadenado (v7.1): cada sección alimenta la cadena; el
+     juego celebra encadenar como FIFA/NBA 2K sin tocar la calidad
+     numérica ni la curva. */
+  function pushFlow(quality) {
+    if (!match || quality == null) return null;
+    match.flowEvents = match.flowEvents || [];
+    match.flowEvents.push(quality);
+    var flow = JF.flowChain(match.flowEvents);
+    match.throwFlow = flow; /* ojo: match.flow es el estado del partido */
+    if (flow.flow >= 5 && !calmVisuals()) { sfx.crowdSwell(); }
+    return flow;
+  }
+  function hitstop() {
+    if (calmVisuals()) return;
+    var c = $('match-canvas');
+    if (!c) return;
+    c.classList.remove('hitstop'); void c.offsetWidth; c.classList.add('hitstop');
+  }
+  function clearSwipeTrail() {
+    var tc = $('swipe-trail');
+    if (tc) tc.getContext('2d').clearRect(0, 0, tc.width, tc.height);
+  }
+  function drawSwipeTrail(points) {
+    var tc = $('swipe-trail');
+    if (!tc || !points || points.length < 2) return;
+    var rect = tc.getBoundingClientRect();
+    if (tc.width !== Math.round(rect.width)) tc.width = Math.round(rect.width);
+    if (tc.height !== Math.round(rect.height)) tc.height = Math.round(rect.height);
+    var ctx = tc.getContext('2d');
+    ctx.clearRect(0, 0, tc.width, tc.height);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (var i = 1; i < points.length; i++) {
+      var f = i / points.length;
+      ctx.strokeStyle = 'rgba(255,210,74,' + (0.25 + f * 0.7).toFixed(2) + ')';
+      ctx.lineWidth = 3 + f * 7;
+      ctx.beginPath();
+      ctx.moveTo(points[i - 1].x - rect.left, points[i - 1].y - rect.top);
+      ctx.lineTo(points[i].x - rect.left, points[i].y - rect.top);
+      ctx.stroke();
+    }
+    var last = points[points.length - 1];
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(last.x - rect.left, last.y - rect.top, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
   function hideSectionQuality() {
     var el = $('section-quality');
     if (el) el.classList.add('hidden');
@@ -4076,7 +3975,12 @@
       zone.style.left = '62%'; zone.style.width = '20%';
       btn.textContent = '¡BLOQUEA EN VERDE!';
     }
+    var flowNow = prevQuality != null ? pushFlow(prevQuality) : null;
     setSection(stage, prevQuality);
+    if (flowNow && flowNow.flow >= 3) {
+      $('match-message').textContent = flowNow.label + ' · flujo ×' + flowNow.flow;
+    }
+    if (prevQuality != null && prevQuality >= 0.88) hitstop();
     scheduleRunEnd();
     drawMatchScene(null, now / 1000);
   }
@@ -4158,6 +4062,7 @@
       match.tech = { stage: 'frente', stageStart: 0, deadline: 0,
         frontTaps: [], crossTaps: [], crossSides: [], blockTiming: null, result: null };
       match._runAnim = null; match._camSmooth = null; /* zancada nueva (v5.9) */
+      match.flowEvents = []; match.throwFlow = null; clearSwipeTrail();
       hideRoulette();
       match.coachLines = [];
       setMeterFill(0);
@@ -4217,6 +4122,8 @@
       blockTiming: match.tech.blockTiming
     });
     match.tech.result = tech;
+    pushFlow(JF.blockFeedback(match.tech.blockTiming).quality);
+    if (JF.blockFeedback(match.tech.blockTiming).id === 'clavado') hitstop();
     match.power = tech.power;
     match.attack = tech.attack;
     $('meter-value').textContent = 'Técnica ' + tech.score + '/100 · ' +
@@ -4349,6 +4256,13 @@
       var beatTarget = match.tech.stage === 'cruce'
         ? JF.CADENCE_TARGET_MS.cruce : JF.CADENCE_TARGET_MS.frente;
       var beat = JF.tapBeat(match.lastTapAt ? now - match.lastTapAt : 0, beatTarget);
+      /* Rejilla de pulso (v7.1): si el intervalo falló pero caes en
+         el pulso de la sección, cuenta como en ritmo. */
+      var grid = JF.beatGrid(now - (match.tech.stageStart || now), beatTarget);
+      if (!beat.combo && (grid.rating === 'perfecto' || grid.rating === 'bien') &&
+          match.lastTapAt) {
+        beat = { rating: grid.rating, label: grid.label, score: grid.score, combo: true };
+      }
       match.lastTapAt = now;
       match.combo = beat.combo ? (match.combo || 0) + 1 : 0;
       showTapFeedback(beat, match.combo);
@@ -4415,14 +4329,17 @@
       if (e && e.preventDefault) e.preventDefault();
       match.swipe.lastX = x; match.swipe.lastY = y;
       match.swipe.points.push({ x: x, y: y, t: performance.now() });
-      /* El gesto se lee mientras lo haces: recorrido y rectitud. */
-      var swDy = match.swipe.y - y, swDx = x - match.swipe.x;
-      setMeterFill(Math.max(0, Math.min(100, swDy / 2.2)));
+      /* Guía de suelta en vivo (v7.1): estela del dedo y lectura
+         de dirección/recorrido/velocidad mientras deslizas. */
+      drawSwipeTrail(match.swipe.points);
+      var guide = JF.releaseGuide(match.swipe.points);
+      var swDx = x - match.swipe.x;
+      setMeterFill(guide.progress * 100);
       $('meter-needle').style.left = Math.max(0, Math.min(100,
         50 + swDx / 2.4)) + '%';
-      $('meter-value').textContent = swDy < 24 ? 'Desliza hacia arriba…'
-        : Math.abs(swDx) > swDy * 0.45 ? '¡Recto, que se desvía!'
-        : swDy > 150 ? '¡Latigazo! Suelta ya' : 'Sigue acelerando…';
+      $('meter-value').textContent = guide.label;
+      $('throw-btn').textContent = guide.state === 'listo' ? '¡SUELTA YA!'
+        : guide.state === 'torcido' ? '¡RECTO!' : '¡DESLIZA ARRIBA!';
     }
   }
   /* Fijar la altura (v5.6): idempotente y sin condiciones de distancia.
@@ -4447,9 +4364,10 @@
     sfx.rouletteHit(match.rouletteResult.zone);
     buzz(match.rouletteResult.zone === 'verde' ? [25, 35, 25]
       : match.rouletteResult.zone === 'rojo' ? 55 : 18);
+    pushFlow(match.rouletteResult.quality);
     if (match.rouletteResult.quality >= 0.97) {
       match.perfectRoulette = true;
-      sfx.crowdSwell();
+      sfx.crowdSwell(); hitstop();
     }
     $('match-message').textContent = match.rouletteResult.quality >= 0.97
       ? '¡PERFECTA! ' + Math.round(match.angle) + '° en el centro del verde'
@@ -4503,6 +4421,7 @@
       match.swipe = null;
       match.activePointerId = null;
       match.spaceDownPhase = null;
+      clearSwipeTrail();
       if (sw && !(e && e.code === 'Space') && (e.clientY != null)) {
         /* Suelta por trayectoria (v7.0): velocidad punta, rectitud
            real del camino y latigazo al final del gesto. */
@@ -4511,8 +4430,11 @@
         match.stability = rel.stability;
         match.releaseLabel = rel.label;
         $('match-message').textContent = rel.label;
+        var flowEnd = pushFlow(rel.stability);
+        if (rel.stability >= 0.92) hitstop();
         showTapFeedback({ rating: rel.stability >= 0.88 ? 'perfecto'
-          : rel.stability >= 0.72 ? 'bien' : 'pronto', label: rel.label }, 0);
+          : rel.stability >= 0.72 ? 'bien' : 'pronto',
+          label: rel.label + (flowEnd && flowEnd.flow >= 5 ? ' · ' + flowEnd.label : '') }, 0);
       } else {
         /* Teclado con carga (v7.0): mantén Espacio un instante y
            suelta en el punto dulce; ni toque seco ni carga eterna. */
@@ -5407,11 +5329,18 @@
       ctx.closePath(); ctx.fill();
     }
     function line3(a, b, color, widthM) {
-      var pa = proj(a), pb = proj(b);
-      if (!pa || !pb) return;
+      /* v7.1: recorte contra el plano cercano. Antes, si un extremo
+         cruzaba detrás de la cámara, el segmento entero desaparecía
+         (un cacho de jabalina se esfumaba en pleno vuelo). */
+      var seg = JF.nearClipSegment(camSpace(a), camSpace(b), 0.8);
+      if (!seg) return;
+      function toScreen(q) {
+        return { x: cx + q.x / q.z * focal, y: cy - q.y / q.z * focal, s: focal / q.z };
+      }
+      var pa = toScreen(seg.a), pb = toScreen(seg.b);
       ctx.strokeStyle = color;
       ctx.lineWidth = Math.max(1, (widthM || 0.08) * (pa.s + pb.s) / 2);
-      ctx.lineCap = 'round';
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
     }
     /* Cielo */
@@ -6468,19 +6397,33 @@
         });
       }
       var ja = flight.pitch != null ? flight.pitch : (flight.angle || 0);
-      /* v7.0: jabalina protagonista en vuelo, algo mayor que la real
-         para que se lea desde la cámara de persecución. */
-      var tailJ = { x: flight.x - Math.cos(ja) * 1.68, y: Math.max(0.05, flight.y - Math.sin(ja) * 1.68), z: jz };
-      var tipJ = { x: flight.x + Math.cos(ja) * 1.78, y: Math.max(0.02, flight.y + Math.sin(ja) * 1.78), z: jz };
-      var midJ1 = { x: flight.x - Math.cos(ja) * 0.16, y: flight.y - Math.sin(ja) * 0.16, z: jz };
-      var midJ2 = { x: flight.x + Math.cos(ja) * 0.2, y: flight.y + Math.sin(ja) * 0.2, z: jz };
-      /* La jabalina flexa en vuelo, como la de verdad tras la suelta */
-      var flex = flight.landed ? 0 : Math.sin(time * 26) * 0.045 * (1 - (flight.p || 0));
-      var flexPt = { x: flight.x - Math.sin(ja) * flex, y: flight.y + Math.cos(ja) * flex, z: jz };
-      line3(tailJ, flexPt, rarityColor(JF.equippedRarity(state)), 0.11);
-      line3(flexPt, midJ2, '#dfe8f2', 0.098);
-      line3(midJ1, midJ2, '#5a3a1e', 0.16);
-      line3({ x: tipJ.x - Math.cos(ja) * 0.42, y: tipJ.y - Math.sin(ja) * 0.42, z: jz }, tipJ, '#ffd24a', 0.14);
+      /* Jabalina entera en vuelo (v7.1): tramos solapados de cola a
+         punta (JF.flightJavelinSegments, sin huecos) con los colores
+         equipados y flexión continua: los extremos no se mueven y el
+         centro cede, como la de verdad. Nada desaparece. */
+      var lookF = JF.athleteLook(state);
+      var flexAmp = flight.landed ? 0 : Math.sin(time * 26) * 0.035 * (1 - (flight.p || 0));
+      function javPt(t) {
+        var flexHere = flexAmp * Math.sin(Math.PI * (t + 1.72) / 3.56);
+        return {
+          x: flight.x + Math.cos(ja) * t - Math.sin(ja) * flexHere,
+          y: Math.max(0.03, flight.y + Math.sin(ja) * t + Math.cos(ja) * flexHere),
+          z: jz
+        };
+      }
+      var javColors = {
+        cola: lookF.cola ? lookF.cola.color : rarityColor(JF.equippedRarity(state)),
+        astaTrasera: lookF.asta ? lookF.asta.color : '#dfe8f2',
+        encordado: lookF.encordado ? lookF.encordado.color : '#5a3a1e',
+        astaDelantera: lookF.asta ? lookF.asta.color : '#dfe8f2',
+        punta: lookF.punta ? lookF.punta.color : '#ffd24a'
+      };
+      JF.flightJavelinSegments().forEach(function (sg) {
+        line3(javPt(sg.from), javPt(sg.to), javColors[sg.id] || '#dfe8f2', sg.width);
+      });
+      /* Luz sobre el asta: hilo claro continuo cola->punta. */
+      line3(javPt(-1.6), javPt(1.7), 'rgba(255,255,255,.5)', 0.028);
+      var tipJ = javPt(1.84);
       /* Brillo metálico en la punta */
       var glint = proj(tipJ);
       if (glint && !flight.landed) {
@@ -7172,7 +7115,7 @@
     showModal('<h2>Cómo se juega</h2>' +
       '<ol class="howto" style="text-align:left">' +
       '<li><b>Partido 3D a pantalla completa:</b> al pulsar ¡JUGAR! el partido ocupa toda la pantalla (botón ⛶ para volver a ella si sales).</li>' +
-       '<li><b>Lanzar por secciones separadas:</b> una cada vez en el panel de abajo: 1) carrera de frente tocando al ritmo del metrónomo (cada apoyo se juzga: perfecto, bien, pronto o tarde, con combo); 2) pasos cruzados alternando lados al ritmo; 3) bloqueo en la ventana verde (el centro clava, el borde tardío arriesga la falta); 4) altura con la ruleta de colores: la aguja oscila de arriba a abajo y sueltas en el verde, que se mueve según el viento (en contra abajo, a favor arriba); 5) suelta deslizando hacia arriba acelerando al final, recta: se lee tu trayectoria. El vuelo dura unos segundos con contador en vivo: disfruta la cámara.</li>' +
+       '<li><b>Lanzar por secciones separadas:</b> una cada vez en el panel de abajo: 1) carrera de frente tocando en el pulso (rejilla de ritmo: cada apoyo se juzga y encadenar secciones sube tu flujo); 2) pasos cruzados alternando lados en el pulso; 3) bloqueo en la ventana verde (el centro clava, el borde tardío arriesga la falta); 4) altura con la ruleta de colores: la aguja oscila de arriba a abajo y sueltas en el verde, que se mueve según el viento (en contra abajo, a favor arriba); 5) suelta deslizando hacia arriba acelerando al final, recta: la estela de tu dedo y la guía te dicen si vas recto o listo para soltar. El vuelo dura unos segundos con contador en vivo: disfruta la cámara.</li>' +
       '<li><b>Viento y altura:</b> con viento en contra lánzala más bajita y plana (unos 35°) y deja que el viento la suba; lanzarla alta en contra solo la frena. Con viento a favor busca más altura (unos 42°), porque el aire no la sostiene. Tras cada tiro, tu entrenador te dice qué fase salió bien y cuánto sumó o restó el viento.</li>' +
       '<li><b>Mapa de caída:</b> en Perfil ves en qué bandas caen tus tiros recientes y cuál es la siguiente banda a conquistar. En vuelo, un tic te avisa al cruzar 40, 60 y 80 metros.</li>' +
       '<li><b>Parte de competición:</b> en Inicio, antes de jugar, ves el cielo del estadio, el viento posible, la superficie, las ventanas si sale en contra o a favor y el peligro del rival según su estilo y vuestro cara a cara.</li>' +

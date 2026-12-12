@@ -139,7 +139,7 @@
 
     <div id="panel-personaje" class="cards-panel hidden">
       <div class="card stage-card wardrobe-card" id="wardrobe" aria-label="Vestuario del personaje">
-        <canvas id="wardrobe-canvas" class="spin-canvas" tabindex="0" role="img" width="900" height="420" aria-label="Tu personaje en 360 grados con todo lo equipado. Arrastra para girarlo."></canvas>
+        <canvas id="wardrobe-canvas" class="spin-canvas" tabindex="0" role="img" width="720" height="820" aria-label="Tu personaje en 360 grados con todo lo equipado. Arrastra para girarlo."></canvas>
         <div class="spin-row">
           <span class="spin-hint">↔ Girar 360°</span>
           <input id="athlete-spin" type="range" min="0" max="359" value="0" aria-label="Girar el personaje">
@@ -248,7 +248,7 @@
   <section id="view-profile" class="view hidden">
     <h2 class="section-title">Perfil</h2>
     <div class="card player-card" id="player-card" aria-label="Tu tarjeta de jugador">
-      <canvas id="player-canvas" width="360" height="300" aria-hidden="true"></canvas>
+      <canvas id="player-canvas" width="380" height="380" aria-hidden="true"></canvas>
       <div class="player-card-info">
         <small class="eyebrow">Tu tarjeta de jugador</small>
         <div class="player-rating" id="player-rating">—</div>
@@ -337,7 +337,7 @@
         <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
       </div>
       <p class="muted small" id="install-hint"></p>
-      <p class="version">Javelin Forge v7.0 · 12 dic 2026</p>
+      <p class="version">Javelin Forge v7.3 · 12 dic 2026</p>
     </div>
   </section>
 </main>
@@ -365,14 +365,15 @@
   </div>
   <div id="series-strategy" class="series-strategy" role="status" aria-live="polite"></div>
   <div id="vs-splash" class="vs-splash hidden" aria-hidden="true">
-    <div class="vs-side vs-you-side"><canvas id="vs-athlete" width="300" height="268" aria-hidden="true"></canvas><span class="vs-name" id="vs-you">TÚ</span></div>
+    <div class="vs-side vs-you-side"><canvas id="vs-athlete" width="340" height="380" aria-hidden="true"></canvas><span class="vs-name" id="vs-you">TÚ</span></div>
     <div class="vs-badge">VS</div>
-    <div class="vs-side vs-rival-side"><canvas id="vs-rival-athlete" width="300" height="268" aria-hidden="true"></canvas><span class="vs-name" id="vs-rival">Rival</span></div>
+    <div class="vs-side vs-rival-side"><canvas id="vs-rival-athlete" width="340" height="380" aria-hidden="true"></canvas><span class="vs-name" id="vs-rival">Rival</span></div>
     <div class="vs-venue" id="vs-venue"></div>
     <div class="vs-info" id="vs-info"></div>
   </div>
   <div id="rival-bubble" class="rival-bubble hidden" aria-live="polite"></div>
   <canvas id="match-canvas" width="960" height="460" aria-label="Estadio 3D del partido"></canvas>
+  <canvas id="swipe-trail" aria-hidden="true"></canvas>
   <button id="fs-btn" class="match-fs-btn" type="button" aria-label="Pantalla completa">⛶</button>
   <div id="match-tutorial" class="match-tutorial hidden" aria-live="polite"></div>
   <div id="match-message" class="match-message" aria-live="polite"></div>

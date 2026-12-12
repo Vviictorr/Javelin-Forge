@@ -2093,3 +2093,109 @@ eran «bastante meh» y el vuelo debe durar más para impresionar.
 Marca «Javelin Forge v7.0 · 12 dic 2026», caché `javelin-forge-v7-0`,
 copia v7.0 con copias antiguas importables. Guardado compatible,
 curva larga y viento corregido intactos.
+
+
+## v7.1 · Skin coherente, jabalina entera y mecánicas con referencias (12 dic 2026)
+
+Víctor: el personaje estaba «un poco como mal hecho, las cosas se
+unen y se separan, según vas girando van desapareciendo cosas»;
+quiere algo como una skin de Fortnite o un jugador de FIFA. Además
+a la jabalina en vuelo a veces le desaparecía un cacho, y las
+mecánicas seguían «meh»: coger otros videojuegos de referencia.
+Rama local `mejora-v7.1`, sin push ni fusionar. Guardado compatible,
+curva larga y viento corregido intactos.
+
+- **Skin coherente 360°**: el torso/cadera solo pinta caras que
+  miran a cámara (antes las traseras asomaban y desaparecían),
+  costuras selladas, articulaciones soldadas (cadera, hombros,
+  trapecios, mandíbula), zapatillas sólidas de una pieza en vez de
+  caras laterales que se cruzaban, y cara/dorsal/hebilla con
+  visibilidad continua (`faceAlpha`/`backAlpha` en `bodyVolume`):
+  nada aparece o desaparece de golpe en un ángulo umbral. Sombra
+  de contacto para que pise el suelo. Jabalina 360° con orden por
+  profundidad continuo y secciones con alfa continuo.
+- **Jabalina entera en vuelo**: causa encontrada — faltaba el tramo
+  del asta entre el encordado y la punta, y `line3` borraba el
+  segmento entero si un extremo cruzaba el plano cercano de la
+  cámara. Ahora tramos solapados cola→punta
+  (`JF.flightJavelinSegments`, cobertura comprobada en Node),
+  recorte contra el plano cercano (`JF.nearClipSegment`), colores
+  equipados, flexión continua y luz sobre el asta.
+- **Mecánicas con referencias**: rejilla de pulso como Rhythm
+  Heaven/Guitar Hero (`JF.beatGrid`: el toque se juzga contra el
+  pulso de la sección), cadena de flujo entre secciones como el
+  timed finishing de FIFA / medidores de NBA 2K (`JF.flowChain`,
+  celebración sin tocar potencia ni curva), guía de suelta en vivo
+  con estela del dedo como Wii Sports/Golf Clash
+  (`JF.releaseGuide`) y hitstop breve en los momentos perfectos.
+
+Marca «Javelin Forge v7.1 · 12 dic 2026», caché
+`javelin-forge-v7-1`, copia v7.1 con copias antiguas importables.
+
+## v7.2 · Personaje como jugador de FIFA (12 dic 2026)
+
+Víctor, viendo las imágenes de la v7.1: «no veo el personaje muy
+como los del FIFA, venga va esfuérzate un poco mas». Rama local
+`mejora-v7.1`, sin push ni fusionar. Guardado compatible, curva
+larga y viento corregido intactos.
+
+- **Visor vertical de carta**: el lienzo del personaje en Cartas
+  pasa de panorámico (900×420, personaje pequeño) a vertical
+  720×820 con estudio oscuro, foco, pedestal dorado y el personaje
+  ocupando casi todo el alto, como la presentación de una skin.
+  VS (340×380 por lado) y tarjeta de jugador de Perfil también
+  crecen; el rival usa el mismo render con su identidad.
+- **Anatomía de atleta adulto**: cabeza pequeña en proporción,
+  hombros anchos, pecho con pectorales, cintura atlética, muslos
+  y gemelos con vientre muscular, brazos con deltoides/bíceps/
+  antebrazo, puños con dedos, cuello grueso y trapecios.
+- **Cara y pelo**: ojos con blanco/iris/brillo, cejas, nariz,
+  boca, mejillas, orejas y mandíbula; pelo corto con tupé barrido
+  y mechones, cresta y coleta con volumen.
+- **Kit de verdad**: camiseta con cuello en V, escudo, franja,
+  dorsal centrado con contorno y paneles laterales; pantalón con
+  dobladillo, calcetines altos con franja, faja fina con hebilla,
+  codera, guante y zapatillas de clavos con suela y cordones.
+  Pose de presentación con la jabalina en diagonal agarrada por
+  el encordado y luz de estudio con contorno luminoso.
+- El atleta 2D de Inicio/partido también engorda (miembros y
+  torso) y la cabeza se reduce.
+
+Marca «Javelin Forge v7.2 · 12 dic 2026», caché
+`javelin-forge-v7-2`, copia v7.2 con copias antiguas importables.
+
+## v7.3 · El cuerpo es uno: malla única con la ropa pintada (12 dic 2026)
+
+Víctor, viendo la v7.2: «Algo mejor pero esq en la foto le sigue
+desapareciendo la ropa y sigue yendo por secciones, quiero que el
+cuerpo sea uno, esfuérzate». Rama local `mejora-v7.1`, sin push ni
+fusionar. Guardado compatible, curva larga y viento corregido
+intactos, sin quitar funciones.
+
+- **Una sola malla** (`JF.bodyMesh` en core.js): vértices compartidos
+  entre anillos vecinos y caras pequeñas con normal propia. Tronco y
+  cabeza son un único tubo continuo (cadera → cintura → pecho →
+  cuello → cabeza); brazos y piernas son tubos que nacen dentro del
+  tronco y comparten la misma lista de vértices y caras; la jabalina
+  agarrada entra en la misma pasada de pintado.
+- **La ropa es la superficie**: camiseta, franja, escudo, dorsal
+  (mapa de bits 5x7 pintado en pecho y espalda), faja con hebilla,
+  pantalón con dobladillo, calcetines, zapatillas con suela y
+  cordones, manga con puño, codera, guante, pelo y rasgos de la cara
+  son zonas de color de la malla, no piezas encima de la piel. La
+  faja, el dobladillo y el puño son pequeños bultos del propio
+  perfil. Pectorales, glúteos, nariz, orejas, tupé y cresta son
+  volumen esculpido en los vértices, sin costuras.
+- **Nada desaparece al girar**: el render descarta las caras que
+  miran hacia dentro, ordena el resto por profundidad y rellena con
+  luz según la normal, sin contornos por pieza. Verificado girando
+  cada 5° contando píxeles por zona con colores planos: camiseta,
+  pantalón, piel, pelo, calcetín y dorsal nunca llegan a cero y el
+  salto máximo entre ángulos vecinos es pequeño (la zona se escorza
+  y se oculta tras el cuerpo, como una skin de verdad).
+- Se mantienen proporciones de atleta, kit, dorsal, pose, visor
+  vertical grande, rival con la misma malla e identidad, mecánicas
+  y jabalina entera en vuelo.
+
+Marca «Javelin Forge v7.3 · 12 dic 2026», caché
+`javelin-forge-v7-3`, copia v7.3 con copias antiguas importables.

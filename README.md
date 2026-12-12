@@ -203,3 +203,11 @@ latigazo al final; con teclado, carga de Espacio con punto dulce). El
 vuelo dura mucho más (unos 3,5 s en un tiro de 45 m y 4,5 s en uno de
 85 m) con salida explosiva, suspensión en el ápice, contador en vivo,
 hitos de sector y clavada en cámara lenta en tiros grandes.
+
+v7.3: el cuerpo es uno. El personaje del 360° (Cartas, VS y tarjeta
+de jugador) es una sola malla con vértices compartidos y la ropa
+pintada en la superficie —camiseta, dorsal, faja, pantalón,
+calcetines, zapatillas, codera, guante, pelo y cara son zonas de
+color del propio cuerpo, no piezas—, así al girarlo nada se separa
+ni desaparece: solo se escorza y se oculta tras el cuerpo, como una
+skin de videojuego.

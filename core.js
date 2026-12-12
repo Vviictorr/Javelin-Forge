@@ -1,4 +1,4 @@
-/* Javelin Forge v5.6 · lógica pura del juego (sin DOM).
+/* Javelin Forge v5.7 · lógica pura del juego (sin DOM).
    Se carga como script clásico en el navegador (window.JF) y en Node para
    las pruebas (module.exports). Sin dependencias: funciona en GitHub Pages,
    en el ZIP file:// y sin conexión. */
@@ -20,7 +20,13 @@
     { id: 'cola',       name: 'Cola',       icon: 'cola', desc: 'Estabiliza el vuelo y domina el viento.' },
     { id: 'botas',      name: 'Botas',      icon: 'botas', desc: 'Bota de lanzamiento: apoyo y bloqueo final sin pisar la línea.' },
     { id: 'guante',     name: 'Guante',     icon: 'guante', desc: 'Suelta limpia en el momento exacto.' },
-    { id: 'zapatillas', name: 'Zapatillas', icon: 'zapatillas', desc: 'Carrera de aproximación: velocidad y ritmo antes del bloqueo.' }
+    { id: 'zapatillas', name: 'Zapatillas', icon: 'zapatillas', desc: 'Carrera de aproximación: velocidad y ritmo antes del bloqueo.' },
+    /* v5.7: la persona también se equipa. Tres partes del cuerpo con
+       estadísticas modestas (la jabalina sigue mandando) para que la
+       curva larga y el techo no se rompan al añadirlas. */
+    { id: 'camiseta',   name: 'Camiseta',   icon: 'camiseta', desc: 'La camiseta de competición: ligera, aero y con tus colores.' },
+    { id: 'faja',       name: 'Faja',       icon: 'faja', desc: 'Faja lumbar: tronco firme para transferir sin perder la línea.' },
+    { id: 'codera',     name: 'Codera',     icon: 'codera', desc: 'Codera del brazo de lanzar: codo protegido y latigazo limpio.' }
   ];
   var STATS = ['potencia', 'precision', 'aero', 'viento', 'control'];
   var STAT_NAMES = { potencia: 'Potencia', precision: 'Precisión', aero: 'Aerodinámica', viento: 'Viento', control: 'Control' };
@@ -125,7 +131,54 @@
       ['Zapatillas de lluvia', 0, 3, 3, 0, 1, 4], ['Clavos cortos', 1, 7, 3, 1, 2, 4],
       ['Talón reforzado', 1, 6, 4, 1, 1, 7], ['Zapatillas de pista mojada', 2, 9, 6, 2, 3, 8],
       ['Placa de carbono élite', 3, 17, 8, 3, 4, 10], ['Zapatillas del Olimpo', 4, 23, 12, 5, 6, 13]
+    ],
+    /* Camisetas (v5.7): cada una con su color propio en el personaje.
+       Estadísticas modestas: aero y precisión, sin inflar la potencia. */
+    camiseta: [
+      ['Camiseta del barrio', 0, 1, 1, 1, 0, 1], ['Camiseta de entrenamiento', 0, 1, 2, 1, 0, 1],
+      ['Camiseta transpirable', 1, 2, 2, 3, 1, 1], ['Camiseta de club', 1, 2, 3, 3, 1, 2],
+      ['Camiseta aerodinámica', 2, 3, 4, 6, 2, 2], ['Camiseta de final', 2, 4, 4, 6, 2, 3],
+      ['Camiseta del campeón', 3, 5, 6, 9, 3, 4], ['Camiseta de la selección', 3, 6, 6, 9, 4, 4],
+      ['Camiseta del Olimpo', 4, 8, 8, 13, 5, 5],
+      ['Camiseta de algodón', 0, 1, 1, 2, 1, 1], ['Camiseta sin mangas', 1, 3, 2, 3, 1, 1],
+      ['Camiseta compresiva', 1, 2, 3, 4, 1, 2], ['Camiseta de carbono', 2, 4, 4, 7, 3, 2],
+      ['Camiseta del récord', 3, 6, 7, 10, 4, 4], ['Camiseta de Atenea', 4, 7, 9, 13, 6, 5]
+    ],
+    /* Faja lumbar (v5.7): control y algo de potencia de tronco. */
+    faja: [
+      ['Faja sencilla', 0, 2, 1, 0, 0, 2], ['Faja de neopreno', 0, 2, 1, 0, 0, 3],
+      ['Faja reforzada', 1, 3, 2, 0, 1, 4], ['Faja de competición', 1, 4, 2, 0, 1, 4],
+      ['Faja de carbono', 2, 5, 3, 1, 1, 6], ['Faja del levantador', 2, 6, 2, 1, 1, 6],
+      ['Faja del campeón', 3, 8, 4, 1, 2, 9], ['Faja de titán', 3, 9, 4, 2, 2, 9],
+      ['Faja de Atlas', 4, 12, 6, 2, 3, 13],
+      ['Faja elástica', 0, 1, 2, 0, 1, 2], ['Faja ancha', 1, 4, 1, 0, 0, 5],
+      ['Faja térmica', 1, 3, 3, 0, 1, 4], ['Faja de grafeno', 2, 6, 3, 1, 2, 7],
+      ['Faja del récord', 3, 8, 5, 2, 2, 10], ['Faja de Hércules', 4, 11, 7, 3, 3, 13]
+    ],
+    /* Codera (v5.7): precisión y control del latigazo final. */
+    codera: [
+      ['Codera sencilla', 0, 1, 2, 0, 0, 2], ['Codera de tela', 0, 1, 2, 0, 1, 2],
+      ['Codera acolchada', 1, 2, 4, 0, 1, 3], ['Codera compresiva', 1, 2, 4, 1, 1, 4],
+      ['Codera profesional', 2, 3, 6, 1, 2, 5], ['Codera de precisión', 2, 3, 7, 1, 2, 6],
+      ['Codera del francotirador', 3, 5, 10, 2, 3, 8], ['Codera del campeón', 3, 5, 11, 2, 3, 8],
+      ['Codera de Apolo', 4, 7, 15, 3, 4, 11],
+      ['Codera elástica', 0, 1, 3, 0, 1, 1], ['Codera ventilada', 1, 2, 4, 1, 2, 3],
+      ['Codera de silicona', 1, 2, 5, 0, 1, 4], ['Codera de competición', 2, 4, 7, 1, 2, 6],
+      ['Codera del récord', 3, 5, 11, 2, 4, 8], ['Codera de Zeus', 4, 6, 16, 4, 5, 11]
     ]
+  };
+  /* Color propio de cada camiseta/faja/codera por posición en el
+     catálogo: equiparlas tiñe al personaje, no solo suma números. */
+  var BODY_COLORS = {
+    camiseta: ['#3ddc97', '#f2f5ff', '#4aa8ff', '#e63950', '#17204a', '#ffb02e',
+      '#ffd24a', '#c8102e', '#ff4d6d', '#9fb3c8', '#ff8a3d', '#232c52',
+      '#101a4a', '#b06bff', '#ffd24a'],
+    faja: ['#232c52', '#17204a', '#e63950', '#101a4a', '#2b2118', '#5a3a1e',
+      '#ffd24a', '#3a2a18', '#c9a24a', '#4aa8ff', '#232c52', '#ff8a3d',
+      '#101a4a', '#b06bff', '#ffd24a'],
+    codera: ['#f2f5ff', '#9fb3c8', '#4aa8ff', '#17204a', '#e63950', '#232c52',
+      '#ffb02e', '#ffd24a', '#ff4d6d', '#3ddc97', '#f2f5ff', '#101a4a',
+      '#b06bff', '#ffd24a', '#ffd24a']
   };
   /* Tipo de zapatilla por posición en el catálogo (identidad y función). */
   var SHOE_TYPES = ['Clavos de velocidad', 'Mixta', 'Clavos de velocidad', 'Mixta',
@@ -150,6 +203,7 @@
         set: SET_BY_INDEX[i] || 'origen', edition: null, inPacks: true,
         unlockVenue: UNLOCK_BY_INDEX[i] || 0,
         kind: slot.id === 'zapatillas' ? SHOE_TYPES[i] : null,
+        color: BODY_COLORS[slot.id] ? BODY_COLORS[slot.id][i] : null,
         stats: { potencia: row[2], precision: row[3], aero: row[4], viento: row[5], control: row[6] }
       };
       card.power = STATS.reduce(function (s, k) { return s + card.stats[k]; }, 0);
@@ -164,7 +218,8 @@
     punta: [15, 11, 20, 9, 6], asta: [20, 12, 19, 10, 8],
     encordado: [10, 18, 5, 9, 22], cola: [8, 13, 20, 21, 7],
     botas: [23, 9, 5, 5, 12], guante: [12, 21, 5, 8, 17],
-    zapatillas: [22, 10, 5, 5, 12]
+    zapatillas: [22, 10, 5, 5, 12],
+    camiseta: [7, 8, 12, 5, 5], faja: [11, 6, 2, 3, 12], codera: [6, 14, 3, 4, 10]
   };
   SLOTS.forEach(function (slot) {
     var st = LEGEND_STATS[slot.id];
@@ -172,6 +227,7 @@
       id: 'leyenda-' + slot.id, slot: slot.id,
       name: slot.name + ' Leyenda Dorada', rarity: 4,
       kind: slot.id === 'zapatillas' ? 'Placa de carbono' : null,
+      color: BODY_COLORS[slot.id] ? '#ffd24a' : null,
       set: 'leyendas', edition: 'dorada', inPacks: false, unlockVenue: 6,
       stats: { potencia: st[0], precision: st[1], aero: st[2], viento: st[3], control: st[4] }
     };
@@ -210,6 +266,65 @@
     return Math.round(STATS.reduce(function (a, k) { return a + s[k]; }, 0));
   }
 
+  /* Aspecto del personaje (v5.7): físico, tono de piel, pelo y color
+     de equipación, elegidos en el vestuario y guardados en el perfil.
+     Solo cambia cómo se ve la persona: ni una estadística. */
+  var APPEARANCE = {
+    builds: [
+      { id: 'ligero', name: 'Ligero', width: 0.82, height: 0.97 },
+      { id: 'atletico', name: 'Atlético', width: 1, height: 1 },
+      { id: 'fuerte', name: 'Fuerte', width: 1.22, height: 1.02 }
+    ],
+    skins: [
+      { id: 'clara', name: 'Clara', skin: '#f0c297', dark: '#d9a878' },
+      { id: 'media', name: 'Media', skin: '#c98a5e', dark: '#b57a50' },
+      { id: 'morena', name: 'Morena', skin: '#9c6642', dark: '#83552f' },
+      { id: 'oscura', name: 'Oscura', skin: '#6e4525', dark: '#59371d' }
+    ],
+    hairStyles: [
+      { id: 'corto', name: 'Corto' }, { id: 'cresta', name: 'Cresta' },
+      { id: 'coleta', name: 'Coleta' }, { id: 'rapado', name: 'Rapado' }
+    ],
+    hairColors: ['#2b2118', '#14100c', '#6b4423', '#c9a24a', '#e8e4da', '#c8102e', '#4aa8ff'],
+    kitColors: ['', '#1f6feb', '#e63950', '#3ddc97', '#ffb02e', '#b06bff', '#101a4a', '#f2f5ff']
+  };
+  function defaultAppearance() {
+    return { build: 'atletico', skin: 'media', hairStyle: 'corto',
+      hairColor: '#2b2118', kitColor: '' };
+  }
+  function cleanAppearance(raw) {
+    var out = defaultAppearance();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    var pick = function (list, id, key) {
+      return list.some(function (x) { return x.id === id; }) ? id : out[key];
+    };
+    out.build = pick(APPEARANCE.builds, raw.build, 'build');
+    out.skin = pick(APPEARANCE.skins, raw.skin, 'skin');
+    out.hairStyle = pick(APPEARANCE.hairStyles, raw.hairStyle, 'hairStyle');
+    if (APPEARANCE.hairColors.indexOf(raw.hairColor) >= 0) out.hairColor = raw.hairColor;
+    if (APPEARANCE.kitColors.indexOf(raw.kitColor) >= 0) out.kitColor = raw.kitColor;
+    return out;
+  }
+  function appearanceOf(state) {
+    var a = cleanAppearance(state && state.appearance);
+    var build = APPEARANCE.builds.filter(function (x) { return x.id === a.build; })[0];
+    var skin = APPEARANCE.skins.filter(function (x) { return x.id === a.skin; })[0];
+    return { build: a.build, width: build.width, height: build.height,
+      skinId: a.skin, skin: skin.skin, skinDark: skin.dark,
+      hairStyle: a.hairStyle, hairColor: a.hairColor, kitColor: a.kitColor };
+  }
+  function setAppearance(state, patch) {
+    if (!state || typeof state !== 'object') return defaultAppearance();
+    var next = cleanAppearance(state.appearance);
+    if (patch && typeof patch === 'object') {
+      Object.keys(next).forEach(function (k) {
+        if (patch[k] != null) next[k] = patch[k];
+      });
+    }
+    state.appearance = cleanAppearance(next);
+    return state.appearance;
+  }
+
   /* ---------------- Estado del jugador ---------------- */
   var SAVE_KEY = 'javelinforge2';
   function defaultState() {
@@ -237,6 +352,8 @@
       largeText: false,
       /* v4.9 (opcional): colores seguros para daltonismo */
       colorSafe: false,
+      /* v5.7 (opcional): aspecto del personaje (vestuario) */
+      appearance: defaultAppearance(),
       /* v4.6 (opcional): tres equipaciones guardadas */
       loadouts: [null, null, null],
       /* v2.3 (opcionales, con defecto para guardados anteriores) */
@@ -345,6 +462,7 @@
     s.calmMode = !!raw.calmMode;
     s.largeText = !!raw.largeText;
     s.colorSafe = !!raw.colorSafe;
+    s.appearance = cleanAppearance(raw.appearance);
     if (Array.isArray(raw.loadouts)) {
       s.loadouts = [0,1,2].map(function(i){
         var src = raw.loadouts[i];
@@ -430,7 +548,9 @@
   function equippedOf(state) { return objectOf(state && state.equipped); }
   /* Sinergia de conjunto: piezas equipadas del conjunto más repetido.
      2 piezas +2 %, 3 +3 %, 4 +5 %, 5 +6 %, 6 +8 %, 7 +10 % a todo. */
-  var SYNERGY_PCT = [0, 0, 2, 3, 5, 6, 8, 10];
+  /* v5.7: con 10 partes la sinergia sigue topada en +10 % (7+ piezas):
+   completar el conjunto entero no infla el techo. */
+  var SYNERGY_PCT = [0, 0, 2, 3, 5, 6, 8, 10, 10, 10, 10];
   function synergyFor(state) {
     var counts = {};
     SLOTS.forEach(function (slot) {
@@ -558,7 +678,7 @@
     /* Coeficiente afinado en v2.4 (7 partes y sinergia de 7) para que el techo
        con equipo mítico nivel 10 y tiro perfecto ronde el récord mundial real
        (98,48 m) solo con viento a favor, sin pasarlo de largo en calma. */
-    var v0 = (10.5 + power * 9 + 3.9 * Math.log(1 + stats.potencia / 10)) * 1.0;
+    var v0 = (9.9 + power * 9 + 3.9 * Math.log(1 + stats.potencia / 10)) * 1.0;
     /* La inestabilidad desvía el ángulo y roba velocidad. */
     var wobble = (1 - stability) * (1 - Math.min(0.8, stats.precision / 190));
     var effAngle = angleDeg + (rng() - 0.5) * 14 * wobble;
@@ -1401,7 +1521,7 @@
     { id: 'throws100', icon: 'estadio', name: 'Cien lanzamientos', desc: 'Haz 100 lanzamientos', goal: 100, reward: 300, metric: 'throws' },
     { id: 'modes4', icon: 'dados', name: 'Domina los modos', desc: 'Gana al menos una vez en 4 modos distintos', goal: 4, reward: 600, metric: 'modesWon' },
     { id: 'cards90', icon: 'cartas', name: 'Casi todo el álbum', desc: 'Ten 105 cartas distintas', goal: 105, reward: 1500, metric: 'cards' },
-    { id: 'cards96', icon: 'corona', name: 'Álbum legendario', desc: 'Ten las 112 cartas, Leyendas Doradas incluidas', goal: 112, reward: 4000, metric: 'cards' },
+    { id: 'cards96', icon: 'corona', name: 'Álbum legendario', desc: 'Ten las 160 cartas, Leyendas Doradas incluidas', goal: 160, reward: 4000, metric: 'cards' },
     { id: 'leyenda1', icon: 'estrella', name: 'Primera Leyenda Dorada', desc: 'Consigue una carta Leyenda Dorada', goal: 1, reward: 800, metric: 'leyendas' },
     { id: 'set1', icon: 'conjunto', name: 'Primer conjunto', desc: 'Completa un conjunto del álbum', goal: 1, reward: 1000, metric: 'sets' },
     { id: 'event3', icon: 'evento', name: 'Estrella del evento', desc: 'Gana 3 partidos del evento semanal', goal: 3, reward: 600, metric: 'eventWins' },
@@ -3484,13 +3604,19 @@
       var card = CARD_BY_ID[state && state.equipped ? state.equipped[slot.id] : null];
       look[slot.id] = card ? {
         name: card.name, rarity: card.rarity, setId: card.set,
-        color: card.edition === 'dorada' ? '#ffd24a' : RARITIES[card.rarity].color,
+        color: card.edition === 'dorada' ? '#ffd24a'
+          : card.color || RARITIES[card.rarity].color,
         level: ((state.owned || {})[card.id] || {}).level || 1
       } : { name: '', rarity: 0, setId: 'origen', color: '#9aa7c7', level: 1 };
     });
     var syn = state ? synergyFor(state) : { setId: null, count: 0, pct: 0 };
     look.setId = syn.setId; look.setCount = syn.count;
-    look.jersey = syn.setId && SET_BY_ID[syn.setId] ? SET_BY_ID[syn.setId].color : '#1f6feb';
+    look.appearance = appearanceOf(state);
+    /* La camiseta equipada manda en el color del torso; si el jugador
+       eligió color de equipación en el vestuario, ese manda sobre todo. */
+    look.jersey = look.appearance.kitColor || (look.camiseta && look.camiseta.name
+      ? look.camiseta.color
+      : syn.setId && SET_BY_ID[syn.setId] ? SET_BY_ID[syn.setId].color : '#1f6feb');
     return look;
   }
 
@@ -3679,7 +3805,7 @@
 
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '5.6', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '5.7', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;
@@ -3754,6 +3880,8 @@
     blockQuality: blockQuality, techniqueThrow: techniqueThrow,
     windIdealAngle: windIdealAngle, windAdvice: windAdvice,
     coachFeedback: coachFeedback, athleteLook: athleteLook,
+    APPEARANCE: APPEARANCE, cleanAppearance: cleanAppearance,
+    appearanceOf: appearanceOf, setAppearance: setAppearance,
     techniqueGrade: techniqueGrade, techniqueSummary: techniqueSummary, formGuide: formGuide,
     matchPlan: matchPlan, progressRoadmap: progressRoadmap,
     trainingFocus: trainingFocus, headToHead: headToHead, cleanTechPhases: cleanTechPhases,

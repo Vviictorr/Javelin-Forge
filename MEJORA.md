@@ -1665,3 +1665,53 @@ copias antiguas siguen importando.
 
 Marca «Javelin Forge v5.6 · 12 dic 2026» y caché `javelin-forge-v5-6`.
 Rama local `mejora-v5.6`, sin subir ni fusionar: decide Víctor.
+
+
+## v5.7 · Toque fresco por sección, persona equipable y juez con banderines
+
+Sobre la v5.6 fusionada en `main`. Guardado compatible (campos nuevos
+opcionales con defecto: las tres partes nuevas se equipan solas con su
+común inicial y el aspecto nace por defecto), curva larga y viento
+corregido intactos (en contra bajita y plana; a favor, más altura).
+
+- **Arreglo de entrada entre fases**: a Víctor le chirriaba que, con el
+  dedo ya pulsando desde los cruces, la siguiente fase se pulsaba
+  directamente. Ahora cada sección exige un toque/gesto nuevo empezado
+  dentro de ella: al cambiar de sección, los punteros y teclas que ya
+  estaban apoyados quedan «viejos» y su mover/soltar no cuenta hasta
+  que se levanten y toquen de nuevo, con aviso en pantalla «Suelta y
+  toca de nuevo». Otro dedo fresco sí puede tocar aunque el viejo siga
+  apoyado. Además, cruce y bloqueo tienen una guarda breve de entrada
+  (180/350 ms) para que el toque pensado para la sección anterior no
+  caiga en la nueva; la aguja arranca tras la guarda, así la ventana
+  verde del bloqueo no se acorta. Vale para frente, cruzando, bloqueo,
+  altura y suelta, y para teclado (tecla mantenida no dispara la
+  siguiente fase; las flechas de altura tampoco repiten si venían de
+  antes).
+- **Persona visible y personalizable**: además de la jabalina por
+  partes, la persona se ve con todo lo equipado en Inicio, VS, partido
+  y en el nuevo **vestuario** de Cartas, donde se ve grande con su
+  equipamiento y el cambio se aplica al momento. Tres partes nuevas
+  equipables —**camiseta, faja y codera**— con 15 cartas cada una y su
+  Leyenda Dorada (160 cartas en total), integradas en sobres, colección,
+  rarezas, desbloqueo por estadio y sinergias (sigue topada en +10 %).
+  Sus estadísticas son modestas y la base de velocidad se reajustó
+  (10,5 → 9,9) para que marcas y techo queden como en la v5.6: equipo
+  inicial en calma ~45,4 m y techo con equipo máximo ~96,5 m en calma
+  y ~98,2 m con viento a favor fuerte, bajo el récord real de 98,48 m.
+  Cada camiseta/faja/codera tiene su color y tiñe al personaje.
+  Personalización guardada en el perfil: físico (ligero, atlético,
+  fuerte), tono de piel, estilo y color de pelo y color de equipación
+  (o automático según la camiseta equipada), visible en todas las
+  escenas, sin tocar ni una estadística.
+- **Juez con banderines**: durante el partido hay un juez al final del
+  pasillo junto a la línea de falta, con un banderín en cada mano, y el
+  mismo juez en una esquina de la pantalla como en la tele para que el
+  veredicto se lea en móvil aunque la cámara siga a la jabalina. Al
+  caer cada lanzamiento —tuyo o del rival, y también en la repetición—
+  levanta el **blanco si es válido** y el **rojo si es nulo**, con
+  gesto animado, silbato/vibración acordes y anuncio para lector de
+  pantalla.
+
+Marca «Javelin Forge v5.7 · 12 dic 2026» y caché `javelin-forge-v5-7`.
+Rama local `mejora-v5.7`, sin subir ni fusionar: decide Víctor.

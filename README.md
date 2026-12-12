@@ -163,15 +163,32 @@ de carrera completa (economía, sobres, mejoras y fabricación incluidos):
 
 ## Datos y app
 
-- El progreso vive en tu dispositivo (`localStorage`, clave `javelinforge2`)
-  y los guardados de versiones anteriores siguen valiendo.
-- Copia de seguridad exportable/importable en JSON desde Perfil (acepta
-  copias antiguas).
+- El progreso vive hoy **solo en tu dispositivo** (`localStorage`, clave
+  `javelinforge2`, que no cambia al actualizar) y los guardados de
+  versiones anteriores siguen valiendo y se migran solos. Se guarda
+  automáticamente al jugar, cada 30 segundos y al salir u ocultar la
+  app, con fecha y huella de verificación y tres copias internas
+  rotativas (reciente, horaria y diaria): si el guardado principal se
+  daña, al arrancar se recupera la copia interna más nueva en vez de
+  empezar de cero. Si guardar falla, el juego avisa en pantalla.
+- **Copia en un archivo** desde Perfil → «Tu progreso y copia de
+  seguridad» (acepta copias antiguas): es la forma de llevar tu
+  progreso a otro móvil hasta que exista guardado en la nube. Guarda
+  el archivo donde no lo pierdas y en el móvil nuevo restáuralo desde
+  Perfil; antes de sustituir nada, el juego enseña qué hay en la
+  copia, pide confirmación y deja tu progreso actual en la copia
+  interna. El juego recuerda amablemente hacer copia de vez en cuando.
+- **Guardado en la nube: preparado, aún no activado.** Diseño: cuenta
+  con Google (Firebase Auth) + un documento por jugador en Firestore
+  (colección `javelin_forge_users`), como las demás apps. Sin
+  configuración no se carga ningún SDK ni se pide cuenta y todo
+  funciona en local. Los pasos para activarlo están en `MEJORA.md`
+  (sección v7.6).
 - Vibración opcional, respeto a `prefers-reduced-motion` y ayuda reabrible.
 - Instalable como app (manifest standalone + service worker network-first).
   Funciona sin conexión tras la primera visita y abriendo `index.html`
   desde el ZIP.
-- Sin cuentas, sin servidor, sin dependencias externas.
+- Sin cuentas ni servidor por ahora, sin dependencias externas.
 
 ## Archivos
 

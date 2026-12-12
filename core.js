@@ -1,4 +1,4 @@
-/* Javelin Forge v5.5 · lógica pura del juego (sin DOM).
+/* Javelin Forge v5.6 · lógica pura del juego (sin DOM).
    Se carga como script clásico en el navegador (window.JF) y en Node para
    las pruebas (module.exports). Sin dependencias: funciona en GitHub Pages,
    en el ZIP file:// y sin conexión. */
@@ -3679,7 +3679,7 @@
 
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '5.5', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '5.6', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;

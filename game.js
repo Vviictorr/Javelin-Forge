@@ -1,4 +1,4 @@
-/* Javelin Forge v5.5 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v5.6 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -214,6 +214,26 @@
     },
     pack: function () { noise(0.35, 0.1, 2400, 700); [392, 523, 659].forEach(function (f, i) { setTimeout(function () { beep(f, 0.18, 'triangle', 0.1); }, 120 + i * 90); }); },
     flip: function () { noise(0.12, 0.06, 1800, 900); },
+    /* v5.6: cofre y carta a carta, con más fanfarria según rareza. */
+    chest: function () {
+      noise(0.5, 0.12, 500, 1800);
+      [262, 392, 523].forEach(function (f, i) {
+        setTimeout(function () { beep(f, 0.22, 'triangle', 0.1); }, 90 + i * 110);
+      });
+    },
+    cardReveal: function (rarity) {
+      var r = Math.max(0, Math.min(5, rarity || 0));
+      noise(0.16 + r * 0.05, 0.05 + r * 0.012, 1600 + r * 350, 900);
+      var base = [523, 587, 659, 784, 880, 1046][r];
+      var notes = r === 0 ? [base] : r === 1 ? [base, base * 1.25]
+        : r === 2 ? [base, base * 1.25, base * 1.5]
+        : [base, base * 1.25, base * 1.5, base * 2];
+      notes.forEach(function (f, i) {
+        setTimeout(function () { beep(f, 0.24 + r * 0.04, 'triangle', 0.09 + r * 0.012); }, i * (r >= 3 ? 130 : 90));
+      });
+      if (r >= 3) noise(0.8, 0.1, 900, 2400);
+      if (r >= 4) setTimeout(function () { beep(1568, 0.55, 'sine', 0.12, 2093); }, 520);
+    },
     rare: function () { beep(1180, 0.4, 'sine', 0.14, 1760); beep(1568, 0.5, 'sine', 0.08, 2093); },
     /* v2.8: silbato de inicio/final, murmullo de la grada y cofre de
        recompensas con conteo, como en un juego de móvil de verdad. */
@@ -1649,6 +1669,12 @@
       });
     });
   }
+  /* Apertura de sobres carta a carta (v5.6), espíritu Clash Royale sin
+     copiar sus assets: cofre que se abre, cartas saliendo de una en una
+     de menor a mayor rareza (la mejor, la última, para el clímax) y
+     animación, sonido y vibración crecientes según rareza. Las cartas
+     ya están aplicadas y guardadas antes de animar: saltar o cerrar
+     nunca pierde nada. Economía y probabilidades intactas. */
   function revealPack(pack) {
     var ids = JF.openPackWithPity(state, pack);
     var results = JF.applyCards(state, ids);
@@ -1658,67 +1684,199 @@
     var freshAch = JF.checkAchievements(state);
     save();
     renderWallet();
-    sfx.pack();
-    var flipped = 0;
-    var html = '<div class="pack-stage" aria-hidden="true">' + icon('sobre') + '</div>' +
+    function tierOf(card) { return card.edition === 'dorada' ? 5 : card.rarity; }
+    var order = results.map(function (r, i) { return i; }).sort(function (a, b) {
+      var ca = JF.CARD_BY_ID[results[a].id], cb = JF.CARD_BY_ID[results[b].id];
+      return tierOf(ca) - tierOf(cb) || (results[a].isNew ? 1 : 0) - (results[b].isNew ? 1 : 0) || a - b;
+    });
+    var calm = calmVisuals();
+    var ANTICIPATION = calm ? [40, 40, 40, 40, 40, 40] : [200, 450, 800, 1200, 1550, 1750];
+    var PARTICLES = calm ? [0, 0, 0, 0, 0, 0] : [8, 18, 32, 54, 84, 100];
+    var BUZZ = [12, 25, [25, 40, 60], [35, 50, 35, 50, 110], [45, 60, 45, 60, 160], [55, 70, 55, 70, 200]];
+    var TEASE = ['Sale una carta…', 'Brilla un poco más…', '¡Luz morada! Algo grande viene…',
+      '¡La luz es dorada! ¡Esto es serio!', '¡EL COFRE ARDE! ¡MÍTICA!', '¡LUZ DORADA DE LEYENDA!'];
+    var stageState = 'chest'; /* chest -> anticipation -> shown -> summary */
+    var idx = -1, timer = null, dead = false;
+    var html = '<div class="pack-opening' + (calm ? ' calm' : '') + '" style="--pc:' + pack.color + '">' +
       '<h2>' + esc(pack.name) + '</h2>' +
-      '<p class="muted" id="reveal-hint">Toca cada carta para revelarla…</p>' +
-      '<div class="reveal-grid">' +
-      results.map(function (r, i) {
-        var card = JF.CARD_BY_ID[r.id];
-        return '<button type="button" class="reveal-card" data-reveal="' + i +
-          '" aria-label="Revelar carta ' + (i + 1) + '">' +
-          '<span class="reveal-inner" style="display:block">' +
-          '<span class="reveal-face reveal-back">' + icon('marca') + '<small>JAVELIN<br>FORGE</small></span>' +
-          '<span class="reveal-face reveal-front" style="display:block">' +
-          cardHTML(card, { isNew: r.isNew, static: true }) + '</span>' +
-          '</span></button>';
-      }).join('') + '</div>' +
-      (freshAch.length
-        ? '<p class="ach-unlocked">Logro: ' +
-          freshAch.map(function (a) { return esc(a.name) + ' (+' + a.reward + ' monedas)'; }).join(' · ') + '</p>'
-        : '') +
-      '<p class="muted">Las repetidas se convierten en copias para mejorar o vender por fragmentos. Las Leyendas Doradas no salen en sobres: álbum de conjuntos y evento semanal.' +
-      (state.pityEpic > 0 && JF.currentArena(state) >= 3
-        ? ' Épica garantizada en ' + (JF.PITY_EPIC - state.pityEpic) + ' sobres como máximo.'
-        : '') + '</p>' +
+      '<p class="reveal-counter" id="reveal-counter" aria-live="polite">' +
+        results.length + (results.length === 1 ? ' carta dentro' : ' cartas dentro') + '</p>' +
+      '<div class="pack-pips" id="pack-pips" aria-hidden="true">' +
+        results.map(function () { return '<span></span>'; }).join('') + '</div>' +
+      '<div class="pack-stage-btn" id="pack-stage" role="button" tabindex="0" ' +
+        'aria-label="Abrir el cofre y revelar cartas">' +
+        '<span class="chest" id="pack-chest" aria-hidden="true">' +
+          '<span class="chest-glow"></span><span class="chest-lid"></span>' +
+          '<span class="chest-body">' + icon('sobre') + '</span>' +
+          '<span class="chest-lock"></span></span>' +
+        '<span class="pack-card-slot" id="pack-card-slot"></span>' +
+        '<span class="pack-burst" id="pack-burst" aria-hidden="true"></span>' +
+        '<span class="pack-banner hidden" id="pack-banner" aria-hidden="true"></span>' +
+      '</div>' +
+      '<p class="muted reveal-hint" id="reveal-hint" aria-live="polite">Toca el cofre para abrirlo…</p>' +
       '<div class="btn-row" style="justify-content:center">' +
-      '<button class="btn btn-ghost" type="button" id="reveal-all">Revelar todas</button>' +
-      '<button class="btn btn-big" type="button" id="modal-close" disabled>¡A equipar!</button></div>';
+      '<button class="btn btn-ghost" type="button" id="reveal-skip">Saltar al resumen</button>' +
+      '<button class="btn btn-big" type="button" id="reveal-next">¡Abrir el cofre!</button></div>' +
+      '<div id="reveal-summary" class="hidden"></div></div>';
     showModal(html);
-    function flip(el) {
-      if (el.classList.contains('flipped')) return;
-      el.classList.add('flipped');
-      flipped += 1;
-      var card = JF.CARD_BY_ID[results[Number(el.dataset.reveal)].id];
-      sfx.flip();
-      if (card.rarity >= 2) {
-        sfx.rare(); buzz(card.rarity >= 3 ? [30, 50, 30, 50, 90] : [25, 40, 60]);
-        var inner = el.querySelector('.game-card');
-        if (inner) inner.classList.add('foil');
-        if (card.rarity >= 3) confetti(card.rarity >= 4 ? 200 : 120);
+    var stage = $('pack-stage'), slot = $('pack-card-slot'), burst = $('pack-burst');
+    var hint = $('reveal-hint'), counter = $('reveal-counter'), nextBtn = $('reveal-next');
+    var skipBtn = $('reveal-skip'), banner = $('pack-banner'), chest = $('pack-chest');
+    if (nextBtn) nextBtn.focus();
+    function alive() { return !dead && stage && document.body.contains(stage); }
+    function burstParticles(tier, big) {
+      if (!burst || calm) return;
+      var card = JF.CARD_BY_ID[results[order[idx]].id];
+      var color = card.edition === 'dorada' ? '#ffd24a' : JF.RARITIES[card.rarity].color;
+      var n = Math.round(PARTICLES[tier] * (big ? 1 : 0.45));
+      var parts = '';
+      for (var k = 0; k < n; k++) {
+        var ang = Math.random() * Math.PI * 2;
+        var dist = 70 + Math.random() * (big ? 190 : 110);
+        parts += '<span style="--tx:' + Math.round(Math.cos(ang) * dist) + 'px;--ty:' +
+          Math.round(Math.sin(ang) * dist - 40) + 'px;--rot:' + Math.round(Math.random() * 540 - 270) +
+          'deg;--delay:' + (Math.random() * 0.18).toFixed(2) + 's;background:' +
+          (k % 4 === 0 ? '#ffffff' : color) + '"></span>';
       }
-      if (flipped >= results.length) {
-        $('reveal-hint').textContent = '¡Sobre abierto!';
-        $('modal-close').disabled = false;
-        $('reveal-all').disabled = true;
+      burst.innerHTML = parts;
+      burst.classList.remove('go'); void burst.offsetWidth; burst.classList.add('go');
+    }
+    function updateCounter() {
+      var pips = $('pack-pips');
+      if (pips) Array.prototype.forEach.call(pips.children, function (pip, k) {
+        pip.className = k < idx ? 'done' : k === idx ? 'current' : '';
+      });
+      if (idx < 0) {
+        counter.textContent = results.length + (results.length === 1 ? ' carta dentro' : ' cartas dentro');
+        return;
+      }
+      var left = results.length - idx - 1;
+      counter.textContent = 'Carta ' + (idx + 1) + ' de ' + results.length +
+        (left > 0 ? ' · quedan ' + left + ' por salir' : ' · ¡la última!');
+    }
+    function nextCard() {
+      if (!alive()) return;
+      idx += 1;
+      var r = results[order[idx]];
+      var card = JF.CARD_BY_ID[r.id];
+      var tier = tierOf(card);
+      stageState = 'anticipation';
+      banner.classList.add('hidden');
+      slot.innerHTML = '<span class="pack-card-wrap tier-' + tier + ' anticipation' +
+        (card.edition === 'dorada' ? ' edition-dorada' : '') + '" style="--rc:' +
+        (card.edition === 'dorada' ? '#ffd24a' : JF.RARITIES[card.rarity].color) + ';--glow:' +
+        (card.edition === 'dorada' ? 'rgba(255,210,74,.85)' : JF.RARITIES[card.rarity].glow) + '">' +
+        '<span class="pack-rays" aria-hidden="true"></span>' +
+        '<span class="pack-card-inner">' +
+        '<span class="reveal-face reveal-back">' + icon('marca') + '<small>JAVELIN<br>FORGE</small></span>' +
+        '<span class="reveal-face reveal-front">' + cardHTML(card, { isNew: r.isNew, static: true }) + '</span>' +
+        '</span></span>';
+      hint.textContent = TEASE[tier];
+      nextBtn.textContent = '¡Revelar ya!';
+      updateCounter();
+      burstParticles(tier, false);
+      if (tier >= 2) buzz(tier >= 3 ? [30, 60, 30, 60, 30] : 30);
+      clearTimeout(timer);
+      timer = setTimeout(revealNow, ANTICIPATION[tier]);
+    }
+    function revealNow() {
+      if (!alive() || stageState !== 'anticipation') return;
+      clearTimeout(timer);
+      var r = results[order[idx]];
+      var card = JF.CARD_BY_ID[r.id];
+      var tier = tierOf(card);
+      stageState = 'shown';
+      var wrap = slot.querySelector('.pack-card-wrap');
+      if (wrap) {
+        wrap.classList.remove('anticipation');
+        wrap.classList.add('shown');
+        var innerCard = wrap.querySelector('.game-card');
+        if (innerCard && tier >= 2) innerCard.classList.add('foil');
+      }
+      if (tier >= 2) {
+        banner.textContent = card.edition === 'dorada' ? '¡LEYENDA DORADA!'
+          : '¡' + JF.RARITIES[card.rarity].name.toUpperCase() + '!';
+        banner.className = 'pack-banner tier-' + tier;
+      } else banner.classList.add('hidden');
+      sfx.cardReveal(tier);
+      buzz(BUZZ[tier]);
+      burstParticles(tier, true);
+      if (tier >= 3 && !calm) confetti(tier >= 5 ? 260 : tier >= 4 ? 220 : 150);
+      hint.textContent = card.name + ' · ' +
+        (card.edition === 'dorada' ? 'Leyenda Dorada' : JF.RARITIES[card.rarity].name) +
+        (r.isNew ? ' · ¡NUEVA en tu colección!' : ' · copia para mejorar');
+      nextBtn.textContent = idx >= results.length - 1 ? 'Ver resumen' : 'Siguiente carta';
+      updateCounter();
+    }
+    function showSummary() {
+      if (!alive() || stageState === 'summary') return;
+      clearTimeout(timer);
+      stageState = 'summary';
+      stage.classList.add('hidden');
+      skipBtn.classList.add('hidden');
+      nextBtn.classList.add('hidden');
+      counter.textContent = '¡Sobre abierto! ' + results.length +
+        (results.length === 1 ? ' carta' : ' cartas');
+      var pips = $('pack-pips');
+      if (pips) Array.prototype.forEach.call(pips.children, function (pip) { pip.className = 'done'; });
+      var bestFirst = order.slice().reverse();
+      var summary = $('reveal-summary');
+      summary.classList.remove('hidden');
+      summary.innerHTML =
+        '<div class="reveal-grid">' + bestFirst.map(function (oi) {
+          var r = results[oi], card = JF.CARD_BY_ID[r.id];
+          return '<button type="button" class="reveal-card flipped" data-summary-card="' + r.id +
+            '" aria-label="Ver ficha de ' + esc(card.name) + '">' +
+            '<span class="reveal-inner"><span class="reveal-face reveal-front">' +
+            cardHTML(card, { isNew: r.isNew, static: true }) + '</span></span></button>';
+        }).join('') + '</div>' +
+        (freshAch.length
+          ? '<p class="ach-unlocked">Logro: ' +
+            freshAch.map(function (a) { return esc(a.name) + ' (+' + a.reward + ' monedas)'; }).join(' · ') + '</p>'
+          : '') +
+        '<p class="muted">Las repetidas se convierten en copias para mejorar o vender por fragmentos. Las Leyendas Doradas no salen en sobres: álbum de conjuntos y evento semanal.' +
+        (state.pityEpic > 0 && JF.currentArena(state) >= 3
+          ? ' Épica garantizada en ' + (JF.PITY_EPIC - state.pityEpic) + ' sobres como máximo.'
+          : '') + '</p>' +
+        '<div class="btn-row" style="justify-content:center">' +
+        '<button class="btn btn-big" type="button" id="modal-close">¡A equipar!</button></div>';
+      hint.textContent = 'Toca una carta para ver su ficha.';
+      Array.prototype.forEach.call(summary.querySelectorAll('[data-summary-card]'), function (el) {
+        el.addEventListener('click', function () { dead = true; openCardDetail(el.dataset.summaryCard); });
+      });
+      var closeBtn = $('modal-close');
+      closeBtn.addEventListener('click', function () { dead = true; closeModal(); renderAll(); });
+      /* Resumen desde arriba: enfocar sin desplazar el modal a las
+         cartas peores del final de la parrilla. */
+      try { closeBtn.focus({ preventScroll: true }); } catch (e) { closeBtn.focus(); }
+      var box = $('modal-box'); if (box) box.scrollTop = 0;
+    }
+    function advance() {
+      if (!alive()) return;
+      if (stageState === 'chest') {
+        chest.classList.add('open');
+        stage.classList.add('opened');
+        sfx.chest(); buzz([25, 40, 70]);
+        hint.textContent = '¡Se abre! Sale la primera carta…';
+        nextBtn.textContent = '¡Revelar ya!';
+        setTimeout(function () { if (alive() && stageState === 'opening') nextCard(); }, calm ? 60 : 520);
+        stageState = 'opening';
+      } else if (stageState === 'opening') {
+        /* Tocar durante la apertura acelera: primera carta ya. */
+        nextCard();
+      } else if (stageState === 'anticipation') {
+        revealNow();
+      } else if (stageState === 'shown') {
+        if (idx >= results.length - 1) showSummary();
+        else nextCard();
       }
     }
-    Array.prototype.forEach.call(document.querySelectorAll('[data-reveal]'), function (el) {
-      el.addEventListener('click', function (e) {
-        /* Si ya está revelada, tocarla abre su ficha. */
-        if (el.classList.contains('flipped')) {
-          openCardDetail(results[Number(el.dataset.reveal)].id);
-        } else flip(el);
-        e.stopPropagation();
-      });
+    stage.addEventListener('click', advance);
+    stage.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advance(); }
     });
-    $('reveal-all').addEventListener('click', function () {
-      Array.prototype.forEach.call(document.querySelectorAll('[data-reveal]'), function (el, i) {
-        setTimeout(function () { flip(el); }, i * 160);
-      });
-    });
-    $('modal-close').addEventListener('click', function () { closeModal(); renderAll(); });
+    nextBtn.addEventListener('click', advance);
+    skipBtn.addEventListener('click', showSummary);
   }
 
   function renderLeague() {
@@ -2826,8 +2984,10 @@
       $('match-message').textContent = (isDecisiveThrow() ? '¡Último lanzamiento!' : '') +
         (match.target ? 'Objetivo: ' + String(match.target).replace('.', ',') + ' m' : '');
     } else if (phase === 'angle') {
-      /* v3.3: soltar la tecla que bloqueó no debe fijar la altura de
-         rebote y saltarse la sección 4 (pasaba con Espacio). */
+      /* v3.3/v5.6: soltar el dedo o la tecla que bloqueó no debe fijar
+         la altura de rebote. La guarda solo descarta ese soltar suelto
+         (sin arrastre empezado en esta fase); un arrastre nuevo, aunque
+         empiece enseguida, siempre cuenta y al soltar fija la altura. */
       match.phaseInputAt = Date.now() + 400;
       var win = JF.releaseWindow(match.wind);
       $('meter-title').textContent = 'Altura de suelta';
@@ -2933,6 +3093,13 @@
      teclado: Espacio toca/fija y las flechas apuntan. */
   function pressDown(e) {
     if (!match || match.animating || match.finished || (match.flow && match.flow !== 'playing')) return;
+    /* Un solo puntero manda (v5.6): el segundo dedo no roba el gesto
+       ni su soltar puede fijar la altura del primero. */
+    if (e && e.pointerId != null) {
+      if (match.activePointerId != null && match.activePointerId !== e.pointerId) return;
+      match.activePointerId = e.pointerId;
+    }
+    if (e && e.code === 'Space') match.spaceDownPhase = match.phase;
     if (e && e.preventDefault) e.preventDefault();
     var now = performance.now();
     var x = e && e.clientX != null ? e.clientX : 0;
@@ -2977,18 +3144,27 @@
       sfx.steps(); buzz(8);
       drawMatchScene(null, now / 1000);
     } else if (match.phase === 'angle') {
-      if (Date.now() < (match.phaseInputAt || 0)) return;
-      match.drag = { x: x, y: y, angle: match.angle, offset: match.aimOffset };
+      /* Sin guarda al bajar (v5.6): antes, empezar a arrastrar en los
+         400 ms tras el bloqueo se ignoraba y al soltar no pasaba nada.
+         El rebote que hay que evitar es el soltar sin arrastre nuevo. */
+      match.drag = { x: x, y: y, lastX: x, lastY: y, angle: match.angle,
+        offset: match.aimOffset, pointerId: e && e.pointerId != null ? e.pointerId : null,
+        startedAt: now };
     } else if (match.phase === 'stability') {
-      match.swipe = { x: x, y: y, t: now, points: [{ x: x, y: y, t: now }] };
+      match.swipe = { x: x, y: y, lastX: x, lastY: y, t: now,
+        pointerId: e && e.pointerId != null ? e.pointerId : null,
+        points: [{ x: x, y: y, t: now }] };
     }
   }
   function pressMove(e) {
     if (!match || match.animating || match.finished || (match.flow && match.flow !== 'playing')) return;
+    if (e && e.pointerId != null && match.activePointerId != null &&
+        match.activePointerId !== e.pointerId) return;
     var x = e && e.clientX != null ? e.clientX : 0;
     var y = e && e.clientY != null ? e.clientY : 0;
     if (match.phase === 'angle' && match.drag) {
       if (e && e.preventDefault) e.preventDefault();
+      match.drag.lastX = x; match.drag.lastY = y;
       var aim = JF.aimFromDrag(match.drag.angle, match.drag.offset, x - match.drag.x, y - match.drag.y);
       match.angle = aim.angle; match.aimOffset = aim.offset;
       var pct = (match.angle - 20) / 32 * 100;
@@ -2999,42 +3175,66 @@
       drawMatchScene(null, performance.now() / 1000);
     } else if (match.phase === 'stability' && match.swipe) {
       if (e && e.preventDefault) e.preventDefault();
+      match.swipe.lastX = x; match.swipe.lastY = y;
       match.swipe.points.push({ x: x, y: y, t: performance.now() });
     }
   }
+  /* Fijar la altura (v5.6): idempotente y sin condiciones de distancia.
+     Vale soltar tras arrastrar mucho, poco o nada (un toque fija la
+     altura que se ve), soltar fuera del botón/panel, que el sistema
+     cancele el puntero o perder la captura: nunca se queda pillado. */
+  function finalizeAngle(e) {
+    if (!match || match.phase !== 'angle' || match.finished) return false;
+    var drag = match.drag;
+    if (drag) {
+      var x = e && e.clientX != null ? e.clientX : drag.lastX;
+      var y = e && e.clientY != null ? e.clientY : drag.lastY;
+      var aim = JF.aimFromDrag(drag.angle, drag.offset, x - drag.x, y - drag.y);
+      match.angle = aim.angle; match.aimOffset = aim.offset;
+      match.drag = null;
+    }
+    match.activePointerId = null;
+    match.spaceDownPhase = null;
+    buzz(15);
+    setPhase('stability');
+    return true;
+  }
   function pressUp(e) {
     if (!match || match.animating || match.finished || (match.flow && match.flow !== 'playing')) return;
+    if (e && e.pointerId != null && match.activePointerId != null &&
+        match.activePointerId !== e.pointerId) return;
     if (e && e.preventDefault) e.preventDefault();
     var now = performance.now();
     var x = e && e.clientX != null ? e.clientX : 0;
     var y = e && e.clientY != null ? e.clientY : 0;
     if (match.phase === 'power') {
       /* Cada toque cuenta al bajar; soltar no hace nada en la carrera. */
+      match.activePointerId = null;
+      if (e && e.code === 'Space') match.spaceDownPhase = null;
       return;
     } else if (match.phase === 'angle') {
-      if (Date.now() < (match.phaseInputAt || 0)) return;
-      /* Solo fija quien empezó el arrastre en esta fase (o el teclado):
-         levantar el dedo del último toque de la carrera no salta el
-         apuntado. */
-      if (!match.drag && !(e && e.code === 'Space')) return;
-      if (match.drag && !(e && e.code === 'Space') &&
-          Math.hypot(x - match.drag.x, y - match.drag.y) < 24) {
-        /* Un toque suelto apuntando no fija: hay que arrastrar. */
-        match.drag = null;
+      /* Solo fija quien empezó el gesto en esta fase: levantar el dedo
+         o la tecla del bloqueo (sin arrastre nuevo) no salta el apuntado,
+         pero cualquier arrastre o toque nuevo fija al soltar, sea
+         corto, largo, rápido o fuera de la escena. */
+      var fromKeyboard = e && e.code === 'Space' && match.spaceDownPhase === 'angle';
+      if (!match.drag && !fromKeyboard) {
+        match.activePointerId = null;
+        if (e && e.code === 'Space') match.spaceDownPhase = null;
         return;
       }
-      if (match.drag) {
-        var aim = JF.aimFromDrag(match.drag.angle, match.drag.offset, x - match.drag.x, y - match.drag.y);
-        match.angle = aim.angle; match.aimOffset = aim.offset;
-        match.drag = null;
-      }
-      buzz(15);
-      setPhase('stability');
+      finalizeAngle(e);
     } else if (match.phase === 'stability') {
-      if (e && e.code === 'Space' && Date.now() < (match.phaseInputAt || 0)) return;
       var sw = match.swipe;
+      var spaceHere = e && e.code === 'Space' && match.spaceDownPhase === 'stability';
+      if (!sw && !spaceHere) {
+        match.activePointerId = null;
+        if (e && e.code === 'Space') match.spaceDownPhase = null;
+        return;
+      }
       match.swipe = null;
-      if (!sw && !(e && e.code === 'Space')) return;
+      match.activePointerId = null;
+      match.spaceDownPhase = null;
       if (sw && !(e && e.code === 'Space') && (e.clientY != null)) {
         var dy = sw.y - y, dx = x - sw.x;
         var dt = Math.max(30, now - sw.t);
@@ -5321,7 +5521,7 @@
       '<li><b>Cartas por estadio:</b> como las arenas de Clash Royale, cada carta se desbloquea en un estadio y los sobres solo dan cartas de tu estadio o anteriores. La barrita de cada carta enseña las copias que te faltan para mejorarla.</li>' +
       '<li><b>Equipo:</b> una carta por parte (punta, asta, encordado, cola, botas, guante y zapatillas). Las botas bloquean al final de la carrera; las zapatillas mandan en la aproximación. Las copias repetidas suben el nivel hasta 10 o se venden por fragmentos para fabricar la carta que te falta.</li>' +
       '<li><b>Partido:</b> gana el mejor de 3 tiros. La marca roja del campo es la que tienes que batir y la verde, tu mejor tiro. Al acabar verás el resultado con la tabla de tiros y tus recompensas: desde ahí puedes <b>jugar otra partida</b>, ver la repetición o <b>volver a Inicio</b>. Abandonar solo sirve para salir a mitad de partido. Modos Diana, Viento extremo y Final a un tiro pagan más; cada día hay reto diario, misiones, sobre gratis y premio por racha de entrada.</li>' +
-      '<li><b>Sobres y logros:</b> todo se gana jugando, sin dinero real. La piedad garantiza épica tras 18 sobres sin ella, y los logros de Perfil pagan monedas una vez.</li>' +
+      '<li><b>Sobres y logros:</b> el cofre se abre y las cartas salen de una en una, de menor a mayor rareza, con más animación cuanto mejor es la carta; toca para revelar la siguiente o salta al resumen. Todo se gana jugando, sin dinero real. La piedad garantiza épica tras 18 sobres sin ella, y los logros de Perfil pagan monedas una vez.</li>' +
       '<li><b>Conjuntos y evento:</b> 112 cartas en 6 conjuntos; equipar 2+ piezas del mismo da sinergia (hasta +10 %). Completa conjuntos en el álbum o gana 3 partidos del evento semanal para conseguir las Leyendas Doradas, que no salen en sobres.</li>' +
       '<li><b>Estadios y pase:</b> hay 7 estadios que se desbloquean por liga o récord, cada uno con su viento y premio. El pase de temporada cambia cada mes: 30 niveles por jugar, premium solo con monedas del juego.</li>' +
       '</ol>' +
@@ -5416,36 +5616,61 @@
   });
   $('result-replay').addEventListener('click', replayFromResult);
   var throwBtn = $('throw-btn');
-  throwBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  throwBtn.addEventListener('pointerdown', function (e) {
-    try { throwBtn.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+  var matchEl = $('match');
+  matchEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  /* Gesto en todo el partido (v5.6): escena, panel de sección, medidor
+     y botón grande son la misma superficie. Antes solo escuchaban el
+     canvas y el botón: empezar el arrastre de altura sobre el panel o
+     soltar fuera de ellos se perdía y la fase 4 no avanzaba. Abandonar,
+     pantalla completa y las hojas de resultado quedan fuera. */
+  function isMatchControl(e) {
+    return !!(e.target && e.target.closest &&
+      e.target.closest('#quit-match, #fs-btn, .match-sheet'));
+  }
+  matchEl.addEventListener('pointerdown', function (e) {
+    if (isMatchControl(e)) return;
+    try { matchEl.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
     pressDown(e);
   });
-  throwBtn.addEventListener('pointerup', pressUp);
-  function pressCancel() {
+  matchEl.addEventListener('pointermove', function (e) {
+    if (!isMatchControl(e)) pressMove(e);
+  });
+  matchEl.addEventListener('pointerup', function (e) {
+    if (!isMatchControl(e)) pressUp(e);
+  });
+  function pressCancel(e) {
     if (!match || match.finished || match.animating) return;
-    /* Cancelación del toque (llamada, gesto del sistema, dedo que sale):
-       la carrera sigue con su reloj, al apuntar se conserva el ángulo y
-       en la suelta el botón queda vivo. Nunca se pierde el turno. */
+    if (e && e.pointerId != null && match.activePointerId != null &&
+        match.activePointerId !== e.pointerId) return;
+    /* Cancelación del toque (llamada, gesto del sistema, dedo que sale,
+       captura perdida): si estabas en la altura, se fija la que se ve y
+       se avanza a la suelta, como si hubieras soltado. En la carrera el
+       reloj sigue y en la suelta el botón queda vivo para reintentar. */
+    if (match.phase === 'angle' && match.drag) { finalizeAngle(e); return; }
     match.drag = null; match.swipe = null;
+    match.activePointerId = null; match.spaceDownPhase = null;
     if (match.phase === 'power' || match.phase === 'angle' || match.phase === 'stability') {
       $('throw-btn').disabled = false;
       startNeedle();
     }
   }
-  throwBtn.addEventListener('pointercancel', pressCancel);
-  throwBtn.addEventListener('pointermove', pressMove);
-  /* La escena 3D también es superficie de gesto: tocar para correr,
-     arrastrar para apuntar y deslizar para soltar. */
-  var matchCanvas = $('match-canvas');
-  matchCanvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  matchCanvas.addEventListener('pointerdown', function (e) {
-    try { matchCanvas.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
-    pressDown(e);
+  matchEl.addEventListener('pointercancel', pressCancel);
+  matchEl.addEventListener('lostpointercapture', pressCancel);
+  /* Respaldo fuera del partido (v5.6): si la captura falla y sueltas
+     fuera de la escena, el soltar llega por window y fija igual. */
+  function outsideMatch(e) {
+    /* e.target puede ser window (soltar fuera): contains(window) lanza. */
+    return !(e.target instanceof Node && matchEl.contains(e.target));
+  }
+  window.addEventListener('pointermove', function (e) {
+    if (match && (match.drag || match.swipe) && outsideMatch(e)) pressMove(e);
   });
-  matchCanvas.addEventListener('pointermove', pressMove);
-  matchCanvas.addEventListener('pointerup', pressUp);
-  matchCanvas.addEventListener('pointercancel', pressCancel);
+  window.addEventListener('pointerup', function (e) {
+    if (match && match.activePointerId != null && outsideMatch(e)) pressUp(e);
+  });
+  window.addEventListener('pointercancel', function (e) {
+    if (match && match.activePointerId != null && outsideMatch(e)) pressCancel(e);
+  });
   $('fs-btn').addEventListener('click', function () {
     if (document.fullscreenElement) exitMatchFullscreen();
     else enterMatchFullscreen();

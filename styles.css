@@ -1668,3 +1668,130 @@ body.large-text .diary-row{font-size:1.05rem}
   #match.finished.replaying .match-message{display:flex!important;bottom:14px;font-size:.9rem;padding:8px 14px}
 }
 body.large-text #match.finished.replaying .match-message{font-size:1.12rem}
+
+/* v5.6: sobres carta a carta estilo cofre. La animación crece con la
+   rareza: común pop rápido, rara brillo, épica rayos, legendaria
+   explosión dorada y mítica/dorada la más espectacular. */
+.pack-opening{text-align:center}
+.reveal-counter{font-family:var(--font-cond);font-size:1.15rem;font-weight:900;
+  letter-spacing:.05em;color:#ffe9a8;text-shadow:0 2px 0 var(--ink);margin:.1rem 0 .35rem}
+.pack-pips{display:flex;gap:6px;justify-content:center;margin:0 0 6px}
+.pack-pips span{width:26px;height:9px;border-radius:999px;background:rgba(8,14,48,.75);
+  border:2px solid rgba(255,255,255,.35);transition:background .25s ease,transform .25s ease}
+.pack-pips span.current{background:#fff;transform:scaleY(1.35)}
+.pack-pips span.done{background:linear-gradient(180deg,#ffe066,#ffb703)}
+.pack-stage-btn{position:relative;height:min(452px,58vh);min-height:340px;margin:4px auto 2px;
+  border-radius:24px;cursor:pointer;overflow:hidden;outline-offset:3px;
+  background:radial-gradient(ellipse 70% 52% at 50% 68%,rgba(255,210,74,.34),transparent 70%),
+    radial-gradient(ellipse 90% 70% at 50% 20%,rgba(74,168,255,.30),transparent 75%),
+    linear-gradient(180deg,rgba(10,18,64,.55),rgba(6,10,38,.85));
+  border:3px solid rgba(255,255,255,.18);touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.pack-stage-btn:focus-visible{outline:3px solid #ffd24a}
+.chest{position:absolute;left:50%;bottom:34px;width:196px;height:158px;
+  transform:translateX(-50%);transition:transform .45s ease,opacity .45s ease;z-index:1}
+.chest-body{position:absolute;left:0;right:0;bottom:0;height:104px;display:flex;
+  align-items:center;justify-content:center;color:#fff;border:5px solid var(--ink);
+  border-radius:18px 18px 24px 24px;
+  background:linear-gradient(180deg,var(--pc),#6b3d12 130%);
+  box-shadow:0 12px 0 rgba(4,8,30,.85),inset 0 3px 0 rgba(255,255,255,.45)}
+.chest-body .ic{width:62px;height:62px;filter:drop-shadow(0 4px 0 rgba(6,10,38,.7))}
+.chest-lid{position:absolute;left:-6px;right:-6px;bottom:96px;height:58px;border:5px solid var(--ink);
+  border-radius:90px 90px 14px 14px;transform-origin:8% 100%;
+  background:linear-gradient(180deg,#ffe9a8,var(--pc) 55%,#7a4a16);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.65);transition:transform .55s cubic-bezier(.2,1.6,.4,1)}
+.chest-lock{position:absolute;left:50%;bottom:78px;width:38px;height:44px;z-index:2;
+  transform:translateX(-50%);border:4px solid var(--ink);border-radius:10px;
+  background:linear-gradient(180deg,#ffe066,#ffb703);box-shadow:0 4px 0 rgba(6,10,38,.8);
+  transition:transform .4s ease,opacity .4s ease}
+.chest-glow{position:absolute;left:50%;bottom:86px;width:230px;height:120px;z-index:-1;
+  transform:translateX(-50%) scale(.4);border-radius:50%;opacity:0;
+  background:radial-gradient(ellipse,rgba(255,240,170,.95),rgba(255,210,74,.45) 45%,transparent 72%);
+  transition:opacity .4s ease,transform .55s ease}
+.chest.open .chest-lid{transform:rotate(-108deg) translate(-12px,-8px)}
+.chest.open .chest-lock{transform:translate(-50%,26px) rotate(24deg);opacity:0}
+.chest.open .chest-glow{opacity:1;transform:translateX(-50%) scale(1.25)}
+.pack-stage-btn.opened .chest{transform:translateX(-50%) translateY(38px) scale(.82);opacity:.92}
+.pack-card-slot{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:3;
+  pointer-events:none;padding-bottom:30px}
+.pack-card-wrap{position:relative;width:min(214px,62vw);perspective:900px;
+  filter:drop-shadow(0 0 18px var(--glow,rgba(255,210,74,.4)))}
+.pack-card-inner{position:relative;display:block;transform-style:preserve-3d;
+  transition:transform .55s cubic-bezier(.25,1.35,.45,1)}
+.pack-card-wrap .reveal-back{position:absolute;inset:0;min-height:0;
+  border-color:var(--rc,#ffd24a);box-shadow:0 8px 0 rgba(6,10,38,.9),0 0 26px var(--glow)}
+.pack-card-wrap .reveal-front{display:block}
+.pack-card-wrap .game-card{width:100%;min-height:272px}
+.pack-card-wrap.anticipation{animation:packCardOut .55s cubic-bezier(.2,1.5,.4,1) both}
+.pack-card-wrap.anticipation.tier-2{animation:packCardOut .55s cubic-bezier(.2,1.5,.4,1) both,packShakeHard .16s ease-in-out .55s infinite}
+.pack-card-wrap.anticipation.tier-3,
+.pack-card-wrap.anticipation.tier-4,
+.pack-card-wrap.anticipation.tier-5{animation:packCardOut .6s cubic-bezier(.2,1.5,.4,1) both,packShakeHard .11s ease-in-out .6s infinite}
+@keyframes packCardOut{0%{transform:translateY(150px) scale(.45) rotate(-7deg);opacity:0}
+  60%{opacity:1}100%{transform:translateY(0) scale(1) rotate(0);opacity:1}}
+@keyframes packShakeHard{0%,100%{translate:0 0}25%{translate:-4px 1px}75%{translate:4px -1px}}
+.pack-card-wrap.shown .pack-card-inner{transform:rotateY(180deg)}
+.pack-card-wrap.shown{animation:packCardPop .5s cubic-bezier(.2,1.8,.4,1) both}
+.pack-card-wrap.shown.tier-3{animation:packCardPopBig .7s cubic-bezier(.2,1.8,.4,1) both}
+.pack-card-wrap.shown.tier-4,
+.pack-card-wrap.shown.tier-5{animation:packCardPopBig .85s cubic-bezier(.2,1.9,.4,1) both}
+@keyframes packCardPop{0%{transform:scale(.92)}55%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes packCardPopBig{0%{transform:scale(.8) rotate(-3deg)}45%{transform:scale(1.18) rotate(2deg)}
+  70%{transform:scale(.97)}100%{transform:scale(1) rotate(0)}}
+.pack-rays{position:absolute;inset:-72px;z-index:-1;border-radius:50%;opacity:0;pointer-events:none;
+  background:repeating-conic-gradient(from 0deg,var(--glow) 0 7deg,transparent 7deg 16deg);
+  -webkit-mask-image:radial-gradient(circle,#000 0 34%,transparent 68%);
+  mask-image:radial-gradient(circle,#000 0 34%,transparent 68%)}
+.pack-card-wrap.tier-2 .pack-rays{opacity:.55;animation:packRaysSpin 9s linear infinite}
+.pack-card-wrap.tier-3 .pack-rays{opacity:.85;animation:packRaysSpin 6s linear infinite}
+.pack-card-wrap.tier-4 .pack-rays,
+.pack-card-wrap.tier-5 .pack-rays{opacity:1;animation:packRaysSpin 3.6s linear infinite}
+@keyframes packRaysSpin{to{transform:rotate(360deg)}}
+.pack-card-wrap.tier-4.shown .game-card,
+.pack-card-wrap.tier-5.shown .game-card{animation:packRainbow 1.6s linear infinite}
+@keyframes packRainbow{0%{box-shadow:0 8px 0 rgba(6,10,38,.9),0 0 34px rgba(255,77,109,.9)}
+  33%{box-shadow:0 8px 0 rgba(6,10,38,.9),0 0 38px rgba(255,210,74,.95)}
+  66%{box-shadow:0 8px 0 rgba(6,10,38,.9),0 0 38px rgba(74,168,255,.95)}
+  100%{box-shadow:0 8px 0 rgba(6,10,38,.9),0 0 34px rgba(255,77,109,.9)}}
+.pack-burst{position:absolute;left:50%;top:44%;z-index:4;pointer-events:none}
+.pack-burst span{position:absolute;left:-5px;top:-5px;width:10px;height:14px;border-radius:3px;opacity:0}
+.pack-burst.go span{animation:packParticle .95s cubic-bezier(.15,.8,.35,1) var(--delay,0s) both}
+@keyframes packParticle{0%{transform:translate(0,0) rotate(0) scale(1);opacity:1}
+  100%{transform:translate(var(--tx),var(--ty)) rotate(var(--rot)) scale(.35);opacity:0}}
+.pack-banner{position:absolute;left:50%;top:16px;z-index:5;transform:translateX(-50%) rotate(-3deg);
+  font-family:var(--font-cond);font-size:clamp(1.7rem,7vw,2.6rem);font-weight:900;letter-spacing:.04em;
+  color:#fff;text-shadow:0 4px 0 var(--ink),0 0 26px rgba(255,210,74,.85);white-space:nowrap;
+  animation:packBanner .55s cubic-bezier(.2,1.9,.4,1) both;pointer-events:none}
+.pack-banner.tier-2{color:#e3c2ff}.pack-banner.tier-3{color:#ffd24a}
+.pack-banner.tier-4{color:#ff8fab}.pack-banner.tier-5{color:#ffe066}
+@keyframes packBanner{0%{transform:translateX(-50%) scale(.3) rotate(-12deg);opacity:0}
+  65%{transform:translateX(-50%) scale(1.22) rotate(2deg);opacity:1}
+  100%{transform:translateX(-50%) scale(1) rotate(-3deg);opacity:1}}
+.reveal-hint{min-height:1.5em;font-weight:800;color:#fff}
+.pack-opening .btn-row{gap:10px;flex-wrap:wrap}
+.pack-opening.calm .pack-card-wrap,
+.pack-opening.calm .pack-rays,
+.pack-opening.calm .pack-banner,
+.pack-opening.calm .pack-burst span{animation:none!important}
+.pack-opening.calm .pack-card-inner{transition:none}
+.pack-opening.calm .chest-lid,.pack-opening.calm .chest{transition:none}
+@media(max-height:560px){
+  .pack-stage-btn{height:min(330px,62vh);min-height:270px}
+  .pack-card-wrap{width:min(196px,44vw)}
+  .pack-card-wrap .game-card{min-height:238px}
+  .chest{transform:translateX(-50%) scale(.78);bottom:8px}
+  .pack-stage-btn.opened .chest{transform:translateX(-50%) translateY(30px) scale(.64)}
+  .pack-card-slot{padding-bottom:34px}
+}
+@media(prefers-reduced-motion:reduce){
+  .pack-card-wrap,.pack-rays,.pack-banner,.pack-burst span{animation:none!important}
+  .pack-card-inner,.chest-lid,.chest{transition:none}
+}
+@media(max-width:560px){
+  .pack-stage-btn{height:min(408px,54vh);min-height:320px}
+  .pack-card-wrap{width:min(202px,60vw)}
+  .pack-card-wrap .game-card{min-height:258px}
+  .chest{transform:translateX(-50%) scale(.86);bottom:16px}
+  .pack-stage-btn.opened .chest{transform:translateX(-50%) translateY(34px) scale(.7)}
+  .reveal-counter{font-size:1.02rem}
+}

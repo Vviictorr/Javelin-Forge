@@ -66,7 +66,12 @@ de temporada de cada mes.
    nocturno y míticas solo en el olímpico). Al subir de estadio se
    celebra con las cartas nuevas que ya pueden salirte.
 4. **Gana y mejora**: las victorias dan monedas y trofeos. Con las monedas
-   abres sobres (Bronce, Plata, Oro y Olímpico) con **112 cartas** de cinco
+   abres sobres (Bronce, Plata, Oro y Olímpico): el cofre se abre y
+   las cartas salen **de una en una**, de menor a mayor rareza, con
+   animación, sonido y vibración crecientes según la rareza (la
+   mítica, la más espectacular), contador de las que quedan y resumen
+   final; se puede acelerar tocando o saltar al resumen sin perder
+   cartas. Son **112 cartas** de cinco
    rarezas en 6 conjuntos. Equipar piezas del mismo conjunto da sinergia
    (+2 % a +10 %); completar un conjunto en el álbum paga monedas y una
    **Leyenda Dorada** (7 en total, una por parte, no salen en sobres).

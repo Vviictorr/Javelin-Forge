@@ -1628,3 +1628,40 @@ antiguas siguen importando.
 
 Marca «Javelin Forge v5.5 · 12 dic 2026» y caché `javelin-forge-v5-5`.
 Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v5.6 · Fase 4 sin fallos y sobres carta a carta
+
+Sobre la v5.5 fusionada en `main`, sin tocar equilibrio, curva larga,
+economía, probabilidades ni viento corregido (en contra bajita y
+plana; a favor, más altura). Sin campos nuevos en el guardado y las
+copias antiguas siguen importando.
+
+- **Arreglo de la fase 4 (altura)**: Víctor reportó que a veces
+  soltaba y no funcionaba. Causas: un arrastre corto (menos de 24 px)
+  se descartaba como «toque suelto», empezar a arrastrar dentro de la
+  guarda de 400 ms tras el bloqueo se ignoraba por completo, el gesto
+  solo escuchaba en el canvas y el botón (empezar sobre el panel de
+  sección o soltar fuera se perdía) y cancelar el puntero borraba el
+  arrastre. Ahora el gesto vale en todo el partido (escena, panel,
+  medidor y botón), un solo puntero manda, cualquier soltar fija la
+  altura que se ve —arrastre largo, corto o toque—, soltar fuera
+  llega por captura de puntero y respaldo en `window`, y la
+  cancelación del sistema o perder la captura fijan igual que soltar.
+  El rebote del dedo/tecla del bloqueo sigue sin saltarse la fase:
+  solo fija quien empezó el gesto en la fase 4 (también con Espacio).
+- **Sobres como Clash Royale** (espíritu, sin copiar assets): cofre
+  que se abre con luz, cartas saliendo de una en una de menor a mayor
+  rareza para que la mejor sea la última, contador «Carta X de N ·
+  quedan Y», pips de progreso, tocar para revelar/acelerar y botón
+  para saltar al resumen. Animación por rareza: común pop rápido,
+  rara brillo, épica rayos morados y temblor, legendaria pausa
+  dramática con explosión dorada y confeti, mítica/Leyenda Dorada
+  rayos rápidos, arcoíris y la mayor explosión; sonido y vibración
+  crecen con la rareza y el modo tranquilo lo deja casi instantáneo.
+  Resumen final con todo lo conseguido (mejor primero), logros y
+  piedad. Las cartas se aplican y guardan antes de animar: saltar o
+  cerrar nunca pierde cartas.
+
+Marca «Javelin Forge v5.6 · 12 dic 2026» y caché `javelin-forge-v5-6`.
+Rama local `mejora-v5.6`, sin subir ni fusionar: decide Víctor.

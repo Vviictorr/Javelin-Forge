@@ -2292,3 +2292,135 @@ Guardado, curva larga y viento corregido intactos. Límite honesto:
 sigue siendo pseudo-3D estilizado de baja poligonización con cara
 sencilla y manos puño sin dedos; no es un modelo de FIFA/Fortnite,
 pero ya se lee como un lanzador en todos los fotogramas.
+
+
+## v7.6 · Guardar el progreso de la gente (12 dic 2026)
+
+Víctor: «Nos olvidamos de lo más importante, habrá que guardar el
+progreso de la gente de alguna manera no?». Tenía razón: el progreso
+vivía solo en `localStorage` del dispositivo con una copia JSON
+manual escondida al final de Perfil. Rama local `mejora-v7.6`, sin
+push ni fusionar. Guardado compatible, curva larga y viento
+corregido intactos, sin dinero real.
+
+### Cómo se guarda ahora (sin cuentas ni claves)
+
+- **La clave principal no cambia** (`javelinforge2`): actualizar el
+  juego nunca borra el progreso. Cada guardado va en un sobre con
+  fecha y huella (checksum) del contenido (`makeSaveEnvelope` /
+  `parseSavedGame` en `core.js`); los guardados antiguos sin sobre
+  siguen valiendo, se migran solos al primer guardado y antes su
+  texto tal cual queda en la copia interna diaria.
+- **Escritura verificada**: primero clave temporal, se lee y se
+  comprueba, luego la principal y se vuelve a comprobar. Si algo
+  falla a mitad, la principal anterior sigue intacta. Si el
+  navegador va justo de espacio se suelta lo prescindible (temporal
+  y navegación) y se reintenta; nunca se borran las copias internas
+  para hacer sitio. Si aun así guardar falla, aviso claro en
+  pantalla y estado en rojo en Perfil, no silencio.
+- **Tres copias internas rotativas** (`javelinforge2_backup_recent`,
+  `_hourly`, `_daily`): la reciente se refresca si tiene más de un
+  minuto, la horaria si pasa de una hora y la diaria si pasa de un
+  día, para que un mal guardado de hoy no pise la copia de ayer. Al
+  arrancar, si la principal está corrupta (JSON roto o huella que no
+  cuadra) se recupera la copia interna válida más nueva
+  (`chooseSavedGame`) y se avisa: «hemos recuperado tu progreso de
+  la copia interna». Antes de importar una copia, el progreso
+  actual queda en la copia interna reciente; reiniciar a propósito
+  sí borra las copias internas, para que no resuciten lo borrado.
+- **Guardado automático frecuente**: al jugar (como antes), cada
+  30 segundos con la app visible y al ocultar/cerrar
+  (`visibilitychange`, `pagehide`, `beforeunload`). Se pide además
+  almacenamiento persistente al navegador
+  (`navigator.storage.persist()`) para que no borre los datos por
+  falta de espacio; si dice que no, todo funciona igual.
+- **Arreglo cazado al probar**: `sanitizeState` usaba
+  `DIVISIONS[i].trophies` (el premio por victoria, 10–34) como
+  umbral de liga, así que al recargar con 34+ trofeos subía a
+  Olimpo y a 3.700 trofeos. Ahora usa los umbrales de verdad
+  (`DIVISION_TROPHIES` vía `divisionForTrophies`): 500 trofeos =
+  Liga de Plata, como manda la curva. Ojo: a quien ya le hubiera
+  pasado en la v7.5 no se le puede deshacer desde el código.
+
+### Copia en un archivo, fácil de verdad
+
+- Tarjeta nueva arriba en Perfil: **«Tu progreso y copia de
+  seguridad»**, con explicación en lenguaje llano de dónde se guarda
+  hoy, que aún no hay cuenta ni nube, cuándo se guardó por última
+  vez, cuándo fue la última copia en archivo y los pasos para
+  cambiar de móvil (guardar archivo → en el nuevo, restaurar).
+- Botones grandes: «Guardar copia en un archivo» (en el móvil usa
+  compartir si se puede —Drive, correo, WhatsApp contigo mismo— y
+  si no descarga `javelin-forge-copia-AAAA-MM-DD.json`) y «Restaurar
+  copia desde un archivo». Restaurar enseña un resumen de lo que
+  tienes ahora y de lo que hay en el archivo (trofeos, liga,
+  partidos, cartas, récord), avisa si la copia tiene menos progreso
+  y pide confirmación: nunca pisa sin confirmar.
+- Recordatorio amable: solo con progreso que duela perder y como
+  mucho una vez cada dos semanas si nunca exportó, o si la última
+  copia en archivo tiene más de un mes (`shouldRemindBackup`).
+- La copia exportada lleva fecha y huella; las copias antiguas
+  (v7.5 y anteriores, con o sin sobre) siguen importando.
+
+### Guardado en la nube: preparado, desactivado y seguro
+
+Diseño elegido, como las demás apps de Víctor: **cuenta con Google
+(Firebase Auth) + Firestore**, un documento por jugador en la
+colección `javelin_forge_users` (documento = uid, campo `data` con
+el mismo estado de siempre y `updatedAt`). En el código ya están
+`cloudSaveStatus(config)` y `mergeCloudStates(local, nube)` en
+`core.js` (gana el guardado con más progreso y, a igualdad, el más
+nuevo; nunca se baja a nadie) y el hueco `JF_CLOUD_CONFIG = null`
+en `game.js`. **Sin configuración no se carga ningún SDK, no se
+pide cuenta y el juego funciona igual en local**; no se ha inventado
+ninguna clave ni se han usado las de sus otras apps.
+
+Pasos exactos para Víctor cuando quiera activarlo (unos 10 minutos):
+
+1. Entra en https://console.firebase.google.com con tu cuenta de
+   Google y pulsa «Crear un proyecto». Nombre sugerido:
+   `javelin-forge`. Google Analytics se puede desactivar.
+2. En el menú, **Authentication** → «Comenzar» → pestaña «Sign-in
+   method» → **Google** → activar, elige tu correo de asistencia y
+   guarda.
+3. En **Authentication → Settings → Authorized domains**, añade
+   `vviictorr.github.io` (y deja `localhost` para pruebas).
+4. En el menú, **Firestore Database** → «Crear base de datos» →
+   modo de producción → ubicación europea (p. ej. `eur3` o
+   `europe-west`). En la pestaña **Reglas**, pega esto y publica:
+
+   ```
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /javelin_forge_users/{uid} {
+         allow read, write: if request.auth != null && request.auth.uid == uid;
+       }
+     }
+   }
+   ```
+
+   Así cada jugador solo puede leer y escribir su propio progreso.
+5. En ⚙ **Configuración del proyecto** → «Tus apps» → icono web
+   `</>` → registra la app (apodo `Javelin Forge`, sin Hosting) y
+   copia el objeto `firebaseConfig` que te enseña. Pégaselo a
+   Faustino tal cual. No es una contraseña: es el identificador del
+   proyecto; la seguridad la dan las reglas y los dominios
+   autorizados. Aun así, no uses el de otra app tuya: proyecto
+   nuevo para el juego.
+6. Dile a Faustino «ya tengo la configuración» y pégasela.
+
+Qué haría Faustino después, sin que Víctor toque código: poner la
+configuración en `JF_CLOUD_CONFIG`, cargar el SDK de Firebase solo
+si hay configuración y hay conexión (el juego sigue funcionando sin
+conexión y desde el ZIP), botón «Guardar en la nube con Google» en
+Perfil, al entrar descargar el documento y fusionarlo con
+`mergeCloudStates` dejando el perdedor en la copia interna, subir
+el progreso al guardar (con espera para no machacar la red), cola
+sin conexión, cerrar sesión y borrar cuenta/datos, aviso de
+privacidad en lenguaje llano, y prueba en dos dispositivos antes de
+fusionar. Hasta entonces, la copia en un archivo es el seguro para
+cambiar de móvil.
+
+Marca «Javelin Forge v7.6 · 12 dic 2026», caché
+`javelin-forge-v7-6`, copia v7.6 con copias antiguas importables.

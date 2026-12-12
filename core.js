@@ -351,6 +351,16 @@
 
   /* ---------------- Estado del jugador ---------------- */
   var SAVE_KEY = 'javelinforge2';
+  /* v7.6: copias internas rotativas. La clave principal NO cambia
+     (javelinforge2) para que actualizar nunca pierda el progreso;
+     las copias viven al lado y solo se usan si la principal falla. */
+  var SAVE_BACKUP_KEYS = [
+    'javelinforge2_backup_recent',
+    'javelinforge2_backup_hourly',
+    'javelinforge2_backup_daily'
+  ];
+  var SAVE_TMP_KEY = 'javelinforge2_tmp';
+  var SAVE_META_KEY = 'javelinforge2_save_meta';
   function defaultState() {
     var owned = {}, equipped = {};
     SLOTS.forEach(function (slot) {
@@ -389,7 +399,10 @@
       titles: {}, equippedTitle: '', cosmetics: {},
       pass: null, bestPassLevel: 0, passSummary: null,
       /* v2.7 (opcional): tutorial del gesto 3D a pantalla completa */
-      tutorial3dDone: false
+      tutorial3dDone: false,
+      /* v7.6 (opcional): cuándo se exportó la última copia a un archivo
+         y hasta cuándo no recordar otra. Viaja en la copia exportada. */
+      saveInfo: { lastExportAt: 0, reminderSnoozeUntil: 0 }
     };
   }
   function sanitizeState(raw) {
@@ -401,9 +414,10 @@
     /* División coherente con trofeos siempre (v6.2): una copia sin
        division pero con trofeos no deja la liga en Barro con
        «te faltan -3610». Nunca baja a nadie: manda el mayor. */
-    for (var di = DIVISIONS.length - 1; di > s.division; di--) {
-      if (s.trophies >= DIVISIONS[di].trophies) { s.division = di; break; }
-    }
+    /* Ojo (v7.6): DIVISIONS[i].trophies es el premio por victoria, no
+       el umbral de liga; usarlo aquí subía a Olimpo a quien tuviera
+       34 trofeos al recargar. Los umbrales son DIVISION_TROPHIES. */
+    s.division = Math.max(s.division, divisionForTrophies(s.trophies));
     if (raw.owned && typeof raw.owned === 'object') {
       Object.keys(raw.owned).forEach(function (id) {
         if (!CARD_BY_ID[id]) return;
@@ -578,6 +592,12 @@
     }
     if (isFinite(raw.bestPassLevel)) {
       s.bestPassLevel = Math.max(0, Math.min(PASS_LEVELS, Math.floor(raw.bestPassLevel)));
+    }
+    if (raw.saveInfo && typeof raw.saveInfo === 'object') {
+      s.saveInfo = {
+        lastExportAt: isFinite(raw.saveInfo.lastExportAt) ? Math.max(0, Number(raw.saveInfo.lastExportAt)) : 0,
+        reminderSnoozeUntil: isFinite(raw.saveInfo.reminderSnoozeUntil) ? Math.max(0, Number(raw.saveInfo.reminderSnoozeUntil)) : 0
+      };
     }
     s.pass = sanitizePass(raw.pass);
     if (raw.passSummary && typeof raw.passSummary === 'object' &&
@@ -5217,18 +5237,186 @@
         : 'Estás en la cima: a por el prestigio.' };
   }
 
-  /* ---------------- Copia de seguridad ---------------- */
-  function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '7.5', exportedAt: new Date().toISOString(), data: state }, null, 2);
+  /* ---------------- Guardado y copia de seguridad (v7.6) ----------------
+     El progreso vive hoy SOLO en este dispositivo. Para que no se
+     pierda por un guardado corrupto:
+     - la clave principal sigue siendo javelinforge2 (no cambia);
+     - cada guardado lleva fecha y huella (checksum) de su contenido;
+     - hay tres copias internas rotativas (reciente / de hace una hora /
+       de hace un día) y al arrancar, si la principal no se puede leer
+       o su huella no cuadra, se recupera la copia interna más nueva;
+     - los guardados antiguos (sin sobre ni huella) siguen valiendo y
+       se migran solos al primer guardado, conservando antes el texto
+       antiguo en una copia interna;
+     - la copia a un archivo (exportar/importar) es la forma de llevar
+       el progreso a otro móvil hasta que exista guardado en la nube. */
+  function saveChecksum(text) {
+    var h1 = 0x811c9dc5, h2 = 0x01000193, str = String(text == null ? '' : text);
+    for (var i = 0; i < str.length; i++) {
+      h1 ^= str.charCodeAt(i); h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 = (Math.imul(h2 ^ str.charCodeAt(i), 31) + i) >>> 0;
+    }
+    return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8);
+  }
+  function makeSaveEnvelope(state, now) {
+    var data = sanitizeState(state);
+    var body = JSON.stringify(data);
+    return JSON.stringify({
+      app: 'javelin-forge', kind: 'autosave', version: '7.6',
+      savedAt: isFinite(now) ? Number(now) : Date.now(),
+      checksum: saveChecksum(body), data: data
+    });
+  }
+  /* Lee un texto guardado en cualquiera de los formatos que han
+     existido: sobre v7.6 con huella, copia exportada {data:...} o el
+     estado pelado de antes de la v7.6. Devuelve ok:false si está
+     corrupto (JSON roto, huella que no cuadra o no parece del juego),
+     para que el arranque pueda tirar de una copia interna. */
+  function parseSavedGame(text) {
+    if (text == null || text === '') return { ok: false, error: 'vacío' };
+    var parsed;
+    try { parsed = JSON.parse(text); } catch (e) { return { ok: false, error: 'JSON ilegible' }; }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, error: 'no es un guardado' };
+    }
+    var data = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+    if (!data || typeof data !== 'object' || (!data.owned && !data.equipped && !isFinite(data.coins))) {
+      return { ok: false, error: 'no parece de Javelin Forge' };
+    }
+    if (parsed.checksum) {
+      if (saveChecksum(JSON.stringify(data)) !== String(parsed.checksum)) {
+        return { ok: false, error: 'huella no cuadra (guardado corrupto)' };
+      }
+    }
+    var savedAt = isFinite(parsed.savedAt) ? Number(parsed.savedAt)
+      : (parsed.exportedAt && isFinite(Date.parse(parsed.exportedAt)) ? Date.parse(parsed.exportedAt) : 0);
+    return { ok: true, state: sanitizeState(data), savedAt: savedAt,
+      legacy: !parsed.checksum, version: parsed.version || '' };
+  }
+  /* Puntuación de progreso para comparar guardados sin adivinar:
+     manda lo que cuesta conseguir (trofeos, partidos, cartas). */
+  function progressScore(state) {
+    var s = sanitizeState(state);
+    var cards = 0, levels = 0;
+    Object.keys(s.owned).forEach(function (id) {
+      cards++; levels += (s.owned[id].level || 1) - 1;
+    });
+    return Math.round(s.trophies * 10 + s.matches * 25 + s.wins * 10 +
+      cards * 40 + levels * 15 + s.record * 20 + s.packsOpened * 5 +
+      Math.min(5000, s.coins) / 10);
+  }
+  function backupSummary(state) {
+    var s = sanitizeState(state);
+    return { trophies: Math.round(s.trophies), division: s.division,
+      matches: Math.round(s.matches), wins: Math.round(s.wins),
+      record: s.record, cards: Object.keys(s.owned).length,
+      coins: Math.round(s.coins), score: progressScore(s) };
+  }
+  /* Elige qué cargar al arrancar entre la principal y las copias
+     internas (textos, en ese orden). La principal manda si se lee
+     bien; si está corrupta, la copia interna válida más nueva; si
+     todo falla, partida nueva. Nunca devuelve un guardado corrupto
+     disfrazado de partida nueva habiendo una copia buena. */
+  function chooseSavedGame(texts) {
+    var list = Array.isArray(texts) ? texts : [];
+    var primary = parseSavedGame(list[0]);
+    if (primary.ok) {
+      return { ok: true, state: primary.state, savedAt: primary.savedAt,
+        source: 'principal', recovered: false, legacy: primary.legacy };
+    }
+    var best = null;
+    for (var i = 1; i < list.length; i++) {
+      var cand = parseSavedGame(list[i]);
+      if (!cand.ok) continue;
+      if (!best || cand.savedAt > best.savedAt ||
+          (cand.savedAt === best.savedAt && progressScore(cand.state) > progressScore(best.state))) {
+        best = cand; best.index = i;
+      }
+    }
+    if (best) {
+      return { ok: true, state: best.state, savedAt: best.savedAt,
+        source: 'copia-interna-' + best.index, recovered: true, legacy: best.legacy };
+    }
+    return { ok: false, state: defaultState(), savedAt: 0,
+      source: 'nuevo', recovered: false, legacy: false };
+  }
+  /* Qué copias internas toca refrescar en este guardado: la reciente
+     si tiene más de un minuto, la horaria si pasa de una hora y la
+     diaria si pasa de un día (o si están vacías/corruptas). Así un
+     mal guardado de hoy no pisa a la vez la copia de ayer. */
+  function backupSlotsToRefresh(savedAts, now) {
+    var limits = [60 * 1000, 60 * 60 * 1000, 24 * 60 * 60 * 1000];
+    var at = isFinite(now) ? Number(now) : Date.now();
+    return limits.map(function (limit, i) {
+      var prev = savedAts && isFinite(savedAts[i]) ? Number(savedAts[i]) : 0;
+      return !prev || at - prev >= limit;
+    });
+  }
+  /* Recordatorio amable de exportar copia: solo con progreso que
+     duela perder, como mucho una vez cada dos semanas y nunca si ya
+     exportó hace poco. Sin cuenta ni nube, el archivo es el seguro. */
+  function shouldRemindBackup(state, now) {
+    var s = sanitizeState(state);
+    var at = isFinite(now) ? Number(now) : Date.now();
+    var info = s.saveInfo || {};
+    if (info.reminderSnoozeUntil && at < info.reminderSnoozeUntil) return false;
+    var meaningful = s.matches >= 5 || s.trophies > 0 || s.packsOpened >= 3 || s.record > 0;
+    if (!meaningful) return false;
+    if (!info.lastExportAt) return true;
+    return at - info.lastExportAt >= 30 * 24 * 60 * 60 * 1000;
+  }
+  function exportBackup(state, now) {
+    var data = sanitizeState(state);
+    return JSON.stringify({ app: 'javelin-forge', kind: 'backup', version: '7.6',
+      exportedAt: new Date(isFinite(now) ? Number(now) : Date.now()).toISOString(),
+      checksum: saveChecksum(JSON.stringify(data)), data: data }, null, 2);
   }
   function importBackup(text) {
-    var parsed;
-    try { parsed = JSON.parse(text); } catch (e) { return { ok: false, error: 'El archivo no es un JSON válido.' }; }
-    var data = parsed && parsed.data ? parsed.data : parsed;
-    if (!data || typeof data !== 'object' || (!data.owned && !data.coins && !data.equipped)) {
-      return { ok: false, error: 'Esa copia no parece de Javelin Forge.' };
+    var res = parseSavedGame(text);
+    if (!res.ok) {
+      return { ok: false, error: res.error === 'JSON ilegible'
+        ? 'El archivo no es un JSON válido.'
+        : 'Esa copia no parece de Javelin Forge o está dañada.' };
     }
-    return { ok: true, state: sanitizeState(data) };
+    return { ok: true, state: res.state, savedAt: res.savedAt,
+      summary: backupSummary(res.state) };
+  }
+  /* ---- Guardado en la nube: preparado, desactivado sin config ----
+     Diseño (como las otras apps de Víctor): cuenta con Google
+     (Firebase Auth) + un documento por jugador en Firestore
+     (colección javelin_forge_users, documento = uid, campo data con
+     el mismo estado de siempre y updatedAt). Sin configuración NO se
+     carga ningún SDK, no se pide cuenta y el juego funciona igual en
+     local: cloudSaveStatus devuelve enabled:false y nadie pierde
+     nada. Cuando Víctor cree el proyecto y pegue su configuración en
+     JF_CLOUD_CONFIG (game.js), solo falta enchufar Auth+Firestore
+     usando mergeCloudStates para no pisar progreso: gana el guardado
+     con más progreso y, a igualdad, el más nuevo; el perdedor se
+     conserva como copia interna antes de sustituir. */
+  var CLOUD_COLLECTION = 'javelin_forge_users';
+  function cloudSaveStatus(config) {
+    var c = config && typeof config === 'object' ? config : null;
+    var fields = ['apiKey', 'authDomain', 'projectId', 'appId'];
+    var missing = fields.filter(function (k) { return !c || !c[k] || typeof c[k] !== 'string'; });
+    return { enabled: missing.length === 0, missing: missing,
+      collection: CLOUD_COLLECTION,
+      label: missing.length === 0
+        ? 'Guardado en la nube listo para activar.'
+        : 'Guardado en la nube aún no activado: tu progreso se guarda en este dispositivo.' };
+  }
+  function mergeCloudStates(local, cloud, localAt, cloudAt) {
+    var l = parseSavedGame(typeof local === 'string' ? local : JSON.stringify(local || {}));
+    var c = parseSavedGame(typeof cloud === 'string' ? cloud : JSON.stringify(cloud || {}));
+    if (!l.ok && !c.ok) return { ok: false, state: defaultState(), source: 'nuevo' };
+    if (!c.ok) return { ok: true, state: l.state, source: 'local' };
+    if (!l.ok) return { ok: true, state: c.state, source: 'nube' };
+    var ls = progressScore(l.state), cs = progressScore(c.state);
+    if (cs > ls) return { ok: true, state: c.state, source: 'nube' };
+    if (ls > cs) return { ok: true, state: l.state, source: 'local' };
+    var la = isFinite(localAt) ? Number(localAt) : l.savedAt;
+    var ca = isFinite(cloudAt) ? Number(cloudAt) : c.savedAt;
+    return ca > la ? { ok: true, state: c.state, source: 'nube' }
+      : { ok: true, state: l.state, source: 'local' };
   }
 
   var api = {
@@ -5333,6 +5521,13 @@
     LOADOUT_NAMES: LOADOUT_NAMES, loadoutSummary: loadoutSummary,
     saveLoadout: saveLoadout, applyLoadout: applyLoadout, windEquipmentTip: windEquipmentTip,
     swipeStability: swipeStability, gestureThrow: gestureThrow,
+    SAVE_BACKUP_KEYS: SAVE_BACKUP_KEYS, SAVE_TMP_KEY: SAVE_TMP_KEY, SAVE_META_KEY: SAVE_META_KEY,
+    saveChecksum: saveChecksum, makeSaveEnvelope: makeSaveEnvelope,
+    parseSavedGame: parseSavedGame, progressScore: progressScore,
+    backupSummary: backupSummary, chooseSavedGame: chooseSavedGame,
+    backupSlotsToRefresh: backupSlotsToRefresh, shouldRemindBackup: shouldRemindBackup,
+    CLOUD_COLLECTION: CLOUD_COLLECTION, cloudSaveStatus: cloudSaveStatus,
+    mergeCloudStates: mergeCloudStates,
     exportBackup: exportBackup, importBackup: importBackup
   };
   global.JF = api;

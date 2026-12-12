@@ -267,6 +267,33 @@
       </div>
     </div>
     <div class="card" id="profile-stats"></div>
+    <div class="card save-card" id="save-card">
+      <h3>Tu progreso y copia de seguridad</h3>
+      <p>Tu progreso se guarda <b>automáticamente en este móvil o navegador</b>:
+      cartas, monedas, trofeos, liga, pase y récord. Actualizar el juego no lo borra,
+      y hay copias internas por si un guardado se daña.</p>
+      <p class="muted">Todavía <b>no hay cuenta ni guardado en la nube</b>: si cambias de móvil,
+      borras los datos del navegador o desinstalas sin más, el progreso no viaja solo.
+      Para no perderlo, guarda de vez en cuando una copia en un archivo.</p>
+      <div id="save-status" class="save-status" aria-live="polite"></div>
+      <ol class="save-steps">
+        <li><b>Antes de cambiar de móvil:</b> pulsa «Guardar copia en un archivo» y guarda o comparte ese archivo donde no lo pierdas (Drive, correo, WhatsApp contigo mismo…).</li>
+        <li><b>En el móvil nuevo:</b> abre Javelin Forge, ven a Perfil y pulsa «Restaurar copia desde un archivo».</li>
+        <li>El juego te enseña qué hay en la copia y te pide confirmación antes de sustituir nada.</li>
+      </ol>
+      <div class="btn-row">
+        <button id="export-btn" class="btn" type="button">Guardar copia en un archivo</button>
+        <label class="btn btn-ghost file-btn">Restaurar copia desde un archivo
+          <input id="import-file" type="file" accept=".json,application/json" hidden>
+        </label>
+      </div>
+      <div class="btn-row save-secondary">
+        <button id="install-btn" class="btn btn-ghost" type="button">Instalar app</button>
+        <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
+      </div>
+      <p class="muted small" id="install-hint"></p>
+      <p class="version">Javelin Forge v7.6 · 12 dic 2026</p>
+    </div>
     <div class="card wind-lab-card" id="wind-lab-card">
       <div class="card-head"><h3>Laboratorio de viento</h3><span class="wind-lab-badge">Tu equipo · técnica buena</span></div>
       <p class="muted small">Prueba viento y altura sin jugar un partido. En contra, bajita y que el viento la suba; a favor, busca altura.</p>
@@ -335,19 +362,6 @@
         <li><b>Repetición y diario:</b> al acabar, la repetición a cámara lenta va por capítulos (salida, subida, ápice, caída y clavada) y en Perfil tienes tu diario de competición por días y tu riesgo de nulos.</li>
         <li><b>Evento semanal:</b> rota cada semana (viento, torneo relámpago, diana de oro o semana de final con series completas), paga +50 % y al ganar 3 partidos da monedas y una Leyenda Dorada.</li>
       </ol>
-    </div>
-    <div class="card">
-      <h3>Datos y app</h3>
-      <div class="btn-row">
-        <button id="install-btn" class="btn" type="button">Instalar app</button>
-        <button id="export-btn" class="btn btn-ghost" type="button">Exportar copia</button>
-        <label class="btn btn-ghost file-btn">Importar copia
-          <input id="import-file" type="file" accept=".json,application/json" hidden>
-        </label>
-        <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
-      </div>
-      <p class="muted small" id="install-hint"></p>
-      <p class="version">Javelin Forge v7.5 · 12 dic 2026</p>
     </div>
   </section>
 </main>

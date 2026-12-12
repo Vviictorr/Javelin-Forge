@@ -1,4 +1,4 @@
-/* Javelin Forge v7.5 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v7.6 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -66,22 +66,142 @@
     });
   }
 
-  /* ---------- Estado ---------- */
+  /* ---------- Estado y guardado a prueba de balas (v7.6) ----------
+     Hoy el progreso vive SOLO en este dispositivo (localStorage).
+     La clave principal no cambia al actualizar; cada guardado lleva
+     fecha y huella, se escribe primero en una clave temporal y se
+     verifica leyéndolo, y quedan tres copias internas rotativas
+     (reciente / horaria / diaria). Al arrancar, si la principal está
+     corrupta se recupera la copia interna más nueva en vez de
+     empezar de cero. La copia a un archivo (Perfil) es la forma de
+     llevar el progreso a otro móvil hasta que exista la nube. */
+  var JF_CLOUD_CONFIG = null; /* Sin configuración: nube desactivada y segura.
+    Cuando Víctor cree su proyecto Firebase, su configuración irá aquí
+    (nunca claves de sus otras apps) y se enchufará Auth + Firestore. */
+  var saveInfo = { lastSavedAt: 0, recovered: false, source: 'nuevo',
+    error: '', persistent: null, legacy: false };
   var state;
-  try { state = JF.sanitizeState(JSON.parse(localStorage.getItem(JF.SAVE_KEY) || 'null')); }
-  catch (e) { state = JF.defaultState(); }
+  (function loadSavedGame() {
+    var texts = [null, null, null, null];
+    try {
+      texts[0] = localStorage.getItem(JF.SAVE_KEY);
+      JF.SAVE_BACKUP_KEYS.forEach(function (k, i) { texts[i + 1] = localStorage.getItem(k); });
+    } catch (e) { /* sin acceso a localStorage: partida nueva en memoria */ }
+    var chosen = JF.chooseSavedGame(texts);
+    state = chosen.state;
+    saveInfo.recovered = chosen.recovered;
+    saveInfo.source = chosen.source;
+    saveInfo.legacy = chosen.legacy;
+    saveInfo.lastSavedAt = chosen.savedAt || 0;
+    /* Guardado antiguo sin sobre: antes de migrarlo, su texto tal cual
+       queda guardado en la copia diaria. Actualizar nunca borra. */
+    if (chosen.legacy && texts[0]) {
+      try {
+        if (!texts[3]) localStorage.setItem(JF.SAVE_BACKUP_KEYS[2], texts[0]);
+      } catch (e) { /* ok */ }
+    }
+  })();
   var saveWarned = false;
+  var lastSavedHash = '';
+  function stateHash() {
+    try { return JF.saveChecksum(JSON.stringify(state)); } catch (e) { return ''; }
+  }
+  function readBackupAts() {
+    return JF.SAVE_BACKUP_KEYS.map(function (k) {
+      try {
+        var parsed = JF.parseSavedGame(localStorage.getItem(k));
+        return parsed.ok ? parsed.savedAt : 0;
+      } catch (e) { return 0; }
+    });
+  }
+  function writeSaveText(text, now) {
+    /* Temporal -> verificar -> principal -> verificar. Si algo falla
+       a mitad, la principal anterior sigue intacta. */
+    localStorage.setItem(JF.SAVE_TMP_KEY, text);
+    if (localStorage.getItem(JF.SAVE_TMP_KEY) !== text) throw new Error('verificación temporal');
+    localStorage.setItem(JF.SAVE_KEY, text);
+    if (localStorage.getItem(JF.SAVE_KEY) !== text) throw new Error('verificación principal');
+    try { localStorage.removeItem(JF.SAVE_TMP_KEY); } catch (e) { /* ok */ }
+    var refresh = JF.backupSlotsToRefresh(readBackupAts(), now);
+    JF.SAVE_BACKUP_KEYS.forEach(function (k, i) {
+      if (!refresh[i]) return;
+      try { localStorage.setItem(k, text); } catch (e) { /* la principal ya está */ }
+    });
+    try {
+      localStorage.setItem(JF.SAVE_META_KEY, JSON.stringify(
+        { lastSavedAt: now, version: '7.6' }));
+    } catch (e) { /* ok */ }
+  }
   function save() {
-    try { localStorage.setItem(JF.SAVE_KEY, JSON.stringify(state)); }
-    catch (e) {
-      /* Guardar falla en silencio era perder progreso (v6.2): avisa. */
-      if (!saveWarned) {
-        saveWarned = true;
-        setTimeout(function () {
-          toast('No se pudo guardar en este navegador. Haz una copia de seguridad en Perfil.');
-        }, 600);
+    var now = Date.now();
+    try {
+      writeSaveText(JF.makeSaveEnvelope(state, now), now);
+      saveInfo.lastSavedAt = now; saveInfo.error = ''; saveWarned = false;
+      lastSavedHash = stateHash();
+      renderSaveStatus();
+      return true;
+    } catch (e) {
+      /* Si el navegador va justo de espacio, suelta lo prescindible
+         (temporal y navegación) y reintenta solo la principal.
+         Nunca se borran las copias internas para hacer sitio. */
+      try {
+        localStorage.removeItem(JF.SAVE_TMP_KEY);
+        localStorage.removeItem('javelinforge_nav_v2');
+        localStorage.setItem(JF.SAVE_KEY, JF.makeSaveEnvelope(state, now));
+        saveInfo.lastSavedAt = now; saveInfo.error = ''; saveWarned = false;
+        lastSavedHash = stateHash();
+        renderSaveStatus();
+        return true;
+      } catch (e2) {
+        saveInfo.error = 'No se pudo guardar en este dispositivo.';
+        renderSaveStatus();
+        if (!saveWarned) {
+          saveWarned = true;
+          setTimeout(function () {
+            toast('⚠ No se pudo guardar tu progreso en este dispositivo. ' +
+              'Ve a Perfil → Tu progreso y guarda una copia en un archivo.');
+          }, 600);
+        }
+        return false;
       }
     }
+  }
+  /* Antes de sustituir el progreso (importar) o borrarlo (reiniciar),
+     el actual queda en la copia interna reciente: si luego algo sale
+     mal, hay a qué volver. Reiniciar además limpia las copias viejas
+     para que una recuperación no resucite lo borrado a propósito. */
+  function stashCurrentSave() {
+    try {
+      localStorage.setItem(JF.SAVE_BACKUP_KEYS[0],
+        JF.makeSaveEnvelope(state, Date.now()));
+    } catch (e) { /* ok */ }
+  }
+  function clearInternalBackups() {
+    JF.SAVE_BACKUP_KEYS.forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) { /* ok */ }
+    });
+  }
+  function fmtSaveDate(ts) {
+    if (!ts) return 'todavía no';
+    try {
+      return new Date(ts).toLocaleString('es-ES',
+        { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return 'hace poco'; }
+  }
+  function renderSaveStatus() {
+    var el = $('save-status');
+    if (!el) return;
+    var cloud = JF.cloudSaveStatus(JF_CLOUD_CONFIG);
+    var info = state.saveInfo || {};
+    el.innerHTML =
+      (saveInfo.error
+        ? '<p class="save-error"><b>' + esc(saveInfo.error) + '</b> ' +
+          'Guarda una copia en un archivo ahora para no perder tu progreso.</p>'
+        : '<p>Guardado automático en este dispositivo: <b>' +
+          (saveInfo.lastSavedAt ? 'última vez ' + esc(fmtSaveDate(saveInfo.lastSavedAt)) : 'al jugar') +
+          '</b>. Hay copias internas de seguridad por si un guardado se daña.</p>') +
+      '<p>Última copia en un archivo: <b>' + esc(fmtSaveDate(info.lastExportAt)) + '</b>.</p>' +
+      '<p class="muted">' + esc(cloud.label) + '</p>';
   }
   /* Dos pestañas (v6.2): si otra pestaña guarda progreso más nuevo,
      esta lo adopta en vez de sobrescribirlo al cerrarse. En pleno
@@ -90,9 +210,13 @@
   window.addEventListener('storage', function (e) {
     if (!e || e.key !== JF.SAVE_KEY || !e.newValue) return;
     try {
-      var incoming = JF.sanitizeState(JSON.parse(e.newValue));
+      var parsedIncoming = JF.parseSavedGame(e.newValue);
+      if (!parsedIncoming.ok) return;
+      var incoming = parsedIncoming.state;
       if (match && !$('match').classList.contains('hidden')) { pendingExternalState = incoming; return; }
-      state = incoming; rival = JF.makeRival(state.division); renderAll();
+      state = incoming; rival = JF.makeRival(state.division);
+      saveInfo.lastSavedAt = parsedIncoming.savedAt || saveInfo.lastSavedAt;
+      lastSavedHash = stateHash(); renderAll();
       toast('Progreso actualizado desde otra pestaña.');
     } catch (err) { /* copia ilegible: se ignora */ }
   });
@@ -3188,6 +3312,7 @@
       csb.setAttribute('aria-pressed', state.colorSafe ? 'true' : 'false');
     }
     applyTextSize(); applyColorSafe();
+    renderSaveStatus();
     renderWindLab();
   }
   function renderAchievements() {
@@ -7457,42 +7582,84 @@
     renderHome(); renderPacks();
   });
 
-  /* Copia de seguridad */
+  /* Copia de seguridad en un archivo: la forma de llevar tu progreso
+     a otro móvil (o guardarlo fuera del navegador) hasta que exista
+     guardado en la nube. Restaurar nunca pisa sin confirmar, y antes
+     de importar el progreso actual queda en la copia interna. */
+  function summaryLine(sum) {
+    return fmt(sum.trophies) + ' trofeos · ' + JF.DIVISIONS[sum.division].name +
+      ' · ' + fmt(sum.matches) + ' partidos · ' + sum.cards + ' cartas · récord ' +
+      fmtM(sum.record);
+  }
   $('export-btn').addEventListener('click', function () {
-    var blob = new Blob([JF.exportBackup(state)], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'javelin-forge-copia.json';
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
-    toast('Copia exportada');
+    var now = Date.now();
+    if (!state.saveInfo) state.saveInfo = { lastExportAt: 0, reminderSnoozeUntil: 0 };
+    state.saveInfo.lastExportAt = now;
+    state.saveInfo.reminderSnoozeUntil = now + 30 * 24 * 60 * 60 * 1000;
+    var text = JF.exportBackup(state, now);
+    var name = 'javelin-forge-copia-' + JF.dayKey(new Date(now)) + '.json';
+    save(); renderSaveStatus();
+    function download() {
+      var blob = new Blob([text], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      toast('Copia guardada en un archivo. Guárdala donde no la pierdas.');
+    }
+    /* En el móvil, compartir el archivo (Drive, WhatsApp contigo
+       mismo, correo…) suele ser más fácil que buscarlo en Descargas. */
+    try {
+      var file = new File([text], name, { type: 'application/json' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'Copia de Javelin Forge' })
+          .then(function () { toast('Copia compartida. Guárdala donde no la pierdas.'); })
+          .catch(function () { download(); });
+        return;
+      }
+    } catch (e) { /* a descargar */ }
+    download();
   });
   $('import-file').addEventListener('change', function (e) {
     var file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
     file.text().then(function (text) {
       var res = JF.importBackup(text);
       if (!res.ok) { toast(res.error); return; }
-      showModal('<h2>Importar copia</h2><p>Esto sustituye tu progreso actual por el de la copia. ¿Seguro?</p>' +
+      var current = JF.backupSummary(state);
+      showModal('<h2>Restaurar copia</h2>' +
+        '<p>Esto sustituye el progreso de este dispositivo por el del archivo. ' +
+        'Antes de hacerlo, tu progreso actual queda guardado en la copia interna.</p>' +
+        '<div class="detail-stats">' +
+        '<div><b>Ahora en este dispositivo</b><br>' + esc(summaryLine(current)) + '</div>' +
+        '<div><b>En el archivo</b>' + (res.savedAt ? ' (' + esc(fmtSaveDate(res.savedAt)) + ')' : '') +
+        '<br>' + esc(summaryLine(res.summary)) + '</div></div>' +
+        (res.summary.score < current.score
+          ? '<p class="save-error"><b>Ojo:</b> la copia parece tener menos progreso que lo que tienes ahora.</p>' : '') +
         '<div class="btn-row" style="justify-content:center">' +
-        '<button class="btn" type="button" id="import-yes">Sí, importar</button>' +
+        '<button class="btn" type="button" id="import-yes">Sí, restaurar la copia</button>' +
         '<button class="btn btn-ghost" type="button" id="modal-close">Cancelar</button></div>');
       $('modal-close').addEventListener('click', closeModal);
       $('import-yes').addEventListener('click', function () {
+        stashCurrentSave();
         state = res.state; save();
         rival = JF.makeRival(state.division);
-        closeModal(); renderAll(); toast('Copia importada ✔');
+        closeModal(); renderAll(); toast('Copia restaurada ✔ Tu progreso está aquí.');
       });
-    });
-    e.target.value = '';
+    }).catch(function () { toast('No se pudo leer ese archivo.'); });
   });
   $('reset-btn').addEventListener('click', function () {
-    showModal('<h2>Reiniciar progreso</h2><p>Perderás cartas, monedas, trofeos y récord. ¿Seguro?</p>' +
+    showModal('<h2>Reiniciar progreso</h2><p>Perderás cartas, monedas, trofeos y récord, ' +
+      'y se borrarán también las copias internas. Si quieres conservarlo, guarda antes ' +
+      'una copia en un archivo desde Perfil. ¿Seguro?</p>' +
       '<div class="btn-row" style="justify-content:center">' +
       '<button class="btn btn-danger" type="button" id="reset-yes">Sí, reiniciar</button>' +
       '<button class="btn btn-ghost" type="button" id="modal-close">Cancelar</button></div>');
     $('modal-close').addEventListener('click', closeModal);
     $('reset-yes').addEventListener('click', function () {
+      clearInternalBackups();
       state = JF.defaultState(); save();
       rival = JF.makeRival(state.division);
       closeModal(); renderAll(); toast('Progreso reiniciado');
@@ -7546,6 +7713,22 @@
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);
+  window.addEventListener('beforeunload', save);
+  /* Guardado automático frecuente (v7.6): aunque cierres de golpe,
+     como mucho se pierde el último medio minuto. */
+  /* Solo si cambió algo: una pestaña quieta no pisa el progreso que
+     otra pestaña acaba de guardar. */
+  setInterval(function () {
+    if (!document.hidden && stateHash() !== lastSavedHash) save();
+  }, 30000);
+  /* Pide al navegador que no borre los datos del juego por falta de
+     espacio (almacenamiento persistente). Si dice que no, el juego
+     funciona igual; la copia en un archivo sigue siendo el seguro. */
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().then(function (granted) {
+      saveInfo.persistent = !!granted;
+    }).catch(function () { /* ok */ });
+  }
 
   /* Cambio de periodo con la app abierta (v6.3): si cruza medianoche,
      el lunes o el mes mientras juegas o dejas la app abierta, la
@@ -7598,7 +7781,23 @@
   var streakClaim = JF.claimDailyStreak(state, JF.dayKey());
   if (streakClaim.claimed) JF.recordPassActivity(state, 'daily', 1);
   var startupAch = JF.checkAchievements(state);
-  if (streakClaim.claimed || startupAch.length || passRoll.rolled || settledMissions.count) save();
+  /* Guardar una vez al arrancar migra el formato antiguo y repara la
+     principal si se recuperó de una copia interna. */
+  save();
+  if (saveInfo.recovered) {
+    setTimeout(function () {
+      toast('Tu guardado principal estaba dañado y hemos recuperado tu progreso ' +
+        'de la copia interna. No has perdido tu partida.');
+    }, 800);
+  } else if (JF.shouldRemindBackup(state, Date.now())) {
+    if (!state.saveInfo) state.saveInfo = { lastExportAt: 0, reminderSnoozeUntil: 0 };
+    state.saveInfo.reminderSnoozeUntil = Date.now() + 14 * 24 * 60 * 60 * 1000;
+    save();
+    setTimeout(function () {
+      toast('Tu progreso se guarda en este dispositivo. De vez en cuando, ' +
+        'guarda una copia en un archivo desde Perfil por si cambias de móvil.');
+    }, 1500);
+  }
   currentView = savedView;
   renderAll();
   showView(savedView);

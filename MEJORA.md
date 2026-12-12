@@ -1715,3 +1715,85 @@ corregido intactos (en contra bajita y plana; a favor, más altura).
 
 Marca «Javelin Forge v5.7 · 12 dic 2026» y caché `javelin-forge-v5-7`.
 Rama local `mejora-v5.7`, sin subir ni fusionar: decide Víctor.
+
+
+## v5.8 · Pulido profundo tras jugar partidos completos
+
+Sobre la v5.7 fusionada en `main`. Víctor decidió seguir puliendo
+antes que Play Store. Sin tocar equilibrio, curva larga, economía ni
+viento corregido (en contra bajita y plana; a favor, más altura).
+Sin campos nuevos en el guardado y las copias antiguas siguen
+importando. Cazado jugando partidos completos y revisando las seis
+pantallas en móvil, apaisado y ordenador:
+
+- **Codera y guante sin efecto bola**: la codera era un círculo blanco
+  grande sobre el codo y el guante otro; ahora la codera es una banda
+  sobre el codo y el guante es menor y con contorno, en 2D y en 3D.
+- **Vestuario sin solapes**: el rótulo de físico y equipación se
+  pisaba con el atleta; ahora va en pastilla, el atleta va algo menor
+  y a la derecha y la jabalina no cruza el texto.
+- **Juez discreto hasta el veredicto**: el recuadro del juez en la
+  esquina robaba escena durante la carrera; sin veredicto es menor y
+  semitransparente, y crece con el banderín blanco o rojo.
+- **Estrategia de serie sin truncar**: la píldora ya no corta su texto
+  con puntos suspensivos en móvil; pasa a dos líneas si hace falta. La
+  lista de tiros del marcador también respira en series de 6.
+- **Avisos cerrables al tocar**: el aviso de racha tapaba la tarjeta
+  del rival; ahora tocarlo lo cierra y dura algo menos.
+- **Viento de la repetición**: el marcador enseña el viento del tiro
+  repetido, no el del último, y lo restaura al volver al resultado.
+  Y si el rival hace falta en el último tiro ya no dice «Tu turno».
+- **Rendimiento y lectura**: la parrilla de 160 cartas usa
+  `content-visibility` para hacer scroll ligero, los botones del
+  resultado quedan pegados con fondo para no tapar la leyenda de
+  trayectorias y el confeti baja su opacidad sobre el banner.
+- Ayuda con las 10 partes y «1 día» en singular en Perfil.
+- **Cofre gratis en su apartado** (pedido por Víctor): sale de Inicio
+  y vive en Cofres, arriba del todo, con su botón grande; la pestaña
+  pasa a llamarse Cofres.
+- **Mejora en verde, como Clash Royale** (pedido por Víctor): las
+  cartas que se pueden mejorar ya no llevan aura amarilla/dorada al
+  abrir cofres ni en la colección, porque parecían legendarias. Ahora
+  la barrita llena va en verde, la insignia es «⬆ ¡MEJORAR!» verde y
+  el anillo de la carta es verde; el dorado queda solo para
+  legendaria, mítica y Leyenda Dorada.
+
+Marca «Javelin Forge v5.8 · 12 dic 2026» y caché `javelin-forge-v5-8`.
+Rama local `mejora-v5.8`, sin subir ni fusionar: decide Víctor.
+
+## v5.9 · Carrera frontal y pasos cruzados que ya no van raros
+
+Sobre la v5.8 local. Víctor: «intenta mejorar la parte de los cruces
+y la carrera frontal que va un poco rara». Lo raro, cazado en el
+código: las piernas eran un seno (pies que patinaban sobre el suelo
+y rodillas que saltaban), el cruce se reiniciaba de golpe cada
+vuelta con la pierna izquierda casi quieta, el torso giraba de una
+fase a otra sin transición, la mano de lanzar se balanceaba con la
+jabalina de frente y la posición del atleta (y la cámara con él)
+pegaba un tirón con cada toque y otro al cambiar de sección.
+
+- **Modelo de zancada puro** (`gaitPose` en `core.js`, comprobable en
+  Node): cada pie tiene apoyo (quieto en el suelo mientras el cuerpo
+  pasa) y balanceo con rodilla alta que se extiende antes de apoyar;
+  el cruce alterna apoyo izquierdo y cruce derecho por delante sin
+  reinicios, con hombros girados contra la cadera, brazo de lanzar
+  atrás extendido, libre apuntando al sector y cabeza mirando al
+  frente. De frente, la mano de lanzar va quieta junto a la oreja
+  con la punta estable y solo bombea el brazo libre.
+- **Transiciones mezcladas**: frente → cruzado → bloqueo se mezclan
+  en ~0,5 s, sin cortes de postura; el rival usa la misma zancada y
+  el atleta 2D de Inicio/VS también.
+- **Posición y cámara suavizadas**: el atleta avanza con el reloj de
+  la sección y con tus toques, persiguiendo su objetivo sin
+  retroceder ni saltar por toque; la cámara lo sigue con inercia y
+  ya no pega tirón al cambiar de sección ni al salir la jabalina.
+- **Tacto que se siente**: la cadencia sale de tu ritmo de toques
+  (tocar rápido acelera la zancada, dejar de tocar la frena), cada
+  toque da un impulso breve y repetir lado en el cruce se ve como
+  un tropiezo corto. El polvo nace en el pie que planta.
+- Sin tocar equilibrio, curva larga, viento corregido (en contra
+  bajita y plana; a favor, más altura), guardado ni funciones: el
+  cofre gratis sigue en Cofres y la mejora en verde de la v5.8.
+
+Marca «Javelin Forge v5.9 · 12 dic 2026» y caché `javelin-forge-v5-9`.
+Rama local `mejora-v5.8`, sin subir ni fusionar: decide Víctor.

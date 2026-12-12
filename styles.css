@@ -178,7 +178,7 @@ main{max-width:1060px;margin:0 auto;padding:16px}
 .game-card .meta{font-size:.8rem;color:var(--muted);margin-top:6px}
 .game-card .badge{position:absolute;bottom:10px;right:10px;background:var(--accent);color:#07130c;
   font-size:.66rem;font-weight:900;border-radius:6px;padding:3px 7px;letter-spacing:.04em}
-.game-card .upgrade-dot{position:absolute;bottom:10px;left:10px;background:var(--gold);color:#2c2105;
+.game-card .upgrade-dot{position:absolute;bottom:10px;left:10px;background:#35c759;color:#06300f;
   font-size:.66rem;font-weight:900;border-radius:6px;padding:3px 7px}
 .game-card .badge-new{background:var(--track);color:#fff;right:auto;left:10px}
 .game-card .badge-fav{background:var(--surface2);color:var(--gold);border:1px solid var(--line);
@@ -588,7 +588,7 @@ h1,h2,h3,.section-title,.brand strong,.btn-big,.score-box b,.pass-level-badge{
 .card-topstats span{background:rgba(13,20,64,.65);border:2px solid var(--ink);border-radius:999px;color:#fff}
 .game-card .badge{background:var(--accent);color:#0d3d05;border:3px solid var(--ink);border-radius:999px;
   box-shadow:0 3px 0 var(--ink);transform:rotate(-3deg)}
-.game-card .upgrade-dot{background:var(--gold);color:#5c3d00;border:3px solid var(--ink);border-radius:999px}
+.game-card .upgrade-dot{background:linear-gradient(180deg,#7be95c,#2fa81f);color:#06300f;border:3px solid var(--ink);border-radius:999px;box-shadow:0 3px 0 var(--ink)}
 .game-card .badge-new{background:var(--track);color:#fff}
 .game-card.edition-dorada{
   background:linear-gradient(180deg,#8a6a14,#5c4708);border-color:var(--ink);
@@ -762,12 +762,12 @@ h1,h2,h3,.section-title,.brand strong,.btn-big,.score-box b,.pass-level-badge{
   background:linear-gradient(180deg,#8fd8ff,#2e6ff2);transition:width .35s ease}
 .upgrade-bar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   font-size:.72rem;font-weight:900;color:#fff;text-shadow:0 1px 0 var(--ink);letter-spacing:.03em}
-.upgrade-bar.ready>div{background:linear-gradient(180deg,#ffe066,#ffb703)}
+.upgrade-bar.ready>div{background:linear-gradient(180deg,#7be95c,#2fa81f)}
 .upgrade-bar.ready{animation:readyPulse 1s ease-in-out infinite}
 .upgrade-bar.big{height:28px}
 .upgrade-bar.big span{font-size:.9rem}
-@keyframes readyPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,201,31,.0)}50%{box-shadow:0 0 0 5px rgba(255,201,31,.45)}}
-.game-card.ready-upgrade{border-color:var(--gold)}
+@keyframes readyPulse{0%,100%{box-shadow:0 0 0 0 rgba(61,220,151,.0)}50%{box-shadow:0 0 0 4px rgba(61,220,151,.45)}}
+.game-card.ready-upgrade{border-color:#3ddc97}
 .game-card.arena-locked .card-art,.game-card.arena-locked .name,
 .game-card.arena-locked .card-topstats{filter:grayscale(1) brightness(.45)}
 .game-card.arena-locked{opacity:.92}
@@ -777,7 +777,7 @@ h1,h2,h3,.section-title,.brand strong,.btn-big,.score-box b,.pass-level-badge{
 .arena-lock .ic{width:22px;height:22px}
 .upgrade-detail{background:rgba(13,20,64,.55);border:3px solid var(--ink);border-radius:16px;
   padding:12px 14px;margin:12px 0;text-align:left}
-.upgrade-detail.ready{border-color:var(--gold)}
+.upgrade-detail.ready{border-color:#3ddc97}
 .upgrade-detail-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .upgrade-detail p{margin:.45rem 0 0}
 .modal-box.upgrade-pop{animation:upgradePop .45s ease both}
@@ -1238,8 +1238,8 @@ body{background:
              linear-gradient(0deg,rgba(4,8,32,.28),transparent 46%)}
 .game-card .card-art{box-shadow:inset 0 -14px 22px rgba(10,40,20,.35),inset 0 8px 14px rgba(255,255,255,.35)}
 .game-card.ready-upgrade{animation:readyGlow 1.5s ease-in-out infinite}
-@keyframes readyGlow{0%,100%{box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 0 2px rgba(255,201,31,.35)}
-  50%{box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 22px rgba(255,201,31,.85)}}
+@keyframes readyGlow{0%,100%{box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 0 2px rgba(61,220,151,.55)}
+  50%{box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 0 5px rgba(61,220,151,.9)}}
 .pack-card,.venue-chip,.mode-chip,.goal,.mission{position:relative;overflow:hidden}
 .pack-card::before,.venue-chip::before{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(160deg,rgba(255,255,255,.22),transparent 45%)}
@@ -1379,7 +1379,7 @@ button{-webkit-touch-callout:none}
 }
 
 /* v3.5 · avisos en cola sin tapar VS/partido y acabado de videojuego top */
-.toast{max-width:min(92vw,560px);text-align:center;line-height:1.25;
+.toast{max-width:min(92vw,560px);text-align:center;line-height:1.25;cursor:pointer;
   bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 .toast-in{animation:toastIn .28s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes toastIn{from{transform:translate(-50%,16px) scale(.94);opacity:0}
@@ -1437,8 +1437,8 @@ body.match-open .toast{display:none!important}
   top:calc(env(safe-area-inset-top,0px) + 86px);z-index:5;
   width:max-content;max-width:calc(100vw - 150px);pointer-events:none;text-align:left;
   background:rgba(8,14,48,.78);color:#fff;border:2px solid rgba(255,210,74,.75);
-  border-radius:999px;padding:5px 14px;font-weight:900;font-size:.86rem;
-  text-shadow:0 2px 0 var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  border-radius:18px;padding:5px 14px;font-weight:900;font-size:.86rem;line-height:1.25;
+  text-shadow:0 2px 0 var(--ink);white-space:normal;overflow:visible;
 }
 .series-strategy.risk-asegura{border-color:#4aa8ff}
 .series-strategy.risk-control{border-color:#3ddc97}
@@ -1476,7 +1476,7 @@ body.large-text .result-box{overflow-y:auto}
 .upgrade-plan-card{padding:14px}.upgrade-plan-row{width:100%;display:flex;gap:10px;align-items:center;text-align:left;color:inherit;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:15px;padding:11px;margin-top:9px;cursor:pointer}
 .upgrade-plan-row:hover,.upgrade-plan-row:focus-visible{border-color:#ffd24a}.upgrade-plan-main{flex:1;min-width:0}.upgrade-plan-main small{display:block;line-height:1.35}
 .upgrade-plan-bar{display:block;height:8px;margin-top:7px;overflow:hidden}.upgrade-plan-bar>span{display:block;height:100%;background:linear-gradient(90deg,#3ddc97,#ffd24a);border-radius:999px}
-.upgrade-plan-action{flex:0 1 118px;text-align:right;color:#ffd24a}.upgrade-plan-action.ready{color:#3ddc97}
+.upgrade-plan-action{flex:0 1 118px;text-align:right;color:#9fd8ff}.upgrade-plan-action.ready{color:#3ddc97}
 @media(max-width:560px){.upgrade-plan-row{align-items:flex-start}.upgrade-plan-action{flex-basis:92px;font-size:.82rem}.momentum-card{padding:11px}}
 @media(prefers-reduced-motion:reduce){.momentum-card,.upgrade-plan-row{transition:none}}
 
@@ -1813,3 +1813,40 @@ body.large-text #match.finished.replaying .match-message{font-size:1.12rem}
 .input-hint.hidden{display:none}
 @keyframes input-hint-pop{from{transform:scale(.85)}to{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.input-hint{animation:none}}
+
+/* v5.8 · pulido: rendimiento de la parrilla, resultado con aire y
+   confeti que no ensucia la lectura del banner */
+.card-grid .game-card{content-visibility:auto;contain-intrinsic-size:auto 230px}
+#result-content{padding-bottom:6px}
+.result-box .result-actions{position:sticky;bottom:0;background:linear-gradient(180deg,transparent,rgba(16,24,72,.96) 22%);padding-bottom:4px}
+#confetti-canvas{opacity:.85}
+@media (max-height:520px){
+  .result-box .result-actions{position:static;background:none}
+}
+
+/* v5.8 · la lista de tiros del marcador respira en series de 6 */
+.score-box small{white-space:normal;line-height:1.25;overflow:visible}
+
+/* v5.8 · cofre gratis en el apartado de cofres y mejora en verde
+   estilo Clash Royale: el dorado es solo de legendaria/mítica */
+.free-chest-card{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  border-color:#3ddc97;background:linear-gradient(160deg,rgba(61,220,151,.20),rgba(13,20,64,.65) 55%)}
+.free-chest-card h3{margin:.1rem 0 .25rem}
+.free-chest-card .btn{flex:0 1 auto}
+.game-card.ready-upgrade{box-shadow:0 7px 0 rgba(6,10,38,.9),0 0 0 2px rgba(61,220,151,.55)}
+.upgrade-bar.ready span{color:#eaffef}
+/* v5.8 · insignias sin pisarse: mejorar encima de equipada/nueva */
+.game-card.equipped .upgrade-dot,.game-card.ready-upgrade .badge-new{bottom:46px}
+.reveal-grid .upgrade-bar span{font-size:.64rem;letter-spacing:0}
+.game-card.ready-upgrade{padding-bottom:86px}
+
+/* v5.9 · panel sin recortes: título en una línea en móvil y
+   apaisado con la instrucción fuera para que el botón entre entero */
+@media (max-width:560px){
+  .section-text h2{font-size:1.18rem;white-space:nowrap}
+}
+@media (max-height:520px){
+  .section-text p{display:none}
+  #section-panel{gap:3px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}
+  #section-panel .throw-btn{height:44px;min-height:44px}
+}

@@ -108,6 +108,19 @@ de temporada de cada mes.
 
 Sin dinero real, nunca: todo se gana jugando.
 
+Carrera v5.9: zancada de verdad en la carrera de frente y en los
+pasos cruzados (apoyos que no patinan, cruce alterno con hombros
+girados y brazo atrás, transiciones sin tirones, cadencia según tu
+ritmo de toques y cámara que acompaña sin saltos).
+
+Pulido v5.8: cofre gratis en el apartado de cofres, mejora en verde
+con flecha estilo Clash Royale (el dorado solo es de legendaria y
+mítica, sin aura amarilla que confunda), codera y guante sin efecto
+bola, vestuario sin solapes,
+juez discreto hasta el veredicto, estrategia de serie sin truncar,
+avisos cerrables al tocar, viento correcto en la repetición y
+parrilla de cartas más ligera al hacer scroll.
+
 ## Ritmo de juego
 
 Pensado para semanas y meses, no para una tarde. Estimación con simulación

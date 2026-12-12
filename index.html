@@ -113,13 +113,20 @@
 
   <section id="view-cards" class="view hidden">
     <div class="card">
-      <h2>Tu jabalina</h2>
+      <h2>Tu personaje y tu jabalina</h2>
       <canvas id="javelin-canvas" width="900" height="170" aria-label="Tu jabalina equipada"></canvas>
       <div id="team-stats" class="stat-bars"></div>
       <p class="synergy-line" id="synergy-line"></p>
       <div class="btn-row" style="margin-top:14px">
         <button id="auto-equip-btn" class="btn" type="button">Auto-equipar mejor equipo</button>
       </div>
+    </div>
+    <div class="card wardrobe-card" id="wardrobe" aria-label="Vestuario del personaje">
+      <div class="card-head"><h3>Vestuario</h3><span class="muted small">Tu persona, con todo lo equipado</span></div>
+      <canvas id="wardrobe-canvas" width="900" height="340" aria-label="Tu personaje con el equipamiento equipado"></canvas>
+      <div id="wardrobe-equipped" class="equipped-mini"></div>
+      <div id="wardrobe-controls" class="wardrobe-controls"></div>
+      <p class="muted small">Cambia el físico, el tono de piel, el pelo y el color de la equipación: se guarda en tu perfil y se ve en Inicio, en el VS y en el partido. La camiseta, la faja y la codera se equipan como cartas, abajo en tu colección.</p>
     </div>
     <div class="card loadouts-card" id="loadouts" aria-label="Equipaciones guardadas"></div>
     <div class="card" id="collection-card">
@@ -253,7 +260,9 @@
         <li>Gana quien tenga el <b>mejor lanzamiento de 3</b>. Al acabar verás el resultado con tus recompensas y podrás <b>jugar otra partida</b> o <b>volver a Inicio</b> sin abandonar nada. Con las monedas abre sobres y mejora tus cartas.</li>
         <li><b>Modos:</b> Diana de distancia, Viento extremo, Final a un tiro y <b>Serie completa</b> (6 lanzamientos, 3 + 3 con corte de mejora, como una final de verdad) pagan más. Cada día hay un <b>reto diario</b> con premio extra.</li>
         <li>Los sobres tienen <b>piedad</b>: si llevas 18 sin una épica (una vez desbloqueadas en tu estadio), la siguiente viene garantizada.</li>
-        <li><b>Equipo:</b> 7 partes (punta, asta, encordado, cola, botas, guante y zapatillas) y 112 cartas en 6 conjuntos. Equipar 2+ piezas del mismo conjunto da sinergia (+2 % a +10 %); completar un conjunto en el álbum paga monedas y una <b>Leyenda Dorada</b>.</li>
+        <li><b>Equipo:</b> 10 partes (punta, asta, encordado, cola, botas, guante, zapatillas, camiseta, faja y codera) y 160 cartas en 6 conjuntos. En el <b>vestuario</b> de Cartas ves a tu personaje con todo lo equipado y puedes cambiar su físico, tono de piel, pelo y color de equipación.</li>
+        <li><b>Juez con banderines:</b> al final del pasillo hay un juez con banderín blanco y rojo: blanco si el lanzamiento vale, rojo si es nulo. Y cada sección del lanzamiento pide un toque nuevo: si ya tenías el dedo apoyado de la fase anterior, suelta y toca de nuevo.</li>
+        <li><b>Sinergia:</b> equipar 2+ piezas del mismo conjunto da sinergia (+2 % a +10 %); completar un conjunto en el álbum paga monedas y una <b>Leyenda Dorada</b>.</li>
         <li><b>Estadios y cartas:</b> 7 zonas que se desbloquean por liga o récord, cada una con su viento, su premio y <b>cartas nuevas</b>: los sobres solo dan cartas de tu estadio o anteriores, como las arenas de Clash Royale. La barrita de cada carta enseña las copias que te faltan para mejorarla.</li>
         <li><b>Pase de temporada:</b> cada mes, 30 niveles con recompensas por jugar. La vía premium se paga con monedas del juego, nunca con dinero real.</li>
         <li><b>Fragmentos:</b> vender copias repetidas da fragmentos para fabricar la carta concreta que te falta.</li>
@@ -277,7 +286,7 @@
         <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
       </div>
       <p class="muted small" id="install-hint"></p>
-      <p class="version">Javelin Forge v5.6 · 12 dic 2026</p>
+      <p class="version">Javelin Forge v5.7 · 12 dic 2026</p>
     </div>
   </section>
 </main>
@@ -329,6 +338,7 @@
       <div class="meter-label"><span id="meter-title">Potencia</span><b id="meter-value"></b></div>
       <div class="meter" id="meter" role="progressbar" aria-label="Medidor de la sección" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="meter-zone" id="meter-zone"></div><div class="meter-fill" id="meter-fill"></div><div class="meter-needle" id="meter-needle"></div></div>
     </div>
+    <div id="input-hint" class="input-hint hidden" role="status" aria-live="polite">Suelta y toca de nuevo</div>
     <button id="throw-btn" class="btn btn-big throw-btn" type="button" aria-describedby="section-instruction meter-value">¡Corre! Toca, toca</button>
   </div>
   <button id="quit-match" class="btn btn-ghost small-btn" type="button">Abandonar</button>

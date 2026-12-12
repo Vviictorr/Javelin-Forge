@@ -1795,3 +1795,21 @@ body.large-text #match.finished.replaying .match-message{font-size:1.12rem}
   .pack-stage-btn.opened .chest{transform:translateX(-50%) translateY(34px) scale(.7)}
   .reveal-counter{font-size:1.02rem}
 }
+
+/* Vestuario y aviso de entrada fresca (v5.7) */
+.wardrobe-card{padding:14px}
+#wardrobe-canvas{width:100%;height:auto;border-radius:14px;display:block;margin:8px 0 12px}
+.wardrobe-dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;border:2px solid rgba(255,255,255,.85);vertical-align:-1px}
+.wardrobe-controls{display:grid;gap:10px;margin-top:6px}
+.wardrobe-group{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wardrobe-group>span{font-weight:800;min-width:128px}
+.wardrobe-options{display:flex;gap:8px;flex-wrap:wrap}
+.wardrobe-options .filter-btn{min-height:44px;padding:8px 14px}
+.swatch{width:44px;height:44px;border-radius:50%;border:3px solid var(--line,#334);cursor:pointer;font-size:.68rem;font-weight:900;color:var(--text,#fff);background:var(--surface2,#223)}
+.swatch.active{border-color:#ffd24a;box-shadow:0 0 0 3px rgba(255,210,74,.55);transform:scale(1.08)}
+.input-hint{align-self:center;background:#ffd24a;color:#5c3d00;font-weight:900;
+  padding:8px 16px;border-radius:999px;margin:6px auto 2px;text-align:center;
+  box-shadow:0 4px 0 #a86e00;animation:input-hint-pop .25s ease}
+.input-hint.hidden{display:none}
+@keyframes input-hint-pop{from{transform:scale(.85)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.input-hint{animation:none}}

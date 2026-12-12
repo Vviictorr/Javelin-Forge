@@ -1,4 +1,4 @@
-/* Javelin Forge v5.6 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v5.7 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -50,7 +50,10 @@
     cola: '<path d="M7 17L21 3"/><path d="M7 17l-3.5-.5L6 13M7 17l-.5 3.5L10 18"/>',
     botas: '<path d="M7 3v10l9 3.5V20H7z"/><path d="M7 20v1.5M12 20v1.5M16 20v1.5"/>',
     guante: '<path d="M8 21v-9a2.5 2.5 0 0 1 5 0V7a2.5 2.5 0 0 1 5 0v6a7 7 0 0 1-7 8z"/>',
-    zapatillas: '<path d="M3 17c4-.5 7-2 9.5-5l2 2.5c2 .8 4.2 1.3 6.5 1.5v3H3z"/><path d="M6 19v2M11 19v2M16 19v2"/>'
+    zapatillas: '<path d="M3 17c4-.5 7-2 9.5-5l2 2.5c2 .8 4.2 1.3 6.5 1.5v3H3z"/><path d="M6 19v2M11 19v2M16 19v2"/>',
+    camiseta: '<path d="M9 4L4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z"/>',
+    faja: '<rect x="3" y="9" width="18" height="7" rx="2"/><path d="M3 12.5h18M12 9v7"/><rect x="10" y="10.5" width="4" height="4" rx="1"/>',
+    codera: '<path d="M6 4l7 7a5 5 0 0 0 7 5"/><path d="M4 8l6 6M9 3l6 6"/><circle cx="13" cy="11" r="3.2"/>'
   };
   function icon(name, cls) {
     return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" ' +
@@ -620,7 +623,9 @@
   function drawAthlete(ctx, x, groundY, pose, t) {
     if (pose === 'run') pose = 'frente';
     var look = JF.athleteLook(state);
-    var h = 104, hipY = groundY - h * 0.52, shoulderY = groundY - h * 0.82;
+    var ap = look.appearance || {};
+    var h = 104 * (ap.height || 1), hipY = groundY - h * 0.52, shoulderY = groundY - h * 0.82;
+    var bw = ap.width || 1; /* físico: ligero / atlético / fuerte */
     var cycle = Math.sin(t * 13), cycle2 = Math.cos(t * 13);
     var lean = pose === 'frente' ? 10 : pose === 'cruce' ? 2 : pose === 'bloqueo' ? -6 : 8;
     var hipX = x, shX = x + lean;
@@ -660,15 +665,23 @@
       kneeL = [hipX + 12, hipY + 27]; footL = [hipX + 16, groundY];
       kneeR = [hipX - 12, hipY + 27]; footR = [hipX - 16, groundY];
     }
-    var skin = '#c98a5e', skinDark = '#b57a50';
-    limb([[hipX, hipY], kneeR, footR], skinDark, 10);
-    limb([[hipX, hipY], kneeL, footL], skin, 10);
+    var skin = ap.skin || '#c98a5e', skinDark = ap.skinDark || '#b57a50';
+    limb([[hipX, hipY], kneeR, footR], skinDark, 10 * bw);
+    limb([[hipX, hipY], kneeL, footL], skin, 10 * bw);
     shoe(footR[0], footR[1], look.botas.color, false);
     shoe(footL[0], footL[1], look.zapatillas.color, false);
     /* pantalón corto y camiseta del conjunto */
-    limb([[hipX - 3, hipY - 8], [hipX + 3, hipY - 8]], '#17204a', 20);
-    limb([[hipX, hipY - 4], [shX, shoulderY]], look.jersey, 17);
+    limb([[hipX - 3, hipY - 8], [hipX + 3, hipY - 8]], '#17204a', 20 * bw);
+    /* camiseta equipada (o color de equipación del vestuario) */
+    limb([[hipX, hipY - 4], [shX, shoulderY]], look.jersey, 17 * bw);
     limb([[hipX, hipY - 4], [shX, shoulderY]], 'rgba(255,255,255,.25)', 5);
+    /* faja lumbar equipada: banda firme en la cintura */
+    if (look.faja) {
+      var beltY = hipY - 12;
+      limb([[hipX - 9 * bw, beltY], [hipX + 9 * bw, beltY]], look.faja.color, 9);
+      ctx.fillStyle = '#ffd24a';
+      ctx.fillRect(hipX - 3, beltY - 3.5, 6, 7);
+    }
     /* brazos: el de lanzar atrás con la jabalina en cruce/bloqueo */
     var elbowT, handT, elbowF, handF;
     if (pose === 'celebrate') {
@@ -684,8 +697,15 @@
       elbowT = [shX + 8 - cycle2 * 8, shoulderY + 16]; handT = [shX + 16 - cycle2 * 10, shoulderY - 8];
       elbowF = [shX - 6 + cycle2 * 10, shoulderY + 18]; handF = [shX + 4 + cycle2 * 14, shoulderY + 2];
     }
-    limb([[shX, shoulderY], elbowF, handF], skinDark, 8.5);
-    limb([[shX, shoulderY], elbowT, handT], skin, 8.5);
+    limb([[shX, shoulderY], elbowF, handF], skinDark, 8.5 * bw);
+    limb([[shX, shoulderY], elbowT, handT], skin, 8.5 * bw);
+    /* codera equipada en el codo del brazo de lanzar */
+    if (look.codera) {
+      ctx.fillStyle = look.codera.color;
+      ctx.beginPath(); ctx.arc(elbowT[0], elbowT[1], 7 * bw, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(elbowT[0], elbowT[1], 7 * bw, 0, Math.PI * 2); ctx.stroke();
+    }
     /* guante en la mano de lanzar */
     ctx.fillStyle = look.guante.color;
     ctx.beginPath(); ctx.arc(handT[0], handT[1], 6.5, 0, Math.PI * 2); ctx.fill();
@@ -695,8 +715,20 @@
     var headX = shX + (pose === 'cruce' ? 8 : 5), headY = shoulderY - 17;
     ctx.fillStyle = skin;
     ctx.beginPath(); ctx.arc(headX, headY, 12, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#2b2118';
-    ctx.beginPath(); ctx.arc(headX - 1, headY - 3, 12, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+    ctx.fillStyle = ap.hairColor || '#2b2118';
+    if (ap.hairStyle === 'rapado') {
+      ctx.beginPath(); ctx.arc(headX - 1, headY - 4, 11.4, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+    } else if (ap.hairStyle === 'cresta') {
+      ctx.beginPath();
+      ctx.moveTo(headX - 9, headY - 8); ctx.lineTo(headX - 2, headY - 22);
+      ctx.lineTo(headX + 3, headY - 10); ctx.lineTo(headX + 9, headY - 18);
+      ctx.lineTo(headX + 11, headY - 6); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(headX - 1, headY - 3, 12, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+      if (ap.hairStyle === 'coleta') {
+        limb([[headX - 10, headY - 6], [headX - 20, headY + 12]], ap.hairColor || '#2b2118', 6);
+      }
+    }
     ctx.fillStyle = skinDark;
     ctx.beginPath(); ctx.arc(headX - 4, headY + 2, 3.4, 0, Math.PI * 2); ctx.fill();
     return { hand: handT, head: [headX, headY] };
@@ -778,6 +810,7 @@
     drawJavelin(ctx, c.width / 2, c.height / 2 - 8, 0.06, c.width * 0.78, JF.equippedRarity(state));
     ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center';
     JF.SLOTS.forEach(function (slot) {
+      if (slotX[slot.id] == null) return; /* camiseta/faja/codera van en la persona */
       var card = JF.CARD_BY_ID[state.equipped[slot.id]];
       var x = c.width * (slotX[slot.id] || 0.5);
       ctx.fillStyle = JF.RARITIES[card.rarity].color;
@@ -799,6 +832,7 @@
   /* Ilustración de cada parte dibujada en SVG, teñida por la rareza. */
   function cardArt(card) {
     var c = card.edition === 'dorada' ? '#ffd24a' : JF.RARITIES[card.rarity].color;
+    var bodyC = card.color || c;
     var common = 'stroke="' + c + '" stroke-width="5" stroke-linecap="round" fill="none"';
     var art = {
       punta: '<path d="M14 62 L86 30 L96 26 L88 40 L30 70 Z" fill="' + c + '" opacity=".9"/>' +
@@ -820,7 +854,18 @@
              '<path d="M24 66 l0 7 M44 66 l0 7 M64 66 l0 7 M84 66 l0 7" stroke="#e8ecf4" stroke-width="3.6" stroke-linecap="round"/>' +
              '<path d="M30 58 C44 56 58 50 70 42" stroke="rgba(255,255,255,.85)" stroke-width="4" fill="none" stroke-linecap="round"/>' +
              '<path d="M52 44 l6 5 M58 39 l6 5" stroke="rgba(0,0,0,.4)" stroke-width="3.4" stroke-linecap="round"/>',
-      guante: '<path d="M38 74 L38 40 a7 7 0 0 1 14 0 L52 30 a7 7 0 0 1 14 0 L66 44 a14 14 0 0 1 12 12 L74 74 Z" fill="' + c + '" opacity=".92"/>'
+      guante: '<path d="M38 74 L38 40 a7 7 0 0 1 14 0 L52 30 a7 7 0 0 1 14 0 L66 44 a14 14 0 0 1 12 12 L74 74 Z" fill="' + c + '" opacity=".92"/>',
+      camiseta: '<path d="M38 16 L18 28 L28 44 L36 38 L36 74 L68 74 L68 38 L76 44 L86 28 L66 16 A14 10 0 0 1 38 16 Z" fill="' + bodyC + '" opacity=".96"/>' +
+             '<path d="M36 62 L68 62 M52 30 L52 74" stroke="rgba(255,255,255,.75)" stroke-width="4"/>' +
+             '<text x="52" y="56" text-anchor="middle" font-size="17" font-weight="900" fill="rgba(255,255,255,.95)">1</text>',
+      faja: '<rect x="12" y="32" width="80" height="26" rx="8" fill="' + bodyC + '" opacity=".96"/>' +
+             '<path d="M12 45 L92 45" stroke="rgba(255,255,255,.7)" stroke-width="4"/>' +
+             '<rect x="42" y="36" width="20" height="18" rx="4" fill="none" stroke="#ffd24a" stroke-width="4"/>' +
+             '<path d="M24 32 L24 58 M80 32 L80 58" stroke="rgba(0,0,0,.35)" stroke-width="4"/>',
+      codera: '<path d="M22 16 L52 46 A18 18 0 0 0 82 62" stroke="' + bodyC + '" stroke-width="17" fill="none" stroke-linecap="round"/>' +
+             '<circle cx="52" cy="46" r="14" fill="' + bodyC + '" opacity=".96"/>' +
+             '<circle cx="52" cy="46" r="14" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="3.4"/>' +
+             '<path d="M34 28 L46 40 M64 56 L76 64" stroke="rgba(0,0,0,.35)" stroke-width="4" stroke-linecap="round"/>'
     };
     /* v3.2: arte con volumen: degradado de rareza, resplandor tras la
        pieza, sombra en el suelo y brillo superior. Deja de ser plano. */
@@ -1303,6 +1348,89 @@
     ms.progress[metric] = (ms.progress[metric] || 0) + (amount || 1);
   }
 
+  /* Vestuario (v5.7): la persona grande con todo lo equipado
+     (camiseta, faja, codera, guante, botas, zapatillas y jabalina)
+     y controles de físico, piel, pelo y color de equipación. El
+     cambio se ve al momento y se guarda en el perfil. */
+  function renderWardrobe() {
+    var c = $('wardrobe-canvas');
+    if (!c) return;
+    var ctx = c.getContext('2d');
+    var look = JF.athleteLook(state);
+    var ap = look.appearance;
+    var sky = ctx.createLinearGradient(0, 0, 0, c.height);
+    sky.addColorStop(0, '#7ec8ff'); sky.addColorStop(0.62, '#dff3ff');
+    sky.addColorStop(0.63, '#3f9e4d'); sky.addColorStop(1, '#2c7a38');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, c.width, c.height);
+    /* pasillo y línea de falta bajo los pies */
+    ctx.fillStyle = '#c96f3b';
+    ctx.beginPath();
+    ctx.moveTo(90, c.height); ctx.lineTo(430, c.height * 0.63);
+    ctx.lineTo(560, c.height * 0.63); ctx.lineTo(760, c.height);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(120, c.height - 26, 640, 7);
+    ctx.fillStyle = 'rgba(10,30,15,.35)';
+    ctx.beginPath(); ctx.ellipse(450, c.height - 18, 120, 15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.translate(450, c.height - 22); ctx.scale(3.0, 3.0);
+    ctx.translate(-450, -(c.height - 22));
+    drawAthlete(ctx, 450, c.height - 22, 'bloqueo', 0.35);
+    ctx.restore();
+    drawJavelin(ctx, 330, 92, 0.16, 330, JF.equippedRarity(state));
+    ctx.font = '900 24px system-ui'; ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(8,14,48,.88)';
+    var buildName = (JF.APPEARANCE.builds.filter(function (b) {
+      return b.id === ap.build; })[0] || {}).name || '';
+    ctx.fillText('Físico ' + buildName.toLowerCase(), 26, 42);
+    ctx.font = '700 17px system-ui'; ctx.fillStyle = 'rgba(8,14,48,.75)';
+    ctx.fillText(look.camiseta.name + ' · ' + look.faja.name + ' · ' + look.codera.name, 26, 68);
+    $('wardrobe-equipped').innerHTML = JF.SLOTS.map(function (slot) {
+      var card = JF.CARD_BY_ID[state.equipped[slot.id]];
+      var col = look[slot.id] ? look[slot.id].color : JF.RARITIES[card.rarity].color;
+      return '<div><small class="muted">' + esc(slot.name) + '</small>' +
+        '<b><span class="wardrobe-dot" style="background:' + col + '"></span>' +
+        esc(card.name) + '</b></div>';
+    }).join('');
+    function group(label, key, options, current) {
+      return '<div class="wardrobe-group"><span>' + label + '</span><div class="wardrobe-options">' +
+        options.map(function (o) {
+          return '<button type="button" class="filter-btn' + (o.id === current ? ' active' : '') +
+            '" data-appearance="' + key + '" data-value="' + o.id +
+            '" aria-pressed="' + (o.id === current) + '">' + esc(o.name) + '</button>';
+        }).join('') + '</div></div>';
+    }
+    function swatches(label, key, colors, current, autoLabel) {
+      return '<div class="wardrobe-group"><span>' + label + '</span><div class="wardrobe-options">' +
+        colors.map(function (col) {
+          var name = col === '' ? (autoLabel || 'Auto') : col;
+          return '<button type="button" class="swatch' + (col === current ? ' active' : '') +
+            '" data-appearance="' + key + '" data-value="' + col + '"' +
+            (col ? ' style="background:' + col + '"' : '') +
+            ' aria-label="' + label + ' ' + name + '" aria-pressed="' + (col === current) + '">' +
+            (col === '' ? 'Auto' : '') + '</button>';
+        }).join('') + '</div></div>';
+    }
+    var cur = JF.cleanAppearance(state.appearance);
+    $('wardrobe-controls').innerHTML =
+      group('Físico', 'build', JF.APPEARANCE.builds, cur.build) +
+      group('Tono de piel', 'skin', JF.APPEARANCE.skins, cur.skin) +
+      group('Pelo', 'hairStyle', JF.APPEARANCE.hairStyles, cur.hairStyle) +
+      swatches('Color de pelo', 'hairColor', JF.APPEARANCE.hairColors, cur.hairColor) +
+      swatches('Color de equipación', 'kitColor', JF.APPEARANCE.kitColors, cur.kitColor, 'Auto (camiseta)');
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#wardrobe-controls [data-appearance]'),
+      function (btn) {
+        btn.addEventListener('click', function () {
+          var patch = {};
+          patch[btn.dataset.appearance] = btn.dataset.value;
+          JF.setAppearance(state, patch);
+          save(); sfx.click(); buzz(18);
+          renderWardrobe(); drawHero();
+          toast('Aspecto guardado: se ve en Inicio, en el VS y en el partido.');
+        });
+      });
+  }
   function renderCards() {
     var stats = JF.teamStats(state);
     $('team-stats').innerHTML = JF.STATS.map(function (k) {
@@ -1314,7 +1442,9 @@
     $('synergy-line').innerHTML = syn && syn.pct
       ? '<b>Sinergia activa:</b> ' +
         esc(JF.SET_BY_ID[syn.setId].name) + ' ×' + syn.count + ' piezas · <b>+' + syn.pct +
-        ' %</b> a todas las estadísticas. Con 6 piezas: +8 %.'
+        ' %</b> a todas las estadísticas.' +
+        (syn.pct < 10 ? ' Con ' + (syn.count + 1) + ' piezas del conjunto, más sinergia (máx. +10 %).'
+          : ' Sinergia máxima.')
       : 'Sin sinergia: equipa 2 o más piezas del mismo conjunto para ganar hasta +10 % a todo.';
     var planEl = $('upgrade-plan');
     if (planEl) {
@@ -1364,7 +1494,7 @@
         '<div class="loadout-grid">' + JF.loadoutSummary(state).map(function(l){
           return '<div class="loadout-card' + (l.active ? ' active' : '') + '">' +
             '<b>' + esc(l.name) + '</b>' +
-            '<small class="muted">' + (l.saved ? l.pieces + '/7 piezas · potencia ' + l.power +
+            '<small class="muted">' + (l.saved ? l.pieces + '/10 piezas · potencia ' + l.power +
               (l.synergyPct ? ' · sinergia +' + l.synergyPct + ' %' : '') : 'Hueco libre') + '</small>' +
             '<small class="loadout-headline">' + esc(l.headline) + '</small>' +
             '<div class="btn-row loadout-actions">' +
@@ -1409,6 +1539,7 @@
       ? cards.map(function (c) { return cardHTML(c); }).join('')
       : '<p class="muted empty-grid">Ninguna carta con esos filtros. Prueba a quitar alguno.</p>';
     bindCardClicks($('card-grid'));
+    renderWardrobe();
     renderCollection();
     drawEquippedJavelin();
   }
@@ -2651,7 +2782,8 @@
       bestResult: null, ghostPoints: null, excitement: 0.25,
       prestigeBefore: JF.prestigeForTrophies(state.trophies),
       arenaBefore: JF.currentArena(state), crowd: 0.25,
-      token: ++matchSeq, phaseSince: Date.now(), flightDone: null, rivalDone: null
+      token: ++matchSeq, phaseSince: Date.now(), flightDone: null, rivalDone: null,
+      heldPointers: {}, heldKeys: {}, judge: null
     };
     pendingDrill = null;
     match.weather = JF.venueWeather(venue.id, JF.dayKey(), match.wind);
@@ -2918,6 +3050,64 @@
       sp.classList.toggle('done', i < ai);
     });
   }
+  /* Entrada fresca por sección (v5.7): si el dedo ya estaba apoyado
+     en la fase anterior (p. ej. cruzando), al cambiar de sección ese
+     puntero queda «viejo»: su mover/soltar no cuenta en la fase nueva
+     hasta que se levante y toque de nuevo. Igual con teclas mantenidas.
+     Sin esto, el toque pensado para los cruces caía directo en el
+     bloqueo y lo disparaba al instante. */
+  var hintHideTimer = null;
+  function showInputHint(msg) {
+    var el = $('input-hint');
+    if (!el) return;
+    if (hintHideTimer) { clearTimeout(hintHideTimer); hintHideTimer = null; }
+    el.textContent = msg || 'Suelta y toca de nuevo';
+    el.classList.remove('hidden');
+  }
+  function hideInputHint() {
+    var el = $('input-hint');
+    if (el) el.classList.add('hidden');
+  }
+  function anyStaleHeld() {
+    if (!match) return false;
+    var stale = false;
+    Object.keys(match.heldPointers || {}).forEach(function (id) {
+      if (match.heldPointers[id]) stale = true;
+    });
+    Object.keys(match.heldKeys || {}).forEach(function (code) {
+      if (match.heldKeys[code]) stale = true;
+    });
+    return stale;
+  }
+  function markHeldStale() {
+    if (!match) return;
+    match.heldPointers = match.heldPointers || {};
+    match.heldKeys = match.heldKeys || {};
+    Object.keys(match.heldPointers).forEach(function (id) { match.heldPointers[id] = true; });
+    Object.keys(match.heldKeys).forEach(function (code) { match.heldKeys[code] = true; });
+    /* El gesto viejo no manda en la sección nueva: otro dedo fresco
+       sí puede tocar aunque el viejo siga apoyado. */
+    match.activePointerId = null;
+    match.drag = null; match.swipe = null; match.charging = false;
+    if (anyStaleHeld()) showInputHint('Suelta y toca de nuevo');
+    else hideInputHint();
+  }
+  function isStalePointer(e) {
+    return !!(e && e.pointerId != null && match && match.heldPointers &&
+      match.heldPointers[e.pointerId]);
+  }
+  function releaseHeldPointer(e) {
+    if (!match || !e || e.pointerId == null || !match.heldPointers) return;
+    delete match.heldPointers[e.pointerId];
+    /* El aviso se queda un momento tras soltar para que se lea. */
+    if (!anyStaleHeld()) {
+      if (hintHideTimer) clearTimeout(hintHideTimer);
+      hintHideTimer = setTimeout(function () {
+        hintHideTimer = null;
+        if (!anyStaleHeld()) hideInputHint();
+      }, 1000);
+    }
+  }
   function setTechStage(stage) {
     if (!match || !match.tech) return;
     var now = performance.now();
@@ -2930,8 +3120,15 @@
         match.tech.crossSides).quality;
     }
     match.tech.stage = stage;
-    match.tech.stageStart = now;
-    match.tech.deadline = now + (TECH_DUR[stage] || 1500);
+    /* Guarda de entrada (v5.7): el toque pensado para la sección
+       anterior no debe caer en esta. En cruce y bloqueo los primeros
+       instantes no cuentan y la aguja arranca tras la guarda, así la
+       ventana verde no se acorta. */
+    var guardMs = stage === 'bloqueo' ? 350 : stage === 'cruce' ? 180 : 0;
+    match.tech.stageStart = now + guardMs;
+    match.tech.deadline = match.tech.stageStart + (TECH_DUR[stage] || 1500);
+    match.inputGuardUntil = now + guardMs;
+    markHeldStale();
     match.runDeadline = match.tech.deadline;
     var zone = $('meter-zone'), btn = $('throw-btn');
     if (stage === 'frente') {
@@ -2959,6 +3156,7 @@
     else if (match.tech.stage === 'bloqueo') finishRun(1);
   }
   function setPhase(phase) {
+    markHeldStale();
     match.phase = phase;
     match.phaseSince = Date.now();
     match.animating = false;
@@ -2967,6 +3165,7 @@
     match.drag = null; match.swipe = null;
     var btn = $('throw-btn'), zone = $('meter-zone');
     if (phase === 'power') {
+      match.judge = null;
       match.runTaps = []; match.runStart = 0; match.runDeadline = 0; match.power = 0;
       match.angle = JF.windIdealAngle(match.wind); match.aimOffset = 0;
       match.tech = { stage: 'frente', stageStart: 0, deadline: 0,
@@ -3093,6 +3292,10 @@
      teclado: Espacio toca/fija y las flechas apuntan. */
   function pressDown(e) {
     if (!match || match.animating || match.finished || (match.flow && match.flow !== 'playing')) return;
+    if (isStalePointer(e)) { showInputHint('Suelta y toca de nuevo'); return; }
+    if (e && e.code && match.heldKeys && match.heldKeys[e.code]) {
+      showInputHint('Suelta la tecla y pulsa de nuevo'); return;
+    }
     /* Un solo puntero manda (v5.6): el segundo dedo no roba el gesto
        ni su soltar puede fijar la altura del primero. */
     if (e && e.pointerId != null) {
@@ -3105,6 +3308,14 @@
     var x = e && e.clientX != null ? e.clientX : 0;
     var y = e && e.clientY != null ? e.clientY : 0;
     if (match.phase === 'power' && match.tech) {
+      if (match.inputGuardUntil && now < match.inputGuardUntil &&
+          (match.tech.stage === 'cruce' || match.tech.stage === 'bloqueo')) {
+        /* Toque de la sección anterior: no cuenta aquí. Suelta y toca. */
+        showInputHint(match.tech.stage === 'bloqueo'
+          ? '¡Espera la verde! Suelta y toca' : 'Suelta y cruza de nuevo');
+        return;
+      }
+      hideInputHint();
       if (!match.runStart) {
         match.runStart = now;
         match.tech.stageStart = now;
@@ -3144,6 +3355,7 @@
       sfx.steps(); buzz(8);
       drawMatchScene(null, now / 1000);
     } else if (match.phase === 'angle') {
+      hideInputHint();
       /* Sin guarda al bajar (v5.6): antes, empezar a arrastrar en los
          400 ms tras el bloqueo se ignoraba y al soltar no pasaba nada.
          El rebote que hay que evitar es el soltar sin arrastre nuevo. */
@@ -3151,6 +3363,7 @@
         offset: match.aimOffset, pointerId: e && e.pointerId != null ? e.pointerId : null,
         startedAt: now };
     } else if (match.phase === 'stability') {
+      hideInputHint();
       match.swipe = { x: x, y: y, lastX: x, lastY: y, t: now,
         pointerId: e && e.pointerId != null ? e.pointerId : null,
         points: [{ x: x, y: y, t: now }] };
@@ -3158,6 +3371,7 @@
   }
   function pressMove(e) {
     if (!match || match.animating || match.finished || (match.flow && match.flow !== 'playing')) return;
+    if (isStalePointer(e)) return; /* dedo de la fase anterior: no apunta ni desliza */
     if (e && e.pointerId != null && match.activePointerId != null &&
         match.activePointerId !== e.pointerId) return;
     var x = e && e.clientX != null ? e.clientX : 0;
@@ -3201,6 +3415,12 @@
   }
   function pressUp(e) {
     if (!match || match.animating || match.finished || (match.flow && match.flow !== 'playing')) return;
+    if (isStalePointer(e)) { releaseHeldPointer(e); return; }
+    if (e && e.code && match.heldKeys && match.heldKeys[e.code]) {
+      delete match.heldKeys[e.code];
+      if (!anyStaleHeld()) hideInputHint();
+      return;
+    }
     if (e && e.pointerId != null && match.activePointerId != null &&
         match.activePointerId !== e.pointerId) return;
     if (e && e.preventDefault) e.preventDefault();
@@ -3299,6 +3519,14 @@
     };
     animateFlight(result, match.flightDone);
     function onFlightDone() {
+      /* Juez del pasillo (v5.7): levanta el banderín blanco si vale
+         y el rojo si es nulo, con silbato y vibración acordes. */
+      match.judge = { foul: !!result.foul, at: performance.now(), who: 'you' };
+      if (result.foul) buzz([90, 50, 90]); else { sfx.whistle(false); buzz([25, 40, 25]); }
+      announce(result.foul ? 'Juez: banderín rojo, lanzamiento nulo.'
+        : 'Juez: banderín blanco, lanzamiento válido.');
+      drawMatchScene({ x: result.rawDistance || result.distance || 0, y: 0,
+        landed: true, foul: result.foul }, performance.now() / 1000);
       var bestBefore = bestOf(match.you);
       var rivalBest = bestOf(match.rivalThrows);
       match.you.push(result);
@@ -3351,6 +3579,7 @@
   }
   function rivalTurn() {
     if (!match || match.finished) return;
+    match.judge = null;
     match.phase = 'rival';
     match.phaseSince = Date.now();
     match.animating = true;
@@ -3431,6 +3660,10 @@
     }, runupMs + 60);
     function onRivalDone() {
       var t = match._rivalPreview || JF.aiThrow(match.rival, null, match.round, match.throwsTotal);
+      match.judge = { foul: !!t.foul, at: performance.now(), who: 'rival' };
+      if (t.foul) buzz([70, 40, 70]); else sfx.whistle(false);
+      announce(t.foul ? 'Juez: banderín rojo para el rival, nulo.'
+        : 'Juez: banderín blanco para el rival, válido.');
       match._rivalPreview = null;
       match.rivalThrows.push(t);
       if (t.foul) { sfx.gasp(); sfx.foul(); rivalReact('rivalFoul'); $('match-message').textContent = '✖ ' + match.rival.name + ' hace falta. Tu turno.'; }
@@ -3826,6 +4059,78 @@
           ctx.stroke();
         }
       }
+    }
+    ctx.restore();
+  }
+  /* Juez con banderines (v5.7): figura al final del pasillo en la
+     escena 3D y, para que el veredicto se lea siempre en móvil
+     aunque la cámara siga a la jabalina, el mismo juez en una
+     esquina de la pantalla como en la tele. Banderín blanco =
+     válido, rojo = nulo; sin veredicto, los dos abajo. */
+  function judgeVerdict(flight) {
+    if (match && match.judge) return match.judge;
+    if (flight && flight.landed) return { foul: !!flight.foul, at: 0 };
+    return null;
+  }
+  function drawJudgeInset(ctx, W, H, flight, time) {
+    if (!match || match.finished) return;
+    var verdict = judgeVerdict(flight);
+    var raise = 1;
+    if (verdict && verdict.at) {
+      raise = calmVisuals() ? 1
+        : Math.max(0, Math.min(1, (performance.now() - verdict.at) / 380));
+      raise = 1 - Math.pow(1 - raise, 3);
+    }
+    var s = Math.max(46, Math.min(78, Math.min(W, H) * 0.16));
+    var cx = W - s * 0.72, baseY = H * 0.30;
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,14,48,.78)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(cx - s * 0.62, baseY - s * 1.22, s * 1.24, s * 1.86, 14);
+    else ctx.rect(cx - s * 0.62, baseY - s * 1.22, s * 1.24, s * 1.86);
+    ctx.fill();
+    ctx.strokeStyle = verdict ? (verdict.foul ? '#e63950' : '#ffffff')
+      : 'rgba(255,255,255,.45)';
+    ctx.lineWidth = verdict ? 3 : 1.6; ctx.stroke();
+    var hipY = baseY + s * 0.18, shY = baseY - s * 0.34, headY = baseY - s * 0.58;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#18213d'; ctx.lineWidth = s * 0.13;
+    ctx.beginPath(); ctx.moveTo(cx, hipY); ctx.lineTo(cx - s * 0.16, baseY + s * 0.34);
+    ctx.moveTo(cx, hipY); ctx.lineTo(cx + s * 0.16, baseY + s * 0.34); ctx.stroke();
+    ctx.strokeStyle = '#f2f5ff'; ctx.lineWidth = s * 0.24;
+    ctx.beginPath(); ctx.moveTo(cx, hipY); ctx.lineTo(cx, shY); ctx.stroke();
+    function arm(side, up, color) {
+      var handX = cx + side * s * (0.3 + up * 0.14);
+      var handY = shY + s * (0.34 - up * 0.78);
+      ctx.strokeStyle = '#f0b48a'; ctx.lineWidth = s * 0.1;
+      ctx.beginPath(); ctx.moveTo(cx, shY + s * 0.04); ctx.lineTo(handX, handY); ctx.stroke();
+      var wave = calmVisuals() ? 0 : Math.sin(time * 7 + side) * s * 0.03;
+      ctx.strokeStyle = '#dfe6f2'; ctx.lineWidth = Math.max(2, s * 0.035);
+      ctx.beginPath(); ctx.moveTo(handX, handY + s * 0.1);
+      ctx.lineTo(handX, handY - s * 0.34); ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(handX, handY - s * 0.34);
+      ctx.lineTo(handX + side * s * 0.4, handY - s * 0.26 + wave);
+      ctx.lineTo(handX + side * s * 0.4, handY - s * 0.05 + wave);
+      ctx.lineTo(handX, handY - s * 0.1);
+      ctx.closePath(); ctx.fill();
+      if (color === '#ffffff') {
+        ctx.strokeStyle = 'rgba(24,33,61,.55)'; ctx.lineWidth = 1.4; ctx.stroke();
+      }
+    }
+    arm(-1, verdict && verdict.foul ? raise : 0, '#e63950');
+    arm(1, verdict && !verdict.foul ? raise : 0, '#ffffff');
+    ctx.fillStyle = '#f0b48a';
+    ctx.beginPath(); ctx.arc(cx, headY, s * 0.17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#18213d';
+    ctx.beginPath(); ctx.arc(cx, headY - s * 0.04, s * 0.17, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillRect(cx - s * 0.17, headY - s * 0.06, s * 0.42, s * 0.05);
+    if (verdict) {
+      ctx.font = '900 ' + Math.round(s * 0.24) + 'px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = verdict.foul ? '#ff8fa3' : '#ffffff';
+      ctx.fillText(verdict.foul ? '¡NULO!' : '¡VÁLIDO!', cx, baseY + s * 0.54);
     }
     ctx.restore();
   }
@@ -4531,6 +4836,44 @@
     }
     var athleteX = athleteX0;
     drawAthlete3D(athleteX, isRival);
+    drawRunwayJudge();
+    /* Juez al final del pasillo (v5.7), junto a la línea de falta,
+       con un banderín en cada mano. Al caer la jabalina levanta el
+       blanco si el tiro vale y el rojo si es nulo. */
+    function drawRunwayJudge() {
+      var verdict = judgeVerdict(flight);
+      var raise = 1;
+      if (verdict && verdict.at) {
+        raise = calmVisuals() ? 1
+          : Math.max(0, Math.min(1, (performance.now() - verdict.at) / 380));
+        raise = 1 - Math.pow(1 - raise, 3);
+      }
+      var jx = 1.7, jz2 = 3.6;
+      var wave = calmVisuals() ? 0 : Math.sin(time * 7) * 0.05;
+      line3({ x: jx, y: 0, z: jz2 - 0.16 }, { x: jx, y: 0.86, z: jz2 - 0.05 }, '#18213d', 0.17);
+      line3({ x: jx, y: 0, z: jz2 + 0.16 }, { x: jx, y: 0.86, z: jz2 + 0.05 }, '#232c52', 0.17);
+      line3({ x: jx, y: 0.82, z: jz2 }, { x: jx, y: 1.38, z: jz2 }, '#f2f5ff', 0.3);
+      var jHead = proj({ x: jx, y: 1.58, z: jz2 });
+      if (jHead) {
+        ctx.fillStyle = '#f0b48a';
+        ctx.beginPath(); ctx.arc(jHead.x, jHead.y, Math.max(3, jHead.s * 0.14), 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#18213d';
+        ctx.beginPath(); ctx.arc(jHead.x, jHead.y - Math.max(1, jHead.s * 0.05),
+          Math.max(3, jHead.s * 0.14), Math.PI, Math.PI * 2); ctx.fill();
+      }
+      function flagArm(side, up, color) {
+        var hand = { x: jx + side * 0.1, y: 1.02 + up * 0.72, z: jz2 + side * (0.34 + up * 0.14) };
+        line3({ x: jx, y: 1.34, z: jz2 + side * 0.14 }, hand, '#f0b48a', 0.11);
+        var top = { x: hand.x, y: hand.y + 0.52, z: hand.z };
+        line3({ x: hand.x, y: hand.y - 0.12, z: hand.z }, top, '#dfe6f2', 0.035);
+        poly([top,
+              { x: top.x + 0.62, y: top.y - 0.08 + wave, z: top.z },
+              { x: top.x + 0.62, y: top.y - 0.42 + wave, z: top.z },
+              { x: top.x, y: top.y - 0.34, z: top.z }], color);
+      }
+      flagArm(-1, verdict && verdict.foul ? raise : 0, '#e63950');
+      flagArm(1, verdict && !verdict.foul ? raise : 0, '#ffffff');
+    }
     function drawAthlete3D(ax, rival) {
       /* Persona real con equipamiento visible (v2.9): proporciones y
          articulaciones creíbles, camiseta del conjunto, zapatillas,
@@ -4538,9 +4881,11 @@
          Postura según la fase técnica: frente, cruzando, bloqueo,
          apuntar/suelta o vuelo. El rival lleva su propio equipo. */
       var look = JF.athleteLook(state);
+      var ap = look.appearance || {};
       var jersey = rival ? '#e63950' : look.jersey;
-      var skin = rival ? '#8a5a3b' : '#c98a5e';
-      var skinDark = rival ? '#74492e' : '#b57a50';
+      var skin = rival ? '#8a5a3b' : (ap.skin || '#c98a5e');
+      var skinDark = rival ? '#74492e' : (ap.skinDark || '#b57a50');
+      var bw = rival ? 1 : (ap.width || 1); /* físico del vestuario */
       var shorts = rival ? '#232c52' : '#17204a';
       var stage = flight ? 'vuelo'
         : rival && match && match.phase === 'rival' ? (match.rivalPose || 'frente')
@@ -4702,16 +5047,29 @@
       shoe3(footL, rival ? '#ffd24a' : look.zapatillas.color);
       /* Torso como polígono con hombros, cintura y luz lateral: ya no
          es una línea gruesa, es una camiseta sobre un cuerpo. */
-      var shL = { x: chest.x, y: chest.y + 0.06, z: chest.z - 0.27 };
-      var shR = { x: chest.x, y: chest.y + 0.06, z: chest.z + 0.27 };
-      var waL = { x: hip.x, y: hip.y + 0.02, z: hip.z - 0.2 };
-      var waR = { x: hip.x, y: hip.y + 0.02, z: hip.z + 0.2 };
+      var shL = { x: chest.x, y: chest.y + 0.06, z: chest.z - 0.27 * bw };
+      var shR = { x: chest.x, y: chest.y + 0.06, z: chest.z + 0.27 * bw };
+      var waL = { x: hip.x, y: hip.y + 0.02, z: hip.z - 0.2 * bw };
+      var waR = { x: hip.x, y: hip.y + 0.02, z: hip.z + 0.2 * bw };
       poly([shL, shR, waR, waL], jersey);
       poly([shR, { x: chest.x + 0.04, y: chest.y - 0.2, z: chest.z + 0.05 },
             { x: hip.x + 0.04, y: hip.y + 0.1, z: hip.z + 0.04 }, waR],
            'rgba(255,255,255,.22)');
       line3({ x: hip.x + 0.05, y: hip.y + 0.3, z: hip.z - 0.2 },
             { x: hip.x + 0.05, y: hip.y + 0.3, z: hip.z + 0.2 }, 'rgba(255,255,255,.75)', 0.07);
+      /* Faja lumbar equipada (v5.7): banda firme con hebilla dorada */
+      if (!rival && look.faja) {
+        poly([{ x: hip.x - 0.03, y: hip.y + 0.24, z: hip.z - 0.22 * bw },
+              { x: hip.x - 0.03, y: hip.y + 0.24, z: hip.z + 0.22 * bw },
+              { x: hip.x - 0.03, y: hip.y + 0.06, z: hip.z + 0.21 * bw },
+              { x: hip.x - 0.03, y: hip.y + 0.06, z: hip.z - 0.21 * bw }], look.faja.color);
+        var buckle = proj({ x: hip.x + 0.08, y: hip.y + 0.15, z: hip.z });
+        if (buckle) {
+          ctx.fillStyle = '#ffd24a';
+          ctx.fillRect(buckle.x - buckle.s * 0.07, buckle.y - buckle.s * 0.055,
+            buckle.s * 0.14, buckle.s * 0.11);
+        }
+      }
       /* cuello/trapecio, sombra del pecho y franja lateral de la camiseta */
       limb3({ x: chest.x + 0.02, y: chest.y + 0.02, z: chest.z },
             { x: head.x - 0.03, y: head.y - 0.14, z: head.z }, 0.2, 0.13, skinDark);
@@ -4750,8 +5108,18 @@
         handF = { x: chest.x + 0.16 + pump * 1.5, y: chest.y - 0.08, z: 0.34 };
       }
       /* Brazos cónicos con manga, bíceps y antebrazo */
-      limb3(chest, elbowF, 0.2, 0.15, jersey); limb3(elbowF, handF, 0.17, 0.1, skinDark);
-      limb3(chest, elbowT, 0.21, 0.16, jersey); limb3(elbowT, handT, 0.18, 0.1, skin);
+      limb3(chest, elbowF, 0.2 * bw, 0.15, jersey); limb3(elbowF, handF, 0.17 * bw, 0.1, skinDark);
+      limb3(chest, elbowT, 0.21 * bw, 0.16, jersey); limb3(elbowT, handT, 0.18 * bw, 0.1, skin);
+      /* Codera equipada (v5.7) en el codo del brazo de lanzar */
+      if (!rival && look.codera) {
+        var codP = proj(elbowT);
+        if (codP) {
+          ctx.fillStyle = look.codera.color;
+          ctx.beginPath(); ctx.arc(codP.x, codP.y, Math.max(3, codP.s * 0.13 * bw), 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = Math.max(1.4, codP.s * 0.025);
+          ctx.beginPath(); ctx.arc(codP.x, codP.y, Math.max(3, codP.s * 0.13 * bw), 0, Math.PI * 2); ctx.stroke();
+        }
+      }
       var gloveP = proj(handT);
       if (gloveP) {
         ctx.fillStyle = rival ? '#232c52' : look.guante.color;
@@ -4761,9 +5129,32 @@
       if (hp2) {
         ctx.fillStyle = skin;
         ctx.beginPath(); ctx.arc(hp2.x, hp2.y, Math.max(3.5, hp2.s * 0.17), 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = rival ? '#14100c' : '#2b2118';
-        ctx.beginPath(); ctx.arc(hp2.x - hp2.s * 0.02, hp2.y - hp2.s * 0.055,
-          Math.max(3.5, hp2.s * 0.17), Math.PI * 0.92, Math.PI * 2.08); ctx.fill();
+        ctx.fillStyle = rival ? '#14100c' : (ap.hairColor || '#2b2118');
+        var hr0 = Math.max(3.5, hp2.s * 0.17);
+        if (!rival && ap.hairStyle === 'cresta') {
+          ctx.beginPath();
+          ctx.moveTo(hp2.x - hr0 * 0.8, hp2.y - hr0 * 0.5);
+          ctx.lineTo(hp2.x - hr0 * 0.1, hp2.y - hr0 * 1.9);
+          ctx.lineTo(hp2.x + hr0 * 0.35, hp2.y - hr0 * 0.7);
+          ctx.lineTo(hp2.x + hr0 * 0.85, hp2.y - hr0 * 1.5);
+          ctx.lineTo(hp2.x + hr0 * 0.95, hp2.y - hr0 * 0.3);
+          ctx.closePath(); ctx.fill();
+        } else if (!rival && ap.hairStyle === 'rapado') {
+          ctx.beginPath(); ctx.arc(hp2.x - hp2.s * 0.02, hp2.y - hp2.s * 0.075,
+            hr0 * 0.96, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
+        } else {
+          ctx.beginPath(); ctx.arc(hp2.x - hp2.s * 0.02, hp2.y - hp2.s * 0.055,
+            hr0, Math.PI * 0.92, Math.PI * 2.08); ctx.fill();
+          if (!rival && ap.hairStyle === 'coleta') {
+            ctx.strokeStyle = ap.hairColor || '#2b2118'; ctx.lineCap = 'round';
+            ctx.lineWidth = Math.max(2.5, hp2.s * 0.07);
+            ctx.beginPath();
+            ctx.moveTo(hp2.x - hr0 * 0.85, hp2.y - hr0 * 0.4);
+            ctx.quadraticCurveTo(hp2.x - hr0 * 1.7, hp2.y + hr0 * 0.5,
+              hp2.x - hr0 * 1.5, hp2.y + hr0 * 1.6);
+            ctx.stroke();
+          }
+        }
         /* cinta del conjunto en la frente */
         ctx.strokeStyle = jersey; ctx.lineWidth = Math.max(2, hp2.s * 0.055);
         ctx.beginPath(); ctx.arc(hp2.x, hp2.y - hp2.s * 0.02, Math.max(3.5, hp2.s * 0.165),
@@ -5313,6 +5704,7 @@
       ctx.stroke();
     }
     ctx.restore();
+    drawJudgeInset(ctx, W, H, flight, time);
   }
   function drawMatchScene(flight, t, who) {
     try {
@@ -5522,7 +5914,7 @@
       '<li><b>Equipo:</b> una carta por parte (punta, asta, encordado, cola, botas, guante y zapatillas). Las botas bloquean al final de la carrera; las zapatillas mandan en la aproximación. Las copias repetidas suben el nivel hasta 10 o se venden por fragmentos para fabricar la carta que te falta.</li>' +
       '<li><b>Partido:</b> gana el mejor de 3 tiros. La marca roja del campo es la que tienes que batir y la verde, tu mejor tiro. Al acabar verás el resultado con la tabla de tiros y tus recompensas: desde ahí puedes <b>jugar otra partida</b>, ver la repetición o <b>volver a Inicio</b>. Abandonar solo sirve para salir a mitad de partido. Modos Diana, Viento extremo y Final a un tiro pagan más; cada día hay reto diario, misiones, sobre gratis y premio por racha de entrada.</li>' +
       '<li><b>Sobres y logros:</b> el cofre se abre y las cartas salen de una en una, de menor a mayor rareza, con más animación cuanto mejor es la carta; toca para revelar la siguiente o salta al resumen. Todo se gana jugando, sin dinero real. La piedad garantiza épica tras 18 sobres sin ella, y los logros de Perfil pagan monedas una vez.</li>' +
-      '<li><b>Conjuntos y evento:</b> 112 cartas en 6 conjuntos; equipar 2+ piezas del mismo da sinergia (hasta +10 %). Completa conjuntos en el álbum o gana 3 partidos del evento semanal para conseguir las Leyendas Doradas, que no salen en sobres.</li>' +
+      '<li><b>Conjuntos y evento:</b> 160 cartas en 6 conjuntos; equipar 2+ piezas del mismo da sinergia (hasta +10 %). Completa conjuntos en el álbum o gana 3 partidos del evento semanal para conseguir las Leyendas Doradas, que no salen en sobres.</li>' +
       '<li><b>Estadios y pase:</b> hay 7 estadios que se desbloquean por liga o récord, cada uno con su viento y premio. El pase de temporada cambia cada mes: 30 niveles por jugar, premium solo con monedas del juego.</li>' +
       '</ol>' +
       '<button class="btn btn-big" type="button" id="help-ok">¡Entendido!</button>');
@@ -5630,6 +6022,10 @@
   matchEl.addEventListener('pointerdown', function (e) {
     if (isMatchControl(e)) return;
     try { matchEl.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+    if (match) {
+      match.heldPointers = match.heldPointers || {};
+      if (match.heldPointers[e.pointerId] == null) match.heldPointers[e.pointerId] = false;
+    }
     pressDown(e);
   });
   matchEl.addEventListener('pointermove', function (e) {
@@ -5637,9 +6033,13 @@
   });
   matchEl.addEventListener('pointerup', function (e) {
     if (!isMatchControl(e)) pressUp(e);
+    releaseHeldPointer(e);
   });
   function pressCancel(e) {
-    if (!match || match.finished || match.animating) return;
+    if (match && e && e.pointerId != null && isStalePointer(e)) {
+      releaseHeldPointer(e); return;
+    }
+    if (!match || match.finished || match.animating) { releaseHeldPointer(e); return; }
     if (e && e.pointerId != null && match.activePointerId != null &&
         match.activePointerId !== e.pointerId) return;
     /* Cancelación del toque (llamada, gesto del sistema, dedo que sale,
@@ -5649,6 +6049,7 @@
     if (match.phase === 'angle' && match.drag) { finalizeAngle(e); return; }
     match.drag = null; match.swipe = null;
     match.activePointerId = null; match.spaceDownPhase = null;
+    releaseHeldPointer(e);
     if (match.phase === 'power' || match.phase === 'angle' || match.phase === 'stability') {
       $('throw-btn').disabled = false;
       startNeedle();
@@ -5719,6 +6120,11 @@
       else askQuitMatch();
       return;
     }
+    if (match && (e.code === 'Space' || e.code.indexOf('Arrow') === 0)) {
+      match.heldKeys = match.heldKeys || {};
+      if (!e.repeat && match.heldKeys[e.code] == null) match.heldKeys[e.code] = false;
+      if (match.heldKeys[e.code]) { e.preventDefault(); return; } /* tecla de la fase anterior */
+    }
     if (e.code === 'Space' && !e.repeat) { e.preventDefault(); pressDown(e); }
     if (match && match.flow === 'playing' && match.phase === 'power' && match.tech &&
         match.tech.stage === 'cruce' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && !e.repeat) {
@@ -5737,6 +6143,10 @@
   document.addEventListener('keyup', function (e) {
     if ($('match').classList.contains('hidden')) return;
     if (e.code === 'Space') { e.preventDefault(); pressUp(e); }
+    if (match && match.heldKeys) {
+      delete match.heldKeys[e.code];
+      if (!anyStaleHeld()) hideInputHint();
+    }
   });
   $('sound-btn').addEventListener('click', function () {
     state.sound = !state.sound; save(); renderWallet();
@@ -5928,7 +6338,7 @@
   }
   if (!state.tutorialDone) {
     showModal('<h2>Bienvenido a Javelin Forge</h2>' +
-      '<p>Equipa <b>cartas</b> en las 7 partes de tu equipo (punta, asta, encordado, cola, botas, guante y zapatillas), ' +
+      '<p>Equipa <b>cartas</b> en las 10 partes de tu equipo (punta, asta, encordado, cola, botas, guante, zapatillas, camiseta, faja y codera), ' +
       'gana partidos contra rivales de tu liga y sube hasta la <b>Liga del Olimpo</b>.</p>' +
       '<p class="muted">Lanzar es técnica real: carrera de frente, pasos cruzados, bloqueo, altura según el viento y suelta. Las cartas hacen el resto.</p>' +
       '<button class="btn btn-big" type="button" id="tutorial-ok">¡A lanzar!</button>');

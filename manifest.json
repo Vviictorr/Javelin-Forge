@@ -4,7 +4,7 @@
     "games",
     "sports"
   ],
-  "description": "Javelin Forge: equipa cartas en las 7 partes de tu equipo, gana ligas en 7 estadios y completa el pase de temporada mensual.",
+  "description": "Javelin Forge: equipa cartas en las 10 partes de tu equipo, gana ligas en 7 estadios y completa el pase de temporada mensual.",
   "dir": "ltr",
   "prefer_related_applications": false,
   "display": "standalone",

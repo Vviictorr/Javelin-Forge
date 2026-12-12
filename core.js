@@ -1,4 +1,4 @@
-/* Javelin Forge v5.9 · lógica pura del juego (sin DOM).
+/* Javelin Forge v6.6 · lógica pura del juego (sin DOM).
    Se carga como script clásico en el navegador (window.JF) y en Node para
    las pruebas (module.exports). Sin dependencias: funciona en GitHub Pages,
    en el ZIP file:// y sin conexión. */
@@ -169,7 +169,31 @@
   };
   /* Color propio de cada camiseta/faja/codera por posición en el
      catálogo: equiparlas tiñe al personaje, no solo suma números. */
+  /* Color propio por carta en las 10 partes (v6.3): antes solo
+     camiseta/faja/codera lo tenían y las demás se distinguían solo
+     por la rareza. Determinista por posición, sin tocar números. */
   var BODY_COLORS = {
+    punta: ['#c0c8d4', '#8d99ae', '#d5d8dc', '#aeb8c6', '#f2f5ff', '#7f8c9b',
+      '#ffd24a', '#c9a24a', '#e8b48c', '#9fb3c8', '#ff8a3d', '#b06bff',
+      '#4aa8ff', '#ff4d6d', '#ffd24a'],
+    asta: ['#8a5a3b', '#6e452a', '#4d5656', '#232c52', '#117a65', '#1a5276',
+      '#b9770e', '#7d3c98', '#101a4a', '#2e4053', '#c0392b', '#3ddc97',
+      '#ffb02e', '#ff4d6d', '#ffd24a'],
+    encordado: ['#2b2118', '#5a3a1e', '#17204a', '#e63950', '#f2f5ff', '#232c52',
+      '#ffd24a', '#101a4a', '#c8102e', '#4aa8ff', '#3ddc97', '#b06bff',
+      '#ff8a3d', '#ff4d6d', '#ffd24a'],
+    cola: ['#9fb3c8', '#4aa8ff', '#3ddc97', '#ffb02e', '#e63950', '#b06bff',
+      '#ffd24a', '#f2f5ff', '#ff8a3d', '#117a65', '#c8102e', '#232c52',
+      '#ff4d6d', '#7d3c98', '#ffd24a'],
+    botas: ['#232c52', '#101a4a', '#e63950', '#f2f5ff', '#117a65', '#ffb02e',
+      '#ffd24a', '#c8102e', '#4aa8ff', '#2b2118', '#ff8a3d', '#b06bff',
+      '#3ddc97', '#ff4d6d', '#ffd24a'],
+    guante: ['#17204a', '#e63950', '#f2f5ff', '#232c52', '#ffb02e', '#117a65',
+      '#ffd24a', '#101a4a', '#c8102e', '#4aa8ff', '#ff8a3d', '#b06bff',
+      '#3ddc97', '#ff4d6d', '#ffd24a'],
+    zapatillas: ['#f2f5ff', '#3ddc97', '#4aa8ff', '#ffb02e', '#e63950', '#232c52',
+      '#ffd24a', '#ff8a3d', '#101a4a', '#b06bff', '#c8102e', '#117a65',
+      '#ff4d6d', '#7d3c98', '#ffd24a'],
     camiseta: ['#3ddc97', '#f2f5ff', '#4aa8ff', '#e63950', '#17204a', '#ffb02e',
       '#ffd24a', '#c8102e', '#ff4d6d', '#9fb3c8', '#ff8a3d', '#232c52',
       '#101a4a', '#b06bff', '#ffd24a'],
@@ -372,8 +396,14 @@
     var s = defaultState();
     if (!raw || typeof raw !== 'object') return s;
     ['coins', 'trophies', 'division', 'record', 'matches', 'wins', 'throws', 'fouls', 'packsOpened', 'bestStreak', 'streak']
-      .forEach(function (k) { if (isFinite(raw[k])) s[k] = Math.max(0, Number(raw[k])); });
+      .forEach(function (k) { if (isFinite(raw[k])) s[k] = Math.min(1e9, Math.max(0, Number(raw[k]))); });
     s.division = Math.min(DIVISIONS.length - 1, Math.floor(s.division));
+    /* División coherente con trofeos siempre (v6.2): una copia sin
+       division pero con trofeos no deja la liga en Barro con
+       «te faltan -3610». Nunca baja a nadie: manda el mayor. */
+    for (var di = DIVISIONS.length - 1; di > s.division; di--) {
+      if (s.trophies >= DIVISIONS[di].trophies) { s.division = di; break; }
+    }
     if (raw.owned && typeof raw.owned === 'object') {
       Object.keys(raw.owned).forEach(function (id) {
         if (!CARD_BY_ID[id]) return;
@@ -390,7 +420,22 @@
         if (id && CARD_BY_ID[id] && CARD_BY_ID[id].slot === slot.id && s.owned[id]) s.equipped[slot.id] = id;
       });
     }
-    if (raw.missions && typeof raw.missions === 'object') s.missions = raw.missions;
+    if (raw.missions && typeof raw.missions === 'object' && !Array.isArray(raw.missions)) {
+      Object.keys(raw.missions).slice(-14).forEach(function (day) {
+        var md = raw.missions[day];
+        if (!md || typeof md !== 'object' || Array.isArray(md)) return;
+        var clean = { progress: {}, claimed: {} };
+        if (md.progress && typeof md.progress === 'object') {
+          Object.keys(md.progress).forEach(function (k) {
+            if (isFinite(md.progress[k])) clean.progress[k] = Math.max(0, Math.min(1e6, Number(md.progress[k])));
+          });
+        }
+        if (md.claimed && typeof md.claimed === 'object') {
+          Object.keys(md.claimed).forEach(function (k) { if (md.claimed[k]) clean.claimed[k] = true; });
+        }
+        s.missions[day] = clean;
+      });
+    }
     s.sound = raw.sound !== false;
     s.tutorialDone = !!raw.tutorialDone;
     s.tutorial3dDone = !!raw.tutorial3dDone;
@@ -1348,6 +1393,27 @@
     }
     return out;
   }
+  /* Misiones de días pasados completadas sin cobrar (v6.4): se
+     cobran solas al cambiar de día, como el pase semanal. */
+  function settleDailyMissions(state, today) {
+    if (!state || !state.missions || typeof state.missions !== 'object') return { coins: 0, count: 0 };
+    var todayKey = typeof today === 'string' && today ? today : dayKey();
+    var coins = 0, count = 0;
+    Object.keys(state.missions).forEach(function (day) {
+      if (day >= todayKey) return;
+      var ms = state.missions[day] || {};
+      missionsForDay(day).forEach(function (m) {
+        if (!(ms.claimed || {})[m.id] && ((ms.progress || {})[m.metric] || 0) >= m.goal) {
+          if (!ms.claimed) ms.claimed = {};
+          ms.claimed[m.id] = true;
+          coins += m.reward; count += 1;
+        }
+      });
+      delete state.missions[day];
+    });
+    if (coins) state.coins += coins;
+    return { coins: coins, count: count };
+  }
 
 
   /* ---------------- Colección, auto-equipo y comparación (v2.2) ---------------- */
@@ -1394,6 +1460,32 @@
     if (!state.setRewards) state.setRewards = {};
     state.setRewards[setId] = dayKey();
     var coins = row.reward;
+    var legend = nextLegendCard(state);
+    var granted = null;
+    if (legend) granted = grantCard(state, legend.id);
+    else coins += 1500;
+    state.coins += coins;
+    return { ok: true, coins: coins, legendId: granted ? granted.id : null };
+  }
+  /* Evento anclado a su semana (v6.3): si el partido cruza el lunes,
+     la victoria cuenta en la semana en la que empezaste el evento y
+     su premio se cobra ahí, sin robar ni regalar la semana nueva. */
+  function recordEventResultForWeek(state, won, week) {
+    if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
+    if (!state.eventState || state.eventState.week !== week) {
+      state.eventState = { week: week, wins: 0, claimed: false };
+    }
+    if (won) { state.eventState.wins += 1; state.eventWinsTotal = (state.eventWinsTotal || 0) + 1; }
+    return state.eventState;
+  }
+  function claimEventRewardForWeek(state, week, coinReward) {
+    if (!state || typeof state !== 'object' || Array.isArray(state)) return { ok: false, wins: 0 };
+    var es = state.eventState;
+    if (!es || es.week !== week || es.claimed || es.wins < EVENT_GOAL_WINS) {
+      return { ok: false, wins: es && es.week === week ? es.wins : 0 };
+    }
+    es.claimed = true;
+    var coins = isFinite(coinReward) ? Math.max(0, Math.round(coinReward)) : 0;
     var legend = nextLegendCard(state);
     var granted = null;
     if (legend) granted = grantCard(state, legend.id);
@@ -1969,8 +2061,10 @@
     return reward.label;
   }
   /* Cobra una recompensa concreta si el nivel está alcanzado y sin cobrar. */
+  var ensuringPass = false;
   function claimPassReward(state, level, track, rng) {
     if (!state || typeof state !== 'object' || !state.pass) return { ok: false };
+    if (!ensuringPass) ensurePass(state);
     if (track === 'premium' && !state.pass.premium) return { ok: false, reason: 'premium' };
     if (level < 1 || level > PASS_LEVELS) return { ok: false };
     if (passLevel(state.pass.xp) < level) return { ok: false, reason: 'level' };
@@ -1992,6 +2086,7 @@
   function claimAllPassRewards(state, rng) {
     var texts = [];
     if (!state || typeof state !== 'object' || !state.pass) return texts;
+    if (!ensuringPass) ensurePass(state);
     var lvl = passLevel(state.pass.xp);
     for (var i = 1; i <= lvl; i++) {
       ['free', 'premium'].forEach(function (track) {
@@ -2002,7 +2097,9 @@
     return texts;
   }
   function buyPremiumPass(state) {
-    if (!state || typeof state !== 'object' || !state.pass || state.pass.premium) return { ok: false };
+    if (!state || typeof state !== 'object' || !state.pass) return { ok: false };
+    ensurePass(state);
+    if (state.pass.premium) return { ok: false };
     if (state.coins < PASS_PREMIUM_COST) return { ok: false, reason: 'coins', cost: PASS_PREMIUM_COST };
     state.coins -= PASS_PREMIUM_COST;
     state.pass.premium = true;
@@ -2035,12 +2132,25 @@
     var season = seasonOf(date);
     if (!state.pass) { state.pass = newPass(season.id); return { rolled: false, summary: null }; }
     if (state.pass.season === season.id) return { rolled: false, summary: null };
+    /* Liquidar la semana vieja en el pase viejo antes de cobrarlo,
+       y si la semana sigue siendo la misma, arrastrar su progreso. */
+    var sameWeek = state.pass.week === weekKey(date);
+    var carryWeekly = sameWeek ? state.pass.weekly : null;
+    var carryClaimed = sameWeek ? state.pass.weeklyClaimed : null;
+    settlePassWeek(state, date);
     var oldLevel = passLevel(state.pass.xp);
+    ensuringPass = true;
     var texts = claimAllPassRewards(state);
+    ensuringPass = false;
     state.bestPassLevel = Math.max(state.bestPassLevel || 0, oldLevel);
     var summary = { season: state.pass.season, level: oldLevel, rewards: texts };
     state.passSummary = summary;
     state.pass = newPass(season.id);
+    if (sameWeek) {
+      state.pass.week = weekKey(date);
+      state.pass.weekly = carryWeekly || {};
+      state.pass.weeklyClaimed = carryClaimed || {};
+    }
     return { rolled: true, summary: summary };
   }
   function addPassXp(state, amount, date) {
@@ -2053,13 +2163,33 @@
     return { levelBefore: before, levelAfter: after, xp: state.pass.xp };
   }
   /* Registra actividad: XP del pase + progreso de misiones semanales. */
+  /* Semana del pase que se cierra (v6.3): las misiones semanales ya
+     completadas sin cobrar se cobran solas antes de reiniciar la
+     semana, como el pase al cambiar de mes. Nada se pierde en
+     silencio por jugar un domingo a las 23:59. */
+  function settlePassWeek(state, date) {
+    if (!state || !state.pass) return 0;
+    var wk = weekKey(date);
+    if (!state.pass.week || state.pass.week === wk) return 0;
+    var gained = 0;
+    passWeeklyMissions(state.pass.week).forEach(function (m) {
+      if (!state.pass.weeklyClaimed[m.id] && (state.pass.weekly[m.metric] || 0) >= m.goal) {
+        state.pass.weeklyClaimed[m.id] = true;
+        gained += PASS_XP.weeklyMission;
+      }
+    });
+    state.pass.week = wk; state.pass.weekly = {}; state.pass.weeklyClaimed = {};
+    if (gained) {
+      state.pass.xp += gained;
+      state.bestPassLevel = Math.max(state.bestPassLevel || 0, passLevel(state.pass.xp));
+    }
+    return gained;
+  }
   function recordPassActivity(state, metric, amount, date) {
     if (!state || typeof state !== 'object' || Array.isArray(state)) return { levelBefore: 0, levelAfter: 0, xp: 0 };
     ensurePass(state, date);
-    var wk = weekKey(date);
-    if (state.pass.week !== wk) {
-      state.pass.week = wk; state.pass.weekly = {}; state.pass.weeklyClaimed = {};
-    }
+    settlePassWeek(state, date);
+    if (!state.pass.week) state.pass.week = weekKey(date);
     state.pass.weekly[metric] = (state.pass.weekly[metric] || 0) + (amount || 1);
     var xp = 0;
     if (metric === 'matches') xp += PASS_XP.match;
@@ -2074,10 +2204,9 @@
   function claimPassWeekly(state, missionId, date) {
     if (!state || typeof state !== 'object' || Array.isArray(state)) return { ok: false };
     ensurePass(state, date);
+    settlePassWeek(state, date);
     var wk = weekKey(date);
-    if (state.pass.week !== wk) {
-      state.pass.week = wk; state.pass.weekly = {}; state.pass.weeklyClaimed = {};
-    }
+    if (!state.pass.week) state.pass.week = wk;
     var m = passWeeklyMissions(wk).filter(function (x) { return x.id === missionId; })[0];
     if (!m || state.pass.weeklyClaimed[m.id]) return { ok: false };
     if ((state.pass.weekly[m.metric] || 0) < m.goal) return { ok: false, reason: 'progress' };
@@ -2205,15 +2334,37 @@
     var variance = intervals.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / intervals.length;
     return clamp01(1 - Math.sqrt(variance) / mean * 1.7);
   }
-  /* Carrera de frente: velocidad con ritmo. ~9 toques buenos en la
-     ventana; pasarse de toques descontrola y arriesga la línea. */
+  /* Cadencia objetivo (v6.3): machacar botones ya no da técnica
+     perfecta. Como en los juegos de ritmo, hay una cadencia buena
+     (frente ~230 ms entre toques, cruce ~280 ms) y alejarse por
+     rápido o por lento baja la nota con una campana suave. */
+  var CADENCE_TARGET_MS = { frente: 230, cruce: 280 };
+  function cadenceQuality(tapTimesMs, targetMs) {
+    var taps = Array.isArray(tapTimesMs)
+      ? tapTimesMs.filter(function (t) { return isFinite(t); }).slice().sort(function (a, b) { return a - b; }) : [];
+    if (taps.length < 3) return { score: 0, meanMs: 0, label: 'sin ritmo' };
+    var sum = 0;
+    for (var i = 1; i < taps.length; i++) sum += taps[i] - taps[i - 1];
+    var mean = sum / (taps.length - 1);
+    var target = isFinite(targetMs) && targetMs > 0 ? targetMs : CADENCE_TARGET_MS.frente;
+    if (!(mean > 0)) return { score: 0, meanMs: 0, label: 'sin ritmo' };
+    var lr = Math.log(mean / target);
+    var score = clamp01(Math.exp(-(lr * lr) / (2 * 0.45 * 0.45)));
+    return { score: Math.round(score * 100) / 100, meanMs: Math.round(mean),
+      label: mean < target * 0.72 ? 'demasiado rápido' : mean > target * 1.38 ? 'demasiado lento' : 'cadencia buena' };
+  }
+  /* Carrera de frente: velocidad con ritmo y cadencia objetivo.
+     12 toques a ~230 ms llenan la ventana; machacar a 80 ms se
+     siente descontrolado y puntúa peor que correr con ritmo. */
   function frontRunQuality(tapTimesMs) {
     var taps = Array.isArray(tapTimesMs) ? tapTimesMs.length : 0;
     var rhythm = rhythmQuality(tapTimesMs);
+    var cadence = cadenceQuality(tapTimesMs, CADENCE_TARGET_MS.frente);
     var speed = clamp01(taps / 10);
     var over = Math.max(0, taps - 13) * 0.05;
-    return { quality: clamp01(0.18 + speed * 0.62 + rhythm * 0.2 - over),
-      taps: taps, rhythm: Math.round(rhythm * 100) / 100 };
+    return { quality: clamp01(0.14 + speed * 0.36 + cadence.score * (0.2 + 0.3 * rhythm) - over),
+      taps: taps, rhythm: Math.round(rhythm * 100) / 100,
+      cadence: cadence.score, cadenceMs: cadence.meanMs, cadenceLabel: cadence.label };
   }
   /* Pasos cruzados: alternar izquierda/derecha manteniendo el ritmo.
      sides: array de -1/+1 por toque. Repetir lado = tropezón técnico. */
@@ -2226,10 +2377,12 @@
     }
     var alt = pairs ? alternations / pairs : 0;
     var rhythm = rhythmQuality(taps);
+    var cadence = cadenceQuality(taps, CADENCE_TARGET_MS.cruce);
     var count = clamp01(taps.length / 6);
-    return { quality: clamp01(0.12 + alt * 0.5 + rhythm * 0.23 + count * 0.15),
+    return { quality: clamp01(0.1 + alt * 0.42 + cadence.score * (0.14 + 0.24 * rhythm) + count * 0.1),
       taps: taps.length, alternation: Math.round(alt * 100) / 100,
-      rhythm: Math.round(rhythm * 100) / 100 };
+      rhythm: Math.round(rhythm * 100) / 100,
+      cadence: cadence.score, cadenceMs: cadence.meanMs, cadenceLabel: cadence.label };
   }
   /* Postura de carrera (v5.9): modelo de zancada de verdad, puro y
      comprobable. Antes las piernas eran un seno: los pies patinaban
@@ -2255,7 +2408,7 @@
       return { x: lerp(p.x, q.x, b), y: lerp(p.y, q.y, b), z: lerp(p.z, q.z, b) };
     }
     function ease(t) { return t * t * (3 - 2 * t); }
-    var hipY = 0.98 + Math.abs(Math.sin(cyc * Math.PI)) * (0.035 + sp * 0.03) - b * 0.03;
+    var hipY = 0.88 + Math.abs(Math.sin(cyc * Math.PI)) * (0.035 + sp * 0.03) - b * 0.03;
     /* --- Pierna de frente: apoyo 38 %, balanceo 62 % --- */
     function frontLeg(phase, zSide) {
       var u = fract(phase), stride = 0.72 + sp * 0.5, foot, stance;
@@ -2294,19 +2447,19 @@
         var p = ease(u * 2);
         right = { foot: { x: lerp(-0.58, 0.64, p), z: lerp(0.08, -0.26, p),
             y: 0.045 + Math.sin(u * 2 * Math.PI) * 0.3 },
-          knee: { x: lerp(-0.26, 0.44, p), y: 0.54 + Math.sin(u * 2 * Math.PI) * 0.28,
+          knee: { x: lerp(-0.26, 0.44, p), y: 0.48 + Math.sin(u * 2 * Math.PI) * 0.25,
             z: lerp(0.02, -0.2, p) }, stance: false };
         var q = u * 2;
         left = { foot: { x: lerp(0.58, -0.64, q), y: 0.045, z: -0.18 },
-          knee: { x: lerp(0.34, -0.3, q), y: 0.52, z: -0.17 }, stance: true };
+          knee: { x: lerp(0.34, -0.3, q), y: 0.47, z: -0.17 }, stance: true };
       } else { /* derecha apoya cruzada, izquierda pasa por su lado */
         var p2 = (u - 0.5) * 2;
         right = { foot: { x: lerp(0.64, -0.58, p2), y: 0.045, z: lerp(-0.26, 0.08, p2) },
-          knee: { x: lerp(0.44, -0.26, p2), y: 0.54, z: lerp(-0.2, 0.02, p2) }, stance: true };
+          knee: { x: lerp(0.44, -0.26, p2), y: 0.48, z: lerp(-0.2, 0.02, p2) }, stance: true };
         var q2 = ease(p2);
         left = { foot: { x: lerp(-0.64, 0.58, q2), z: -0.19,
             y: 0.045 + Math.sin(p2 * Math.PI) * 0.26 },
-          knee: { x: lerp(-0.3, 0.34, q2), y: 0.52 + Math.sin(p2 * Math.PI) * 0.24, z: -0.18 },
+          knee: { x: lerp(-0.3, 0.34, q2), y: 0.47 + Math.sin(p2 * Math.PI) * 0.22, z: -0.18 },
           stance: false };
       }
       return { right: right, left: left };
@@ -2321,10 +2474,10 @@
        girados en contra de la cadera y cabeza mirando al sector. */
     var sway = Math.sin(cyc * Math.PI) * 0.02;
     var hip = { x: 0, y: hipY, z: sway * (1 - b) };
-    var chestF = { x: 0.17, y: hipY + 0.5, z: -sway };
-    var chestC = { x: -0.07, y: hipY + 0.48, z: 0.05 };
+    var chestF = { x: 0.17, y: hipY + 0.55, z: -sway };
+    var chestC = { x: -0.07, y: hipY + 0.53, z: 0.05 };
     var chest = mixPt(chestF, chestC);
-    var head = { x: chest.x + lerp(0.1, 0.17, b), y: chest.y + 0.31, z: chest.z * 0.45 };
+    var head = { x: chest.x + lerp(0.1, 0.17, b), y: chest.y + 0.29, z: chest.z * 0.45 };
     /* Brazos. Frente: el de lanzar quieto junto a la oreja (la
        jabalina no se balancea), el libre bombea contra la pierna
        izquierda. Cruzado: el de lanzar atrás y extendido, el libre
@@ -2346,6 +2499,48 @@
       contactL: legL.stance, contactR: legR.stance,
       /* giro de hombros: 0 de frente, 1 de lado (para pintar el torso) */
       twist: b
+    };
+  }
+  /* Vista 360° (v6.5): geometría pura del giro para jabalina y
+     personaje. widthScale nunca aplasta a una lámina; depth manda
+     en brillo/sombra y facing nombra la vista para accesibilidad. */
+  function spinPose(angleDeg) {
+    var a = isFinite(angleDeg) ? angleDeg : 0;
+    var deg = ((Math.round(a) % 360) + 360) % 360;
+    var rad = a * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    var side = Math.abs(sin), front = Math.abs(cos);
+    return {
+      deg: deg, cos: cos, sin: sin,
+      widthScale: 0.54 + 0.46 * front,
+      lengthScale: 0.34 + 0.66 * front,
+      depth: 0.72 + 0.5 * side,
+      shadowScale: 0.45 + 0.55 * front,
+      flip: cos < 0 ? -1 : 1,
+      back: cos < -0.25,
+      profile: side > 0.72,
+      facing: cos > 0.72 ? 'frente' : cos < -0.72 ? 'espaldas' :
+        sin > 0 ? 'perfil derecho' : 'perfil izquierdo'
+    };
+  }
+  /* Reacción de la grada (v6.5): la emoción no depende solo de los
+     metros absolutos; un 52 que bate tu récord en el decisivo se
+     celebra como un 75. Pura y comprobable. */
+  function crowdReaction(input) {
+    input = input || {};
+    var d = isFinite(input.distance) ? Math.max(0, input.distance) : 0;
+    var record = isFinite(input.record) ? Math.max(0, input.record) : 0;
+    var target = isFinite(input.target) ? Math.max(0, input.target) : 0;
+    if (input.foul) return { level: 0.08, label: 'silencio', big: false };
+    var level = clamp01(d / 82);
+    if (record && d > record) level = Math.max(level, 0.92);
+    else if (record && d > record * 0.96) level = Math.max(level, 0.72);
+    if (target && d > target) level = Math.max(level, input.decisive ? 0.95 : 0.8);
+    if (input.decisive) level = Math.max(level, 0.65);
+    return {
+      level: Math.round(level * 100) / 100,
+      label: level >= 0.9 ? 'estalla' : level >= 0.65 ? 'ruge' :
+        level >= 0.4 ? 'aplaude' : 'murmulla',
+      big: level >= 0.72
     };
   }
   /* Bloqueo: timing 0..1 de la aguja; la ventana buena es 0,62–0,82.
@@ -2613,6 +2808,131 @@
         : read.kind === 'favor'
           ? 'A favor: busca la ventana alta para generar sustentación.'
           : 'En calma: ventana central, manda tu técnica.' };
+  }
+  /* Ruleta de altura (v6.0): el medidor clásico que oscila de
+     arriba a abajo con bandas rojo -> naranja -> amarillo -> verde.
+     La banda verde NO está siempre en el centro: se desplaza con el
+     viento (en contra baja, porque hay que soltar bajita y que el
+     viento la suba; a favor sube, porque hay que generar
+     sustentación; en calma, central). Puro y comprobable en Node. */
+  var ROULETTE_MIN = 20, ROULETTE_MAX = 52;
+  function heightRoulette(wind, opts) {
+    opts = opts && typeof opts === 'object' ? opts : {};
+    var read = windRead(wind);
+    var win = releaseWindow(read.wind);
+    var division = isFinite(opts.division) ? Math.max(0, Math.min(7, Math.round(opts.division))) : 0;
+    /* Velocidad justa: ligas altas un poco más rápidas, modos de
+       precisión un poco más lentos, modo tranquilo claramente lento.
+       Barrido completo (abajo->arriba) entre ~1,0 y ~1,9 s. */
+    var sweepMs = 1920 - division * 62;
+    if (opts.modeId === 'viento') sweepMs *= 0.88;
+    else if (opts.modeId === 'final') sweepMs *= 0.93;
+    else if (opts.modeId === 'serie') sweepMs *= 0.97;
+    else if (opts.modeId === 'diana') sweepMs *= 1.08;
+    if (opts.calm) sweepMs *= 1.4;
+    sweepMs = Math.round(Math.max(1150, Math.min(2450, sweepMs)));
+    /* Bandas simétricas alrededor del ideal de viento: el verde es
+       el corazón de la ventana buena (pararlo ahí es habilidad, no
+       un regalo), amarillo/naranja/rojo al alejarse. */
+    var greenHalf = Math.max(2.1, 2.6 - read.intensity * 0.45);
+    win = { low: Math.round((read.ideal - greenHalf) * 10) / 10,
+      high: Math.round((read.ideal + greenHalf) * 10) / 10 };
+    var yellowHalf = greenHalf + 3.1;
+    var orangeHalf = yellowHalf + 3.4;
+    function band(id, label, color, from, to) {
+      return { id: id, label: label, color: color,
+        from: Math.round(Math.max(ROULETTE_MIN, from) * 10) / 10,
+        to: Math.round(Math.min(ROULETTE_MAX, to) * 10) / 10 };
+    }
+    var ideal = read.ideal;
+    var zones = [
+      band('rojo', 'ROJO', '#e63950', ROULETTE_MIN, ideal - orangeHalf),
+      band('naranja', 'NARANJA', '#ff8a3d', ideal - orangeHalf, ideal - yellowHalf),
+      band('amarillo', 'AMARILLO', '#ffd23f', ideal - yellowHalf, win.low),
+      band('verde', 'VERDE', '#35d461', win.low, win.high),
+      band('amarillo', 'AMARILLO', '#ffd23f', win.high, ideal + yellowHalf),
+      band('naranja', 'NARANJA', '#ff8a3d', ideal + yellowHalf, ideal + orangeHalf),
+      band('rojo', 'ROJO', '#e63950', ideal + orangeHalf, ROULETTE_MAX)
+    ].filter(function (z) { return z.to > z.from; });
+    return { min: ROULETTE_MIN, max: ROULETTE_MAX, wind: read.wind,
+      kind: read.kind, ideal: ideal, greenLow: win.low, greenHigh: win.high,
+      greenCenterPct: Math.round((ideal - ROULETTE_MIN) / (ROULETTE_MAX - ROULETTE_MIN) * 1000) / 10,
+      sweepMs: sweepMs, zones: zones,
+      advice: read.kind === 'contra'
+        ? 'Verde abajo: suelta bajita y que el viento la suba.'
+        : read.kind === 'favor'
+          ? 'Verde arriba: busca altura para generar sustentación.'
+          : 'Verde en el centro: ventana de calma.' };
+  }
+  /* Ángulo de la aguja según el tiempo: triángulo abajo->arriba->
+     abajo a velocidad constante, legible y justo de parar. */
+  function rouletteAngleAt(elapsedMs, roulette) {
+    var r = roulette && isFinite(roulette.sweepMs) ? roulette : heightRoulette(0);
+    var t = isFinite(elapsedMs) ? Math.max(0, Number(elapsedMs)) : 0;
+    var phase = (t / r.sweepMs) % 2;
+    var frac = phase < 1 ? phase : 2 - phase;
+    return Math.round((r.min + frac * (r.max - r.min)) * 10) / 10;
+  }
+  function rouletteZoneAt(angle, roulette) {
+    var r = roulette && Array.isArray(roulette.zones) ? roulette : heightRoulette(0);
+    var a = isFinite(angle) ? Math.max(r.min, Math.min(r.max, Number(angle))) : r.ideal;
+    for (var i = 0; i < r.zones.length; i++) {
+      if (a >= r.zones[i].from && a <= r.zones[i].to) return r.zones[i];
+    }
+    return r.zones[r.zones.length - 1];
+  }
+  /* Calidad de parar la ruleta en un ángulo: verde manda, y dentro
+     del verde el centro vale un poco más que el borde. */
+  function rouletteQuality(angle, wind, opts) {
+    var r = heightRoulette(wind, opts);
+    var a = isFinite(angle) ? Number(angle) : r.ideal;
+    var zone = rouletteZoneAt(a, r);
+    var dist = Math.abs(a - r.ideal);
+    var half = Math.max(1, (r.greenHigh - r.greenLow) / 2);
+    var q = zone.id === 'verde' ? 1 - Math.min(1, dist / half) * 0.14
+      : zone.id === 'amarillo' ? 0.74 - Math.min(1, (dist - half) / 3.1) * 0.1
+      : zone.id === 'naranja' ? 0.5 - Math.min(1, Math.max(0, dist - half - 3.1) / 3.4) * 0.1
+      : 0.24;
+    return { angle: Math.round(a * 10) / 10, zone: zone.id, label: zone.label,
+      color: zone.color, quality: Math.round(Math.max(0.1, Math.min(1, q)) * 1000) / 1000,
+      ideal: r.ideal, greenLow: r.greenLow, greenHigh: r.greenHigh };
+  }
+  /* Cámara de vuelo (v6.0): plan puro de persecución cinematográfica.
+     Sale de tres cuartos tras el atleta, se abre a lateral en el
+     ápice para leer sector y marcas, y entra en zoom de aterrizaje
+     al final. Sin saltos: todo es función suave del progreso. */
+  function flightCameraPlan(input) {
+    input = input && typeof input === 'object' ? input : {};
+    var p = isFinite(input.p) ? Math.max(0, Math.min(1, Number(input.p))) : 0;
+    var x = isFinite(input.x) ? Number(input.x) : 0;
+    var y = isFinite(input.y) ? Math.max(0, Number(input.y)) : 0;
+    var landed = !!input.landed || p >= 1;
+    var calm = !!input.calm;
+    function smooth(a, b, t) {
+      t = Math.max(0, Math.min(1, t)); t = t * t * (3 - 2 * t);
+      return a + (b - a) * t;
+    }
+    /* Fases: salida (0-.22) tres cuartos cercano, crucero (.22-.72)
+       lateral abierto, aterrizaje (.72-1) acercamiento al punto. */
+    var open = smooth(0, 1, p / 0.3);            /* apertura lateral */
+    var land = smooth(0, 1, (p - 0.68) / 0.32);  /* zoom de clavada */
+    var back = smooth(13.5, 8.5, open) - land * 1.5;
+    var side = smooth(6.5, 16.5, open) - land * 4.5;
+    var height = Math.max(2.6, y * smooth(0.34, 0.62, open) + smooth(2.0, 3.1, open) - land * 0.7);
+    if (landed) { back = 9.5; side = 11.5; height = 4.4; }
+    if (input.portrait) { back *= 0.8; side *= 0.78; height *= 0.92; }
+    if (calm) { back += 2.5; side += 2.5; height += 0.5; }
+    var ahead = smooth(2.6, 0.8, land);
+    return {
+      cam: { x: Math.round((x - back) * 100) / 100,
+        y: Math.round(height * 100) / 100,
+        z: Math.round(side * 100) / 100 },
+      target: { x: Math.round((x + ahead) * 100) / 100,
+        y: Math.round(Math.max(0.35, y * smooth(0.72, 0.5, land)) * 100) / 100, z: 0 },
+      focalBoost: Math.round((1 + Math.sin(Math.min(1, p) * Math.PI) * 0.05 + land * 0.16) * 1000) / 1000,
+      phase: landed ? 'clavada' : p < 0.22 ? 'salida' : p < 0.72 ? 'crucero' : 'aterrizaje',
+      open: Math.round(open * 1000) / 1000, land: Math.round(land * 1000) / 1000
+    };
   }
   /* Laboratorio de viento (v4.7): previsión determinista con tu equipo
      y una técnica buena y repetible. No paga premios ni cambia el
@@ -3737,6 +4057,33 @@
     return look;
   }
 
+  /* Identidad visual del rival (v6.1): cada rival tiene piel, pelo,
+     físico y equipación propios y estables (semilla = su nombre), no
+     es tu clon teñido. Solo presentación. */
+  function rivalLook(rival) {
+    var name = rival && rival.name ? String(rival.name) : 'Rival';
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    var skins = [['#c98a5e', '#b57a50'], ['#8a5a3b', '#74482c'], ['#e8b48c', '#d29a6e'], ['#6e452a', '#59371f']];
+    var kits = ['#c0392b', '#7d3c98', '#117a65', '#b9770e', '#1a5276', '#922b21', '#4d5656'];
+    var hairs = ['corto', 'cresta', 'coleta', 'rapado'];
+    var hairCols = ['#2b2118', '#5d4037', '#212121', '#8d6e00', '#616a6b'];
+    var skin = skins[h % skins.length];
+    var kit = kits[(h >>> 3) % kits.length];
+    function slot(color) { return { name: '', rarity: rival && rival.equipRarity || 0, setId: 'origen', color: color, level: 1 }; }
+    return {
+      botas: slot(kit), zapatillas: slot('#f4f6f7'), guante: slot('#2e4053'),
+      camiseta: slot(kit), faja: slot('#2e4053'), codera: slot(kit),
+      punta: slot('#d5d8dc'), asta: slot(kit), encordado: slot('#2e4053'), cola: slot(kit),
+      jersey: kit, setId: null, setCount: 0,
+      appearance: {
+        skin: skin[0], skinDark: skin[1], hairStyle: hairs[(h >>> 5) % hairs.length],
+        hairColor: hairCols[(h >>> 7) % hairCols.length], kitColor: kit,
+        height: 0.96 + ((h >>> 9) % 5) * 0.025, width: 0.92 + ((h >>> 11) % 5) * 0.07
+      }
+    };
+  }
+
   /* Repetición de tele por capítulos (v5.4): elige tu mejor tiro
      válido, dice si fue el decisivo y parte el vuelo en capítulos
      con rótulo, como la repetición de una retransmisión. Solo
@@ -3920,9 +4267,103 @@
     return [40, 60, 80].filter(function (m) { return d >= m; });
   }
 
+
+  /* Valoración de equipo (v6.1), como la media de equipo de los
+     juegos de fútbol: un número 40-99 que resume tus 10 cartas,
+     su nivel y la sinergia, con el eslabón más flojo señalado.
+     Escala logarítmica entre el equipo inicial (83) y el máximo
+     teórico (1695): subir al principio se nota, maxear cuesta. */
+  function deckRating(state) {
+    var stats = teamStats(state);
+    var total = Math.max(1, stats.total || 0);
+    var t = Math.log(total / 83) / Math.log(1695 / 83);
+    var rating = Math.round(40 + 59 * Math.max(0, Math.min(1, t)));
+    var tier = rating >= 95 ? 'Leyenda' : rating >= 90 ? 'Mítico'
+      : rating >= 84 ? 'Élite' : rating >= 76 ? 'Oro' : rating >= 66 ? 'Plata'
+      : rating >= 55 ? 'Bronce' : 'Barro';
+    var weakest = null;
+    SLOTS.forEach(function (slot) {
+      var id = equippedOf(state)[slot.id];
+      var card = CARD_BY_ID[id];
+      if (!card) return;
+      var lvl = (ownedOf(state)[id] || {}).level || 1;
+      var power = cardPowerAt(card, lvl);
+      if (!weakest || power < weakest.power) {
+        weakest = { slotId: slot.id, slotName: slot.name, cardId: id,
+          cardName: card.name, level: lvl, power: power };
+      }
+    });
+    return { rating: rating, tier: tier, total: total, weakest: weakest,
+      synergyPct: stats.synergy ? stats.synergy.pct : 0,
+      label: rating + ' · ' + tier,
+      advice: weakest ? 'Tu eslabón flojo: ' + weakest.slotName.toLowerCase() +
+        ' (' + weakest.cardName + ' nv. ' + weakest.level + '). Ahí sube antes la media.'
+        : 'Equipa tus 10 partes para ver tu media.' };
+  }
+  /* Momento del partido (v6.1), como la barra de impulso de las
+     retransmisiones: quién manda, por cuánto y qué se juega en el
+     siguiente tiro. Solo lectura del marcador. */
+  function matchMomentum(youThrows, rivalThrows, totalThrows) {
+    function clean(arr) {
+      return (Array.isArray(arr) ? arr : []).slice(0, 6).map(function (t) {
+        if (!t || typeof t !== 'object') return { distance: 0, foul: true };
+        var d = Number(t.distance);
+        return { distance: isFinite(d) && d > 0 ? d : 0, foul: !!t.foul || !(d > 0) };
+      });
+    }
+    var you = clean(youThrows), rival = clean(rivalThrows);
+    var total = isFinite(totalThrows) ? Math.max(1, Math.min(6, Math.round(totalThrows))) : 3;
+    function best(arr) { return arr.reduce(function (m, t) { return t.foul ? m : Math.max(m, t.distance); }, 0); }
+    var yb = best(you), rb = best(rival);
+    var margin = Math.round((yb - rb) * 100) / 100;
+    var played = Math.max(you.length, rival.length);
+    var left = Math.max(0, total - played);
+    /* Impulso -100 (rival) .. +100 (tú): margen, tiros válidos y
+       quién ganó el último intercambio. */
+    var score = Math.max(-60, Math.min(60, margin * 9));
+    score += (you.filter(function (t) { return !t.foul; }).length -
+      rival.filter(function (t) { return !t.foul; }).length) * 7;
+    var lastYou = you[you.length - 1], lastRival = rival[rival.length - 1];
+    if (lastYou && !lastYou.foul && lastYou.distance >= rb && rb > 0) score += 14;
+    if (lastRival && !lastRival.foul && lastRival.distance >= yb && yb > 0) score -= 14;
+    if (lastYou && lastYou.foul) score -= 10;
+    if (lastRival && lastRival.foul) score += 10;
+    score = Math.max(-100, Math.min(100, Math.round(score)));
+    var leader = margin > 0 ? 'you' : margin < 0 ? 'rival' : 'tie';
+    var pressure = left === 0 ? 'cerrado' : left === 1 ? 'decisivo' : played === 0 ? 'inicio' : 'abierto';
+    var label = played === 0 ? 'Todo por decidir'
+      : leader === 'tie' ? 'Empate en la cabeza'
+      : leader === 'you' ? 'Mandas por ' + String(Math.abs(margin)).replace('.', ',') + ' m'
+      : 'Te saca ' + String(Math.abs(margin)).replace('.', ',') + ' m';
+    var stakes = pressure === 'decisivo' ? 'Último tiro: aquí se decide el partido.'
+      : pressure === 'cerrado' ? 'Serie cerrada.'
+      : leader === 'rival' ? 'Necesitas un tiro que le pase la marca.'
+      : leader === 'you' ? 'Defiende la marca y obliga al rival a arriesgar.'
+      : 'El próximo tiro bueno pone la marca a batir.';
+    return { score: score, pctYou: Math.round((score + 100) / 2), margin: margin,
+      leader: leader, pressure: pressure, left: left, label: label, stakes: stakes };
+  }
+  /* Camino de ligas (v6.1), como las arenas de Clash Royale: cada
+     liga es una parada con su estado y lo que falta para llegar. */
+  function leagueJourney(state) {
+    var trophies = state && isFinite(state.trophies) ? Math.max(0, Math.round(state.trophies)) : 0;
+    var current = divisionForTrophies(trophies);
+    var stops = DIVISIONS.map(function (d, i) {
+      var at = trophiesForDivision(i);
+      return { index: i, name: d.name, icon: d.icon, color: d.color, at: at,
+        status: i < current ? 'done' : i === current ? 'current' : 'locked',
+        missing: Math.max(0, at - trophies),
+        aiMin: d.aiMin, aiMax: d.aiMax, reward: d.reward };
+    });
+    var next = stops[current + 1] || null;
+    return { current: current, trophies: trophies, stops: stops, next: next,
+      label: next ? 'Te faltan ' + next.missing + ' trofeos para ' + next.name + '.'
+        : 'Estás en la cima: a por el prestigio.' };
+  }
+
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '5.9', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '6.6', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;
@@ -3962,7 +4403,7 @@
     filterCards: filterCards,
     DIVISIONS: DIVISIONS, makeRival: makeRival, aiThrow: aiThrow,
     trophiesForDivision: trophiesForDivision, divisionForTrophies: divisionForTrophies,
-    MISSION_POOL: MISSION_POOL, dayKey: dayKey, missionsForDay: missionsForDay,
+    MISSION_POOL: MISSION_POOL, dayKey: dayKey, missionsForDay: missionsForDay, settleDailyMissions: settleDailyMissions,
     collectionProgress: collectionProgress, bestOwnedForSlot: bestOwnedForSlot,
     autoEquip: autoEquip, compareCard: compareCard,
     ACHIEVEMENTS: ACHIEVEMENTS, achievementValue: achievementValue,
@@ -3972,6 +4413,7 @@
     weekKey: weekKey, WEEKLY_EVENTS: WEEKLY_EVENTS, EVENT_GOAL_WINS: EVENT_GOAL_WINS,
     weeklyEvent: weeklyEvent, ensureEventState: ensureEventState,
     recordEventResult: recordEventResult, claimEventReward: claimEventReward,
+    recordEventResultForWeek: recordEventResultForWeek, claimEventRewardForWeek: claimEventRewardForWeek,
     DIVISION_TROPHIES: DIVISION_TROPHIES, PRESTIGE_STEP: PRESTIGE_STEP,
     prestigeForTrophies: prestigeForTrophies, nextPrestigeAt: nextPrestigeAt,
     VENUES: VENUES, venueById: venueById, venueUnlocked: venueUnlocked,
@@ -3988,13 +4430,14 @@
     claimAllPassRewards: claimAllPassRewards, buyPremiumPass: buyPremiumPass,
     PASS_WEEKLY_POOL: PASS_WEEKLY_POOL, passWeeklyMissions: passWeeklyMissions,
     ensurePass: ensurePass, addPassXp: addPassXp,
-    recordPassActivity: recordPassActivity, claimPassWeekly: claimPassWeekly,
+    recordPassActivity: recordPassActivity, claimPassWeekly: claimPassWeekly, settlePassWeek: settlePassWeek,
     THROW_PHASES: THROW_PHASES, THROW_DEADLINES: THROW_DEADLINES,
     nextThrowPhase: nextThrowPhase, throwWatchdog: throwWatchdog,
     runPower: runPower, aimFromDrag: aimFromDrag,
     TECH_PHASES: TECH_PHASES, rhythmQuality: rhythmQuality,
     frontRunQuality: frontRunQuality, crossoverQuality: crossoverQuality,
-    gaitPose: gaitPose,
+    cadenceQuality: cadenceQuality, CADENCE_TARGET_MS: CADENCE_TARGET_MS,
+    gaitPose: gaitPose, spinPose: spinPose, crowdReaction: crowdReaction,
     blockQuality: blockQuality, techniqueThrow: techniqueThrow,
     windIdealAngle: windIdealAngle, windAdvice: windAdvice,
     coachFeedback: coachFeedback, athleteLook: athleteLook,
@@ -4005,7 +4448,10 @@
     trainingFocus: trainingFocus, headToHead: headToHead, cleanTechPhases: cleanTechPhases,
     consistencyReport: consistencyReport, venueBests: venueBests,
     windRead: windRead, milestoneChase: milestoneChase,
-    releaseWindow: releaseWindow, windLab: windLab, windPerformance: windPerformance,
+    releaseWindow: releaseWindow, heightRoulette: heightRoulette,
+    rouletteAngleAt: rouletteAngleAt, rouletteZoneAt: rouletteZoneAt,
+    rouletteQuality: rouletteQuality, flightCameraPlan: flightCameraPlan,
+    windLab: windLab, windPerformance: windPerformance,
     trainingDrills: trainingDrills, drillCheck: drillCheck, drillWind: drillWind,
     cleanWindSeries: cleanWindSeries, windSeriesSummary: windSeriesSummary,
     formTrend: formTrend, trajectoryChartData: trajectoryChartData,
@@ -4015,6 +4461,7 @@
     replayPlan: replayPlan, replayChapterAt: replayChapterAt,
     competitionDiary: competitionDiary, foulRiskReport: foulRiskReport,
     throwMapReport: throwMapReport, flightMilestones: flightMilestones,
+    deckRating: deckRating, matchMomentum: matchMomentum, leagueJourney: leagueJourney, rivalLook: rivalLook,
     sessionPlan: sessionPlan, throwerProfile: throwerProfile,
     venueMastery: venueMastery, weeklyRhythm: weeklyRhythm,
     seriesStrategy: seriesStrategy, daylightPhase: daylightPhase,

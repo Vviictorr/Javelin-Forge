@@ -26,7 +26,10 @@ de temporada de cada mes.
    la calidad de cada sección al terminarla: **1 · carrera de frente**
    (toca con ritmo), **2 · pasos cruzados** (alterna izquierda y
    derecha), **3 · bloqueo** (toca en la ventana verde), **4 · altura**
-   (arrastra en la escena) y **5 · suelta** (desliza hacia arriba).
+   (ruleta de colores v6.0: la aguja oscila de arriba a abajo
+   sobre bandas rojo, naranja, amarillo y verde, y sueltas en el
+   verde, que se mueve según el viento: en contra abajo, a favor
+   arriba) y **5 · suelta** (desliza hacia arriba).
    El **viento, como en la pista**: en contra lánzala más **bajita y
    plana** (unos 35°) y deja que el viento la suba; a favor busca
    **más altura** (unos 42°), porque el aire no la sostiene; en calma,
@@ -39,8 +42,11 @@ de temporada de cada mes.
    su ambiente — mar y velero en la costa, pebetero en el olímpico,
    casas en el barrio, campus en la universitaria —, hierba que se
    mece con el viento, hojas en el aire y medición oficial con cinta
-   y placa al clavar); en vuelo sigue a la
-   jabalina, que flexa tras la suelta y deja estela.
+   y placa al clavar); en vuelo la cámara va con la
+   jabalina (v6.0: persecución de tres cuartos en la salida,
+   lateral abierto en el crucero y zoom de clavada al aterrizar,
+   con bandas de retransmisión y cámara lenta si el tiro va para
+   récord), que flexa tras la suelta y deja estela.
    Tras cada tiro tu entrenador te dice qué fase salió bien y cuánto
    sumó o restó el viento, y cada tiro lleva su **nota técnica
    S/A/B/C/D**; el resultado resume tu media técnica, tu fase fuerte
@@ -59,7 +65,7 @@ de temporada de cada mes.
    anterior, suelta y toca de nuevo (el juego te lo recuerda en pantalla). La cámara
    sigue a la jabalina en vuelo, la marca roja
    del campo es la que tienes que batir y la verde, tu mejor tiro. Mira
-   el viento y que la jabalina no caiga de cola. Con teclado: Espacio toca/bloquea/suelta, ← → cruzan y las flechas apuntan. Al acabar verás el **resultado**
+   el viento y que la jabalina no caiga de cola. Con teclado: Espacio toca/bloquea, para la ruleta de altura al soltarlo y suelta; ← → cruzan. Al acabar verás el **resultado**
    con la tabla de tiros y tus recompensas, y desde ahí puedes **jugar
    otra partida**, ver la repetición a cámara lenta o **volver a Inicio**:
    «Abandonar» solo sirve para salir a mitad de partido (y pregunta
@@ -113,6 +119,21 @@ pasos cruzados (apoyos que no patinan, cruce alterno con hombros
 girados y brazo atrás, transiciones sin tirones, cadencia según tu
 ritmo de toques y cámara que acompaña sin saltos).
 
+Cartas v6.4: dos subpestañas, Jabalina y Personaje, cada una con su
+vista protagonista en 360° arrastrable (gira la jabalina equipada y
+a tu personaje, dorsal incluido de espaldas), sus partes equipadas
+en pastillas y sus cartas limpias estilo Clash Royale: arte, nombre,
+potencia y barrita; el detalle, en la ficha al tocar.
+
+Lobby v6.3: Inicio como escenario de videojuego con tu atleta
+protagonista y el rival enfrente, ¡JUGAR! mandando con el premio en
+el botón, modos/estadios/ejercicios en carriles y el plan táctico en
+desplegable. Machacar botones ya no da técnica perfecta: hay una
+cadencia buena en frente y cruce y el medidor te la dice. Las cartas
+se reconocen por su conjunto y su variante sin leer, y si un partido
+cruza medianoche, el lunes o el mes, reto, evento y pase cobran en
+su periodo sin perder nada.
+
 Pulido v5.8: cofre gratis en el apartado de cofres, mejora en verde
 con flecha estilo Clash Royale (el dorado solo es de legendaria y
 mítica, sin aura amarilla que confunda), codera y guante sin efecto
@@ -161,3 +182,10 @@ de carrera completa (economía, sobres, mejoras y fabricación incluidos):
 - `game.js` — interfaz, canvas de los estadios, animación y sonido
   WebAudio generado.
 - `manifest.json`, `icon.svg`, `sw.js` — instalación como app.
+
+Media de equipo 40–99 con eslabón flojo, barra de momento del partido, camino de ligas, tarjeta de jugador, pase en carril horizontal, rival con identidad propia, arte de carta por conjunto y música de menú (v6.1). Ruleta y cámara v6.0: la altura se para en la ruleta de colores
+(verde abajo con viento en contra, arriba a favor) y la cámara
+persigue la jabalina en vuelo hasta la clavada.
+
+
+v6.5: proporciones de atleta de verdad, jabalina 360° con perspectiva real e inercia al girar, personaje 360° de perfil sin aplastarse, Inicio con ¡JUGAR! visible sin scroll, cartas con objeto protagonista y ficha escaparate, grada que reacciona al contexto (récord/decisivo) y música con percusión suave.

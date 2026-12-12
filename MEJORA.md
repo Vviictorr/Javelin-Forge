@@ -1797,3 +1797,259 @@ pegaba un tirón con cada toque y otro al cambiar de sección.
 
 Marca «Javelin Forge v5.9 · 12 dic 2026» y caché `javelin-forge-v5-9`.
 Rama local `mejora-v5.8`, sin subir ni fusionar: decide Víctor.
+
+
+## v6.0 · Ruleta de altura y cámara que va con la jabalina
+
+Sobre la v5.9 fusionada en `main`. Víctor: «para la altura de la
+Jabalina me pongas la típica ruleta que va de arriba a abajo
+cambiando entre colores desde el rojo y el verde (contando también
+el naranja, amarillo, etc), depende de el viento quiero que me
+cambies donde esta el verde, también quiero que me intentes meter
+como una cámara to guapa que vaya con la jabalina», con tiempo y
+perfeccionismo, cogiendo ideas de videojuegos famosos sin copiar
+assets. Guardado compatible, curva larga y viento corregido
+intactos, sin quitar funciones.
+
+- **Ruleta de altura** (`heightRoulette`, `rouletteAngleAt`,
+  `rouletteZoneAt` y `rouletteQuality` en `core.js`): en la fase 4
+  la aguja oscila de arriba a abajo (20–52°) sobre bandas rojo,
+  naranja, amarillo y verde a la derecha de la escena, con grados
+  en vivo y consejo de viento. El verde se mueve con el viento:
+  en contra está abajo (33–37° con −5 m/s: suelta bajita y que el
+  viento la suba), en calma en el centro (37–42°) y a favor arriba
+  (42–46° con +5 m/s: busca altura). Se fija al soltar un toque o
+  arrastre nuevo, o al soltar Espacio; el dedo que venía de fases
+  anteriores no la dispara. Tic y vibración al entrar en el verde,
+  sonido y vibración según la banda donde la paras, y «¡PERFECTA!»
+  si la paras en el centro del verde. La velocidad sube un poco
+  con la liga y el modo viento, y baja en Diana y en modo
+  tranquilo: justa y legible en móvil.
+- **Cámara que va con la jabalina** (`flightCameraPlan` en
+  `core.js`): persecución de tres cuartos en la salida, lateral
+  abierto en el crucero para leer sector y marcas, y zoom de
+  clavada al aterrizar, todo suave por construcción y con la
+  posición de la jabalina interpolada entre puntos (ya no avanza a
+  saltitos). Bandas de retransmisión y estelas de velocidad en los
+  bordes durante el vuelo, y cámara lenta en el último tramo si
+  el tiro va para récord o es decisivo. Modo tranquilo: cámara
+  más abierta, sin bandas ni estelas ni cámara lenta.
+- Ideas adaptadas de videojuegos famosos sin copiar assets: el
+  medidor oscilante de los juegos de golf/dardos para la altura,
+  la persecución y el zoom de clavada de las retransmisiones de
+  los juegos de deporte, y el «perfecto» celebrado al parar en el
+  centro, como los tiros perfectos de los juegos de baloncesto.
+
+Marca «Javelin Forge v6.0 · 12 dic 2026» y caché
+`javelin-forge-v6-0`. Rama local `mejora-v6.0`, sin subir ni
+fusionar: decide Víctor.
+
+## v6.1 · Pasada larga estilo videojuego famoso (12 dic 2026)
+
+Víctor: «quiero que le metas caña al juego en general, fijate en otros
+famosos y haz que sea increíble». Rama local `mejora-v6.0`, sin push
+ni fusionar. Guardado compatible, curva larga y viento corregido
+intactos, ruleta y cámara de la v6.0 intactas, sin quitar funciones.
+
+Ideas adaptadas sin copiar assets: media de equipo 40–99 y eslabón
+flojo (FIFA/FC Ultimate Team), barra de momento del partido
+(retransmisión deportiva / Darts Club), camino de ligas con paradas
+(Clash Royale), tarjeta de jugador en Perfil (Ultimate Team), pase en
+carril horizontal con auto-scroll al nivel actual (FC Mobile), arte de
+carta por conjunto y rareza con gemas (Clash Royale), cofres en
+pedestal con balanceo (Clash Royale), rival con identidad propia
+(Darts Club) y música de menú + ambiente de estadio generado
+(identidad sonora de los juegos móviles top).
+
+- **Media de equipo** (`deckRating`): 40–99 en escala logarítmica,
+  nivel Barro→Leyenda, señala la parte más floja con consejo. Chip en
+  Inicio y tarjeta de jugador en Perfil con atleta, récord, equipo y
+  sinergia.
+- **Momento del partido** (`matchMomentum`): barra TÚ/RIVAL bajo el
+  marcador con quién manda, por cuánto y qué se juega en el siguiente
+  tiro; borde dorado en tiro decisivo.
+- **Camino de ligas** (`leagueJourney`): las 8 ligas como paradas con
+  estado, trofeos que faltan, rango de rival y premio.
+- **Atleta con cara** (ojo, ceja, nariz, boca) y dorsal; **rival con
+  identidad propia** (`rivalLook`): piel, pelo, físico y equipación
+  estables por nombre, en Inicio y en el VS, sin tinte rojo.
+- **Cartas**: motivo de conjunto (viento, forja, campeones, olimpo,
+  leyendas, origen) y gemas de rareza en el arte; brillo en épica+.
+- **Pase en carril horizontal** con snap y desplazamiento automático
+  al siguiente nivel; cobrar todo sigue en un toque.
+- **Cofres en pedestal** con sombra y balanceo idle.
+- **Música de menú** generada (marimba pentatónica + bajo) y murmullo
+  de estadio en el partido; arranca con el primer toque y respeta
+  sonido, pestaña oculta y modo tranquilo.
+- **Jabalina más grande en vuelo** (reserva 2D) y público con más
+  cuerpo y bufandas.
+- ¡JUGAR! pegajoso sobre la barra inferior al hacer scroll en Inicio.
+
+Marca «Javelin Forge v6.1 · 12 dic 2026», caché
+`javelin-forge-v6-1`, copia de seguridad v6.1 con copias antiguas
+importables.
+
+## v6.2 · Caza de fallos de las auditorías (12 dic 2026)
+
+Tres auditorías de solo lectura (jugabilidad, fallos, rendimiento/
+accesibilidad) y arreglo de lo grave confirmado, sin tocar curva,
+viento ni guardado compatible:
+
+- Un vuelo abandonado ya no se inyecta en el partido siguiente
+  (token en vuelo, rival y animación).
+- Confirmar abandono pausa de verdad: aguja, secciones y ruleta no
+  avanzan mientras dudas, y sus relojes se desplazan al volver.
+- El foco entra en el partido y el fondo queda `inert`: Enter no
+  reinicia desde ¡JUGAR! ni Tab se escapa a controles tapados.
+- Tocar durante el VS no arranca la carrera a ciegas.
+- La ruleta ya no se puede fijar en su 20° de nacimiento antes de
+  que la aguja arranque.
+- Deslizar hacia abajo en la suelta puntúa peor que tocar.
+- Cerrar un sobre con Escape mata sus temporizadores (sin sonido,
+  vibración ni confeti con el modal cerrado).
+- Dos pestañas ya no se sobrescriben el progreso: la que recibe un
+  guardado más nuevo lo adopta (en partido, al salir), y si guardar
+  falla se avisa para hacer copia.
+- Saneado: `missions` reconstruido campo a campo (una copia corrupta
+  ya no rompe el arranque), división coherente con trofeos siempre
+  sin bajar a nadie, techos numéricos contra infinitos.
+- Accesibilidad: zoom desbloqueado, texto tinta sobre botones verdes
+  (contraste), objetivos táctiles mínimos de 44 px en cabecera y
+  Abandonar.
+
+Marca «Javelin Forge v6.2 · 12 dic 2026», caché
+`javelin-forge-v6-2`, copia v6.2 con copias antiguas importables.
+Pendiente conocido de las auditorías: `renderAll` repinta las 6
+vistas (rendimiento en gama baja), cadencia objetivo en frente/cruce
+y periodo de cobro del pase/reto si cruza medianoche.
+
+## v6.3 · Lobby, volumen, cartas y pendientes de auditoría (12 dic 2026)
+
+Víctor: «Sigue metiéndole caña». Rama local `mejora-v6.0`, sin push
+ni fusionar. Guardado compatible, curva larga y viento corregido
+intactos, sin quitar funciones.
+
+Ideas adaptadas sin copiar assets: lobby con escenario y rival
+enfrente (Clash Royale), cadencia objetivo con campana (juegos de
+ritmo), escenario de conjunto en el arte de carta (Clash Royale /
+Ultimate Team) y música con dos frases que se responden.
+
+- **Lobby**: escenario más alto con atleta protagonista grande, foco
+  de luz, rival espejado enfrente con su identidad y celebración al
+  caer la jabalina; plan táctico, parte de competición y hoja de
+  ruta en desplegables (nada se esconde, deja de ocupar media
+  pantalla); modos, ejercicios y estadios en carriles horizontales;
+  ¡JUGAR! único botón grande con premio y trofeos en el propio
+  botón, sin flotar sobre el contenido; reto/evento degradados a
+  botón fantasma.
+- **Atleta con volumen**: miembros cónicos con contorno, vientre
+  muscular y luz, torso poligonal con sombra, pantalón con
+  perneras, cuello y cabeza con luz. Vale para Inicio, VS, avatar,
+  vestuario y perfil. El rival del partido 3D ya usa su identidad
+  (`rivalLook`): piel, físico, camiseta, faja, codera, guante y
+  zapatillas coherentes con el lobby y el VS.
+- **Cartas distinguibles**: color propio en las 10 partes (antes
+  solo 3), escenario de conjunto a sangre completa en el arte
+  (viento, forja con brasas, campeones, olimpo con columnas,
+  leyendas, origen), variante por carta (bandas/accesorio), marco
+  que escala con la rareza, arte más grande, sin estrellas
+  duplicadas y bloqueadas que se desean (menos gris).
+- **Cadencia objetivo** (`cadenceQuality`): frente ~230 ms y cruce
+  ~280 ms entre toques; machacar a 80 ms puntúa peor que correr con
+  ritmo, y el medidor lo dice («demasiado rápido / cadencia buena /
+  demasiado lento»).
+- **Periodo anclado**: reto a su día y evento a su semana aunque el
+  partido cruce medianoche o el lunes; misiones semanales del pase
+  completadas sin cobrar se cobran solas al cambiar de semana
+  (`settlePassWeek`); con la app abierta, el cambio de día pone al
+  día racha, pase, reto, misiones y cofre sin reiniciar.
+- **Rendimiento**: `renderAll` repinta solo la vista visible y marca
+  las demás; al abrirlas se pintan frescas. Cartera e insignia del
+  pase siempre al día.
+- **Música**: dos frases que se responden, silencios y colchón de
+  acorde; respeta sonido, pestaña oculta y modo tranquilo.
+
+Marca «Javelin Forge v6.3 · 12 dic 2026», caché
+`javelin-forge-v6-3`, copia v6.3 con copias antiguas importables.
+
+## v6.4 · Cartas limpio con subpestañas y 360° (12 dic 2026)
+
+Víctor: en Cartas había «demasiada información muy junta y no se
+entendía nada»; pidió hacerlo como Clash Royale manteniendo vista
+de la jabalina y del personaje, en dos subpestañas, con vista de
+360° para girar ambas según se les equipa cosas.
+
+- **Dos subpestañas**: Jabalina (punta, asta, encordado, cola) y
+  Personaje (camiseta, faja, codera, guante, botas, zapatillas).
+  Cada una con su escenario protagonista, sus partes equipadas en
+  pastillas tocables (filtran la rejilla) y solo sus cartas.
+- **360° arrastrable** en ambas: la jabalina gira escorzándose con
+  cada parte en su color; el personaje gira, se espeja y de
+  espaldas enseña el dorsal. Deslizador accesible con grados.
+- **Cartas limpias**: arte, nombre, parte/nivel, potencia y
+  barrita de copias con mejora en verde. Rareza, conjunto, stats y
+  comparación viven en la ficha al tocar, como en Clash Royale.
+- Buscar/filtrar, colección/álbum y planes/equipaciones en
+  acordeones cerrados: todo sigue, nada amontona.
+- Arreglo cazado en capturas: la semilla del rival usaba
+  desplazamiento con signo y a veces su identidad salía sin colores,
+  dejando el lobby en blanco; ahora siempre tiene identidad.
+
+Marca «Javelin Forge v6.4 · 12 dic 2026», caché
+`javelin-forge-v6-4`, copia v6.4 con copias antiguas importables.
+- Auditoría posterior aplicada: `renderPass` liquida la semana en
+  vez de resetearla; liquidar semana antes de cobrar el pase viejo
+  al cambiar de mes (y arrastrar la semana si es la misma); comprar
+  premium/cobrar pase comprueban el mes antes; la racha no se pierde
+  si medianoche cae en pleno partido; misiones diarias completadas
+  sin cobrar se cobran solas al día siguiente; cadencia multiplicada
+  por ritmo (intervalos erráticos ya no puntúan alto); murmullo de
+  partido respeta el modo tranquilo y la música no arranca sin gesto.
+
+
+## v6.5 · Proporciones, 360° con perspectiva y lobby que manda (12 dic 2026)
+
+Víctor: «Sigue metiéndole caña» y regla nueva: no parar a preguntar
+si seguir o subir; seguir iterando hasta no saber dónde meter más
+caña con sentido. Rama local `mejora-v6.0`, sin push ni fusionar.
+Guardado compatible, curva larga y viento corregido intactos.
+
+- **Proporciones**: cadera más baja y torso más largo en la zancada
+  (`gaitPose`), cabeza menor, hombros/pecho con volumen y miembros
+  más gruesos en `drawAthlete`: lanzador, no muñeco de piernas largas.
+- **Jabalina 360° con proyección 3D real**: cada punto del eje se
+  proyecta con perspectiva; la punta crece al apuntar a cámara (con
+  disco y brillo) y la cola mengua, y al revés. Plataforma giratoria
+  con marcas que rotan, rótulo de vista y brillo de rareza viajero.
+- **Personaje 360°**: perfil en pose de cruce sin aplastarse
+  (`spinPose` en core, ancho mínimo 0,54), sombra lateral radial sin
+  borde duro, dorsal de espaldas. Ambos giros con **inercia** al
+  soltar, imán suave a 0/90/180/270, teclado ←/→ y deslizador.
+- **Inicio**: información del rival dentro del desplegable, héroe
+  compacto, ¡JUGAR! visible sin scroll en móvil y toast arriba sin
+  tapar contenido.
+- **Cartas**: objeto protagonista sobre pedestal con rayos de
+  rareza, pareja de calzado, guante agarrando el asta y ficha como
+  escaparate con marco de rareza y acciones fijas.
+- **Partido/sonido**: `crowdReaction` pura — la grada estalla si
+  bates tu récord o el decisivo aunque sean 52 m, silencio en nulo;
+  música con percusión suave y respuesta cada dos vueltas.
+- Accesibilidad/rendimiento: foco visible, 360° con teclado,
+  rejilla con `content-visibility`.
+
+Marca «Javelin Forge v6.5 · 12 dic 2026», caché `javelin-forge-v6-5`,
+copia v6.5 con copias antiguas importables.
+
+
+## v6.6 · Caza de fallos de la auditoría (12 dic 2026)
+
+Auditoría de solo lectura aplicada sin tocar curva, guardado ni
+viento: foco seguro en modales (nunca el «Sí» destructivo), cerrar
+un sobre por Escape/fondo repinta Cofres, el héroe de Inicio se
+para en partido y en modo tranquilo, la actualización del service
+worker ya no recarga en mitad de un partido o un sobre, título
+equipado visible en la tarjeta de jugador, wake lock durante el
+partido, modo tranquilo apaga animaciones CSS y ruleta en azul/
+naranja con colores seguros. Marca «Javelin Forge v6.6 · 12 dic
+2026», caché `javelin-forge-v6-6`, copia v6.6 importable con las
+antiguas.

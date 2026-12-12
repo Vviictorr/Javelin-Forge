@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Javelin Forge — Cartas y jabalina</title>
 <meta name="description" content="Forja tu jabalina con cartas, gana ligas y lanza más lejos que nadie.">
 <meta name="theme-color" content="#1b2a6b">
@@ -28,13 +28,13 @@
 <main id="app">
   <section id="view-home" class="view">
     <div class="hero card">
-      <canvas id="hero-canvas" width="900" height="300" aria-hidden="true"></canvas>
+      <canvas id="hero-canvas" width="900" height="400" aria-hidden="true"></canvas>
       <div class="hero-text">
         <h1 id="hero-venue">Pista de tierra del barrio</h1>
-        <p>Equipa una carta en cada parte de tu jabalina y gana el partido: mejor de 3 lanzamientos.</p>
         <div class="hero-stats">
           <span>Récord <b id="record">0 m</b></span>
           <span>Equipo <b id="team-power">0</b></span>
+          <span class="hero-rating">Media <b id="deck-rating">—</b></span>
           <span>Victorias <b id="wins">0</b></span>
         </div>
       </div>
@@ -46,10 +46,13 @@
           <small class="eyebrow">Próximo rival · <span id="rival-division"></span></small>
           <h2 id="rival-name">—</h2>
           <p id="rival-phrase" class="rival-phrase"></p>
-          <p id="rival-info" class="muted"></p>
-          <p id="rival-equip" class="rival-equip"></p>
-          <div id="match-plan" class="match-plan" aria-label="Plan táctico del partido"></div>
-          <div id="competition-brief" class="competition-brief" aria-label="Parte de competición y peligro del rival"></div>
+          <details class="match-details">
+            <summary>Rival, plan táctico y parte de competición</summary>
+            <p id="rival-info" class="muted"></p>
+            <p id="rival-equip" class="rival-equip"></p>
+            <div id="match-plan" class="match-plan" aria-label="Plan táctico del partido"></div>
+            <div id="competition-brief" class="competition-brief" aria-label="Parte de competición y peligro del rival"></div>
+          </details>
         </div>
       </div>
       <div class="mode-box">
@@ -72,7 +75,8 @@
     <div class="card goals-card">
       <h3>Próximos objetivos</h3>
       <div id="goals" class="goals"></div>
-      <div id="roadmap" class="roadmap" aria-label="Hoja de ruta de progreso"></div>
+      <details class="match-details"><summary>Hoja de ruta completa</summary>
+      <div id="roadmap" class="roadmap" aria-label="Hoja de ruta de progreso"></div></details>
     </div>
     <div class="card streak-card" id="streak-card" hidden>
       <span data-icon="llama" aria-hidden="true"></span>
@@ -84,7 +88,7 @@
         <h3 id="daily-title">—</h3>
         <p class="muted" id="daily-info"></p>
       </div>
-      <button id="daily-btn" class="btn" type="button">Aceptar reto</button>
+      <button id="daily-btn" class="btn btn-ghost" type="button">Aceptar reto</button>
     </div>
     <div class="card event-card" id="event-card">
       <div>
@@ -93,7 +97,7 @@
         <p class="muted" id="event-info"></p>
         <div class="progress event-progress"><div id="event-progress"></div></div>
       </div>
-      <button id="event-btn" class="btn" type="button">Jugar evento</button>
+      <button id="event-btn" class="btn btn-ghost" type="button">Jugar evento</button>
     </div>
     <div class="grid-2">
       <div class="card">
@@ -109,49 +113,81 @@
   </section>
 
   <section id="view-cards" class="view hidden">
-    <div class="card">
-      <h2>Tu personaje y tu jabalina</h2>
-      <canvas id="javelin-canvas" width="900" height="170" aria-label="Tu jabalina equipada"></canvas>
-      <div id="team-stats" class="stat-bars"></div>
-      <p class="synergy-line" id="synergy-line"></p>
-      <div class="btn-row" style="margin-top:14px">
-        <button id="auto-equip-btn" class="btn" type="button">Auto-equipar mejor equipo</button>
+    <div class="cards-subtabs" role="tablist" aria-label="Jabalina o personaje">
+      <button type="button" role="tab" class="cards-subtab active" data-cards-tab="jabalina" aria-selected="true">Jabalina</button>
+      <button type="button" role="tab" class="cards-subtab" data-cards-tab="personaje" aria-selected="false">Personaje</button>
+    </div>
+
+    <div id="panel-jabalina" class="cards-panel">
+      <div class="card stage-card">
+        <canvas id="javelin-canvas" class="spin-canvas" tabindex="0" role="img" width="900" height="380" aria-label="Tu jabalina equipada en 360 grados. Arrastra para girarla."></canvas>
+        <div class="spin-row">
+          <span class="spin-hint">↔ Girar 360°</span>
+          <input id="javelin-spin" type="range" min="0" max="359" value="25" aria-label="Girar la jabalina">
+          <b id="javelin-spin-deg">25°</b>
+        </div>
+        <div id="equipped-javelin" class="equipped-chips" aria-label="Partes equipadas de la jabalina"></div>
+        <p class="synergy-line" id="synergy-line"></p>
+        <details class="match-details"><summary>Estadísticas del equipo</summary>
+          <div id="team-stats" class="stat-bars"></div>
+        </details>
+        <div class="btn-row" style="margin-top:12px">
+          <button id="auto-equip-btn" class="btn" type="button">Auto-equipar mejor equipo</button>
+        </div>
       </div>
     </div>
-    <div class="card wardrobe-card" id="wardrobe" aria-label="Vestuario del personaje">
-      <div class="card-head"><h3>Vestuario</h3><span class="muted small">Tu persona, con todo lo equipado</span></div>
-      <canvas id="wardrobe-canvas" width="900" height="340" aria-label="Tu personaje con el equipamiento equipado"></canvas>
-      <div id="wardrobe-equipped" class="equipped-mini"></div>
-      <div id="wardrobe-controls" class="wardrobe-controls"></div>
-      <p class="muted small">Cambia el físico, el tono de piel, el pelo y el color de la equipación: se guarda en tu perfil y se ve en Inicio, en el VS y en el partido. La camiseta, la faja y la codera se equipan como cartas, abajo en tu colección.</p>
+
+    <div id="panel-personaje" class="cards-panel hidden">
+      <div class="card stage-card wardrobe-card" id="wardrobe" aria-label="Vestuario del personaje">
+        <canvas id="wardrobe-canvas" class="spin-canvas" tabindex="0" role="img" width="900" height="420" aria-label="Tu personaje en 360 grados con todo lo equipado. Arrastra para girarlo."></canvas>
+        <div class="spin-row">
+          <span class="spin-hint">↔ Girar 360°</span>
+          <input id="athlete-spin" type="range" min="0" max="359" value="0" aria-label="Girar el personaje">
+          <b id="athlete-spin-deg">0°</b>
+        </div>
+        <div id="wardrobe-equipped" class="equipped-chips" aria-label="Partes equipadas del personaje"></div>
+        <details class="match-details"><summary>Personalizar: físico, piel, pelo y colores</summary>
+          <div id="wardrobe-controls" class="wardrobe-controls"></div>
+          <p class="muted small">Se guarda en tu perfil y se ve en Inicio, en el VS y en el partido.</p>
+        </details>
+      </div>
     </div>
-    <div class="card loadouts-card" id="loadouts" aria-label="Equipaciones guardadas"></div>
-    <div class="card" id="collection-card">
-      <h3 id="collection-title">Tu colección</h3>
+
+    <div class="filters" id="slot-filters" role="tablist" aria-label="Filtrar por parte"></div>
+    <div id="card-grid" class="card-grid"></div>
+
+    <details class="card accordion-card">
+      <summary>Buscar y filtrar <span class="muted small" id="card-count"></span></summary>
+      <div class="card-tools">
+        <label class="search-box"><span data-icon="buscar" aria-hidden="true"></span><input id="card-search" type="search" placeholder="Buscar carta o conjunto…" aria-label="Buscar carta"></label>
+        <div class="filter-row">
+          <label>Rareza <select id="rarity-filter" aria-label="Filtrar por rareza">
+            <option value="todas">Todas</option><option value="0">Común</option><option value="1">Rara</option>
+            <option value="2">Épica</option><option value="3">Legendaria</option><option value="4">Mítica</option>
+          </select></label>
+          <label>Conjunto <select id="set-filter" aria-label="Filtrar por conjunto"><option value="todos">Todos</option></select></label>
+        </div>
+        <div class="filter-row">
+          <button id="only-new-btn" class="btn btn-ghost small-btn" type="button" aria-pressed="false">Solo nuevas</button>
+          <button id="only-fav-btn" class="btn btn-ghost small-btn" type="button" aria-pressed="false">Solo favoritas</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="card accordion-card" id="collection-card">
+      <summary id="collection-title">Tu colección y álbum de conjuntos</summary>
       <div id="collection-progress"></div>
       <h4 class="album-title">Álbum de conjuntos</h4>
       <p class="muted small">Equipar 2 o más piezas del mismo conjunto da sinergia. Completar un conjunto paga monedas y una <b>Leyenda Dorada</b>, la edición especial que no sale en sobres.</p>
       <div id="set-album"></div>
-    </div>
-    <div class="card card-tools">
-      <label class="search-box"><span data-icon="buscar" aria-hidden="true"></span><input id="card-search" type="search" placeholder="Buscar carta o conjunto…" aria-label="Buscar carta"></label>
-      <div class="filter-row">
-        <label>Rareza <select id="rarity-filter" aria-label="Filtrar por rareza">
-          <option value="todas">Todas</option><option value="0">Común</option><option value="1">Rara</option>
-          <option value="2">Épica</option><option value="3">Legendaria</option><option value="4">Mítica</option>
-        </select></label>
-        <label>Conjunto <select id="set-filter" aria-label="Filtrar por conjunto"><option value="todos">Todos</option></select></label>
-      </div>
-      <div class="filter-row">
-        <button id="only-new-btn" class="btn btn-ghost small-btn" type="button" aria-pressed="false">Solo nuevas</button>
-        <button id="only-fav-btn" class="btn btn-ghost small-btn" type="button" aria-pressed="false">Solo favoritas</button>
-        <span class="muted small" id="card-count"></span>
-      </div>
-    </div>
-    <div class="card upgrade-plan-card" id="upgrade-plan" aria-label="Plan de mejoras recomendado"></div>
-    <div class="card collection-plan-card" id="collection-plan" aria-label="Plan de colección recomendado"></div>
-    <div class="filters" id="slot-filters" role="tablist" aria-label="Filtrar por parte"></div>
-    <div id="card-grid" class="card-grid"></div>
+    </details>
+
+    <details class="card accordion-card">
+      <summary>Planes y equipaciones guardadas</summary>
+      <div class="upgrade-plan-card" id="upgrade-plan" aria-label="Plan de mejoras recomendado"></div>
+      <div class="collection-plan-card" id="collection-plan" aria-label="Plan de colección recomendado"></div>
+      <div class="loadouts-card" id="loadouts" aria-label="Equipaciones guardadas"></div>
+    </details>
   </section>
 
   <section id="view-packs" class="view hidden">
@@ -205,11 +241,21 @@
       </div>
       <div class="progress"><div id="league-progress"></div></div>
     </div>
+    <div id="league-journey" class="league-journey" aria-label="Camino de ligas"></div>
     <div id="division-list"></div>
   </section>
 
   <section id="view-profile" class="view hidden">
     <h2 class="section-title">Perfil</h2>
+    <div class="card player-card" id="player-card" aria-label="Tu tarjeta de jugador">
+      <canvas id="player-canvas" width="360" height="300" aria-hidden="true"></canvas>
+      <div class="player-card-info">
+        <small class="eyebrow">Tu tarjeta de jugador</small>
+        <div class="player-rating" id="player-rating">—</div>
+        <div id="player-title" class="player-title"></div>
+        <div id="player-lines" class="player-lines"></div>
+      </div>
+    </div>
     <div class="card" id="profile-stats"></div>
     <div class="card wind-lab-card" id="wind-lab-card">
       <div class="card-head"><h3>Laboratorio de viento</h3><span class="wind-lab-badge">Tu equipo · técnica buena</span></div>
@@ -260,7 +306,7 @@
       <h3>Cómo se juega</h3>
       <ol class="howto">
         <li><b>Partido en 3D a pantalla completa:</b> al pulsar ¡JUGAR! el partido ocupa toda la pantalla. Con el botón ⛶ puedes volver a pantalla completa si sales de ella.</li>
-        <li><b>Lanzar va por secciones separadas</b>, una cada vez en el panel de abajo: <b>1 · Carrera de frente</b> (toca con ritmo), <b>2 · Cruzando</b> (alterna izquierda y derecha), <b>3 · Bloqueo</b> (toca en la ventana verde), <b>4 · Altura</b> (arrastra en la escena y suelta para fijar) y <b>5 · Suelta</b> (desliza hacia arriba, rápido y recto).</li>
+        <li><b>Lanzar va por secciones separadas</b>, una cada vez en el panel de abajo: <b>1 · Carrera de frente</b> (toca con ritmo, sin machacar: hay una cadencia buena), <b>2 · Cruzando</b> (alterna izquierda y derecha a tu cadencia), <b>3 · Bloqueo</b> (toca en la ventana verde), <b>4 · Altura</b> (arrastra en la escena y suelta para fijar) y <b>5 · Suelta</b> (desliza hacia arriba, rápido y recto).</li>
         <li><b>El viento, como en la pista:</b> con viento <b>en contra</b> lánzala más <b>bajita y plana</b> y deja que el viento la suba; con viento <b>a favor</b> busca <b>más altura</b>, porque el aire no la sostiene. En calma, unos 39°.</li>
         <li>Gana quien tenga el <b>mejor lanzamiento de 3</b>. Al acabar verás el resultado con tus recompensas y podrás <b>jugar otra partida</b> o <b>volver a Inicio</b> sin abandonar nada. Con las monedas abre sobres y mejora tus cartas.</li>
         <li><b>Modos:</b> Diana de distancia, Viento extremo, Final a un tiro y <b>Serie completa</b> (6 lanzamientos, 3 + 3 con corte de mejora, como una final de verdad) pagan más. Cada día hay un <b>reto diario</b> con premio extra.</li>
@@ -291,7 +337,7 @@
         <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
       </div>
       <p class="muted small" id="install-hint"></p>
-      <p class="version">Javelin Forge v5.9 · 12 dic 2026</p>
+      <p class="version">Javelin Forge v6.6 · 12 dic 2026</p>
     </div>
   </section>
 </main>
@@ -310,6 +356,12 @@
     <div class="score-box"><small>Tú</small><b id="score-you">—</b><span id="throws-you" class="throws"></span></div>
     <div class="match-mid"><b id="match-round">Lanzamiento 1 de 3</b><span id="wind-label">Calma</span></div>
     <div class="score-box"><small id="score-rival-name">Rival</small><b id="score-rival">—</b><span id="throws-rival" class="throws"></span></div>
+  </div>
+  <div id="match-momentum" class="match-momentum" role="img" aria-label="Momento del partido">
+    <span class="momentum-side">TÚ</span>
+    <span class="momentum-track"><span class="momentum-fill" id="momentum-fill"></span><span class="momentum-dot" id="momentum-dot"></span></span>
+    <span class="momentum-side" id="momentum-rival">RIVAL</span>
+    <span class="momentum-label" id="momentum-label">Todo por decidir</span>
   </div>
   <div id="series-strategy" class="series-strategy" role="status" aria-live="polite"></div>
   <div id="vs-splash" class="vs-splash hidden" aria-hidden="true">
@@ -342,6 +394,18 @@
     <div class="meter-wrap">
       <div class="meter-label"><span id="meter-title">Potencia</span><b id="meter-value"></b></div>
       <div class="meter" id="meter" role="progressbar" aria-label="Medidor de la sección" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="meter-zone" id="meter-zone"></div><div class="meter-fill" id="meter-fill"></div><div class="meter-needle" id="meter-needle"></div></div>
+    </div>
+    <!-- Ruleta de altura (v6.0): aguja que oscila de arriba a abajo
+         sobre bandas rojo/naranja/amarillo/verde; el verde se mueve
+         según el viento. Solo se ve en la sección 4. -->
+    <div id="height-roulette" class="height-roulette hidden" aria-hidden="true">
+      <div class="roulette-cap">52°</div>
+      <div class="roulette-track" id="roulette-track">
+        <div class="roulette-green-tag" id="roulette-green-tag">VERDE</div>
+        <div class="roulette-needle" id="roulette-needle"><span id="roulette-deg">20°</span></div>
+      </div>
+      <div class="roulette-cap">20°</div>
+      <div class="roulette-wind" id="roulette-wind"></div>
     </div>
     <div id="input-hint" class="input-hint hidden" role="status" aria-live="polite">Suelta y toca de nuevo</div>
     <button id="throw-btn" class="btn btn-big throw-btn" type="button" aria-describedby="section-instruction meter-value">¡Corre! Toca, toca</button>

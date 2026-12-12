@@ -17,16 +17,37 @@ de temporada de cada mes.
 2. **Juega partidos en 3D a pantalla completa**: al pulsar ¡JUGAR! el
    partido ocupa toda la pantalla (botón ⛶ para volver a pantalla completa
    si sales de ella). 3 lanzamientos contra un rival, gana el mejor tiro.
-   Lanzar es técnica real en 5 fases, como en la pista: **carrera de
-   frente** (toca con ritmo, jabalina junto a la oreja), **pasos
-   cruzados** (toca alternando izquierda y derecha, cuerpo de lado y
-   jabalina atrás sin perder velocidad), **bloqueo** (toca en la ventana
-   verde al clavar la pierna contraria; tarde casi pisas la línea),
-   **altura según el viento** (arrastra en la escena 3D: con viento en
-   contra busca unos 43° y el aire te la sube; a favor, unos 34° y
-   trayectoria baja) y **suelta** (desliza hacia arriba, latigazo final).
+   Lanzar va **por secciones separadas** (v3.0), una cada vez en el
+   panel de abajo con su título, su instrucción y su único control, y
+   la calidad de cada sección al terminarla: **1 · carrera de frente**
+   (toca con ritmo), **2 · pasos cruzados** (alterna izquierda y
+   derecha), **3 · bloqueo** (toca en la ventana verde), **4 · altura**
+   (arrastra en la escena) y **5 · suelta** (desliza hacia arriba).
+   El **viento, como en la pista**: en contra lánzala más **bajita y
+   plana** (unos 35°) y deja que el viento la suba; a favor busca
+   **más altura** (unos 42°), porque el aire no la sostiene; en calma,
+   unos 39°. La cámara sigue de cerca al atleta, que se ve grande con
+   su equipamiento y con volumen y luz (v3.3: el rival también hace su
+   carrera completa en pantalla antes de lanzar, sector de caída como
+   en la tele con la zona de 80+ dorada, flashes de la grada y ondas
+   en la hierba al clavar), en un estadio
+   vivo con banderas, ola del público y focos (v3.4: cada estadio con
+   su ambiente — mar y velero en la costa, pebetero en el olímpico,
+   casas en el barrio, campus en la universitaria —, hierba que se
+   mece con el viento, hojas en el aire y medición oficial con cinta
+   y placa al clavar); en vuelo sigue a la
+   jabalina, que flexa tras la suelta y deja estela.
    Tras cada tiro tu entrenador te dice qué fase salió bien y cuánto
-   sumó o restó el viento. Tu personaje se ve con el equipamiento
+   sumó o restó el viento, y cada tiro lleva su **nota técnica
+   S/A/B/C/D**; el resultado resume tu media técnica, tu fase fuerte
+   y la que tienes que entrenar (v3.5: Inicio resume tu forma de los
+   últimos partidos y ningún aviso tapa el VS ni el partido: salen en
+   cola al volver a Inicio; v3.6: plan táctico previo — favorito,
+   igualado o difícil, objetivo orientativo y consejos según rival,
+   estadio y modo —, hoja de ruta con porcentajes hacia liga, estadio,
+   colección, pase y conjunto, técnica media guardada en el historial
+   y modo tranquilo en Perfil sin destellos, sacudidas ni confeti; v3.7: foco de entrenamiento por fases — cada partido guarda la calidad de frente, cruce y bloqueo, Inicio y Perfil te dicen qué entrenar con su consejo —, cara a cara contra el próximo rival, manga de viento junto a la línea que apunta según el viento y carteles de 40/60/80 en el sector; v3.8: regularidad y récords por estadio en Perfil, ápice marcado y estelas de viento en vuelo, anuncios de lector de pantalla y latido en el tiro decisivo; v3.9: estelas de viento reforzadas con flechas y rótulo en vuelo, viento que se oye según dirección, sombra de vuelo según altura, ápice con caída a tierra y siguiente hito de marca —tu club de metros— en Inicio y Perfil; v4.0: plan de hoy con tres focos de sesión en Inicio, ventana de altura según viento en la sección 4 —en contra ventana baja, a favor ventana alta— y salpicadura de hierba al clavar; v4.1: estrategia de serie bajo el marcador —asegura, construye, defiende o todo o nada según marcador y tiros que quedan— y fantasma verde de la trayectoria de tu mejor tiro en los vuelos siguientes; v4.3: momento competitivo, plan de mejoras priorizado y parte previo de viento/riesgo; v4.4: revisión de cada tiro con una sola corrección prioritaria, plan de colección con el conjunto más cercano y coste de fabricación respetando el estadio, y juez de sector con bandera blanca o roja al clavar; v4.6: tres equipaciones guardadas en Cartas —Competición, Control y Viento— aplicables de un toque y consejo de equipo según viento en el VS; v4.7: laboratorio de viento en Perfil —mueve viento y altura, compara tu curva con la ideal y ve la previsión con tu equipo— y rendimiento según viento en el historial; v5.5: mapa de caída en Perfil —bandas de distancia de tus tiros y siguiente banda a conquistar— e hitos sonoros al cruzar 40/60/80 en vuelo; v5.4: repetición de tele por capítulos —salida, subida, ápice, caída y clavada con rótulo según el viento—, diario de competición y riesgo de nulos en Perfil, y polvo de tiza con destellos en la clavada; v5.3: parte de competición en Inicio —cielo del estadio, rango de viento, superficie, ventanas en contra/a favor y peligro del rival según estilo y cara a cara— y acabado de cámara con destello y bokeh; v5.2: sesión del entrenador en Inicio —tres ejercicios jugables según tu fase floja, el viento que peor lees y tu regularidad, comprobados en el resultado sin premios extra—, historial completo de los 6 tiros y de la serie de viento en la final, y profundidad de cámara con siluetas de público; v5.1: modo Serie completa —final de verdad con 6 lanzamientos, 3 + 3 con corte de mejora tras el tercer tiro, evento semanal de final y estelas de velocidad en carrera—; v5.0: perfil de lanzador con tu arquetipo, maestría por estadio, ritmo semanal y cartel del club de metros al clavar; v4.9: clima propio de cada estadio y día —despejado, nublado o lluvia ligera con charcos y sombras de nube, anunciado en el VS—, colores seguros azul/naranja en Perfil para daltonismo y celebración según desenlace; v4.8: gráfico de trayectorias de tus tiros y los del rival en el resultado, tendencia de forma en Perfil, serie de viento guardada por tiro (la media manda, no el último valor) y lectura en directo de cuánto falta para la marca a batir durante el vuelo; v4.5: resumen del partido en el resultado —titular, tiro decisivo, margen y línea de tiros— con sonido/vibración según el desenlace y héroe de Inicio pausado con la pestaña oculta; v4.2: luz según tu hora real —amanecer y atardecer cálidos, noche con focos— en Inicio y partido, vuelo con sonido estéreo que cruza de izquierda a derecha y ajuste de texto grande en Perfil). El VS te avisa del estilo del rival
+   (constante, arriesgado, finalista…) para que juegues en consecuencia. Tu personaje se ve con el equipamiento
    equipado: zapatillas, botas, guante y jabalina por partes. La cámara
    sigue a la jabalina en vuelo, la marca roja
    del campo es la que tienes que batir y la verde, tu mejor tiro. Mira

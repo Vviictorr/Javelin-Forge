@@ -48,6 +48,8 @@
           <p id="rival-phrase" class="rival-phrase"></p>
           <p id="rival-info" class="muted"></p>
           <p id="rival-equip" class="rival-equip"></p>
+          <div id="match-plan" class="match-plan" aria-label="Plan táctico del partido"></div>
+          <div id="competition-brief" class="competition-brief" aria-label="Parte de competición y peligro del rival"></div>
         </div>
       </div>
       <div class="mode-box">
@@ -57,6 +59,11 @@
         <div class="home-league" id="home-league"></div>
       </div>
     </div>
+    <div class="card training-card" aria-label="Sesión del entrenador">
+      <div class="card-head"><h3>Sesión del entrenador</h3><span class="muted small">Sin premios extra: técnica de verdad</span></div>
+      <p class="muted small">Tres ejercicios según tu fase floja, el viento que peor lees y tu regularidad. Se juegan como partidos normales y al terminar se comprueba el objetivo.</p>
+      <div id="training-drills" class="training-drills"></div>
+    </div>
     <div class="card venue-card">
       <div class="card-head"><h3>Estadio</h3><span class="muted small" id="venue-count"></span></div>
       <div id="venue-list" class="venue-list" role="tablist" aria-label="Elegir estadio"></div>
@@ -65,6 +72,7 @@
     <div class="card goals-card">
       <h3>Próximos objetivos</h3>
       <div id="goals" class="goals"></div>
+      <div id="roadmap" class="roadmap" aria-label="Hoja de ruta de progreso"></div>
     </div>
     <div class="card streak-card" id="streak-card" hidden>
       <span data-icon="llama" aria-hidden="true"></span>
@@ -113,6 +121,7 @@
         <button id="auto-equip-btn" class="btn" type="button">Auto-equipar mejor equipo</button>
       </div>
     </div>
+    <div class="card loadouts-card" id="loadouts" aria-label="Equipaciones guardadas"></div>
     <div class="card" id="collection-card">
       <h3 id="collection-title">Tu colección</h3>
       <div id="collection-progress"></div>
@@ -135,6 +144,8 @@
         <span class="muted small" id="card-count"></span>
       </div>
     </div>
+    <div class="card upgrade-plan-card" id="upgrade-plan" aria-label="Plan de mejoras recomendado"></div>
+    <div class="card collection-plan-card" id="collection-plan" aria-label="Plan de colección recomendado"></div>
     <div class="filters" id="slot-filters" role="tablist" aria-label="Filtrar por parte"></div>
     <div id="card-grid" class="card-grid"></div>
   </section>
@@ -188,6 +199,26 @@
   <section id="view-profile" class="view hidden">
     <h2 class="section-title">Perfil</h2>
     <div class="card" id="profile-stats"></div>
+    <div class="card wind-lab-card" id="wind-lab-card">
+      <div class="card-head"><h3>Laboratorio de viento</h3><span class="wind-lab-badge">Tu equipo · técnica buena</span></div>
+      <p class="muted small">Prueba viento y altura sin jugar un partido. En contra, bajita y que el viento la suba; a favor, busca altura.</p>
+      <canvas id="wind-lab-canvas" width="900" height="300" role="img" aria-label="Trayectoria prevista según viento y ángulo"></canvas>
+      <div class="wind-lab-controls">
+        <label>Viento <b id="wind-lab-wind-value">En contra 3,0 m/s</b>
+          <input id="wind-lab-wind" type="range" min="-6" max="6" step="0.5" value="-3" aria-describedby="wind-lab-output">
+        </label>
+        <label>Altura de suelta <b id="wind-lab-angle-value">35°</b>
+          <input id="wind-lab-angle" type="range" min="28" max="50" step="0.5" value="35" aria-describedby="wind-lab-output">
+        </label>
+      </div>
+      <div class="btn-row wind-lab-presets" aria-label="Atajos del laboratorio">
+        <button class="btn btn-ghost small-btn" type="button" data-wind-preset="-4">En contra</button>
+        <button class="btn btn-ghost small-btn" type="button" data-wind-preset="0">Calma</button>
+        <button class="btn btn-ghost small-btn" type="button" data-wind-preset="4">A favor</button>
+        <button class="btn small-btn" type="button" id="wind-lab-ideal">Ir al ideal</button>
+      </div>
+      <div id="wind-lab-output" class="wind-lab-output" aria-live="polite"></div>
+    </div>
     <div class="card">
       <h3>Título</h3>
       <p class="muted small" id="title-text">Los títulos se ganan en el pase de temporada.</p>
@@ -207,6 +238,9 @@
       <h3>Ajustes</h3>
       <div class="btn-row">
         <button id="haptics-btn" class="btn btn-ghost" type="button" aria-pressed="true">Vibración: sí</button>
+        <button id="calm-btn" class="btn btn-ghost" type="button" aria-pressed="false">Modo tranquilo: no</button>
+        <button id="large-text-btn" class="btn btn-ghost" type="button" aria-pressed="false">Texto grande: no</button>
+        <button id="color-safe-btn" class="btn btn-ghost" type="button" aria-pressed="false">Colores seguros: no</button>
         <button id="help-btn-2" class="btn btn-ghost" type="button">Cómo se juega</button>
       </div>
     </div>
@@ -214,17 +248,22 @@
       <h3>Cómo se juega</h3>
       <ol class="howto">
         <li><b>Partido en 3D a pantalla completa:</b> al pulsar ¡JUGAR! el partido ocupa toda la pantalla. Con el botón ⛶ puedes volver a pantalla completa si sales de ella.</li>
-        <li><b>1 · Carrera:</b> toca rápido y con ritmo en la pantalla o en el botón. La barrita debe quedar en verde: pasarte de ritmo arriesga falta de línea.</li>
-        <li><b>2 · Apunta:</b> arrastra en la escena 3D para mover la trayectoria (ideal 36–40°, sin desviarte a los lados) y suelta para fijar.</li>
-        <li><b>3 · Suelta:</b> desliza hacia arriba de un golpe, rápido y recto. El viento empuja o frena: míralo antes de lanzar.</li>
+        <li><b>Lanzar va por secciones separadas</b>, una cada vez en el panel de abajo: <b>1 · Carrera de frente</b> (toca con ritmo), <b>2 · Cruzando</b> (alterna izquierda y derecha), <b>3 · Bloqueo</b> (toca en la ventana verde), <b>4 · Altura</b> (arrastra en la escena y suelta para fijar) y <b>5 · Suelta</b> (desliza hacia arriba, rápido y recto).</li>
+        <li><b>El viento, como en la pista:</b> con viento <b>en contra</b> lánzala más <b>bajita y plana</b> y deja que el viento la suba; con viento <b>a favor</b> busca <b>más altura</b>, porque el aire no la sostiene. En calma, unos 39°.</li>
         <li>Gana quien tenga el <b>mejor lanzamiento de 3</b>. Al acabar verás el resultado con tus recompensas y podrás <b>jugar otra partida</b> o <b>volver a Inicio</b> sin abandonar nada. Con las monedas abre sobres y mejora tus cartas.</li>
-        <li><b>Modos:</b> Diana de distancia, Viento extremo y Final a un tiro pagan más. Cada día hay un <b>reto diario</b> con premio extra.</li>
+        <li><b>Modos:</b> Diana de distancia, Viento extremo, Final a un tiro y <b>Serie completa</b> (6 lanzamientos, 3 + 3 con corte de mejora, como una final de verdad) pagan más. Cada día hay un <b>reto diario</b> con premio extra.</li>
         <li>Los sobres tienen <b>piedad</b>: si llevas 18 sin una épica (una vez desbloqueadas en tu estadio), la siguiente viene garantizada.</li>
         <li><b>Equipo:</b> 7 partes (punta, asta, encordado, cola, botas, guante y zapatillas) y 112 cartas en 6 conjuntos. Equipar 2+ piezas del mismo conjunto da sinergia (+2 % a +10 %); completar un conjunto en el álbum paga monedas y una <b>Leyenda Dorada</b>.</li>
         <li><b>Estadios y cartas:</b> 7 zonas que se desbloquean por liga o récord, cada una con su viento, su premio y <b>cartas nuevas</b>: los sobres solo dan cartas de tu estadio o anteriores, como las arenas de Clash Royale. La barrita de cada carta enseña las copias que te faltan para mejorarla.</li>
         <li><b>Pase de temporada:</b> cada mes, 30 niveles con recompensas por jugar. La vía premium se paga con monedas del juego, nunca con dinero real.</li>
         <li><b>Fragmentos:</b> vender copias repetidas da fragmentos para fabricar la carta concreta que te falta.</li>
-        <li><b>Evento semanal:</b> rota cada semana (viento, torneo relámpago o diana de oro), paga +50 % y al ganar 3 partidos da monedas y una Leyenda Dorada.</li>
+        <li><b>Plan táctico y hoja de ruta:</b> Inicio te dice si partes favorito, igualado o en difícil, qué vigilar del rival y cuánto te falta para liga, estadio, colección, pase y conjunto. En Perfil, el <b>modo tranquilo</b> quita destellos, sacudidas y confeti.</li>
+        <li><b>Laboratorio de viento:</b> en Perfil puedes mover viento y altura y ver la trayectoria prevista con tu equipo antes de competir. El resultado enseña el gráfico de trayectorias de tus tiros y los del rival, y Perfil guarda tu tendencia de forma y la serie de viento de cada partido.</li>
+        <li><b>Equipaciones:</b> en Cartas puedes guardar tres equipos (Competición, Control y Viento) y aplicarlos de un toque según el día y el viento.</li>
+        <li><b>Clima y colores:</b> cada estadio tiene su cielo del día (despejado, nublado o lluvia ligera con charcos); es ambiente, la física la manda el viento. En Perfil puedes activar <b>colores seguros</b> (azul y naranja) si te cuesta distinguir verde y rojo.</li>
+        <li><b>Sesión del entrenador:</b> en Inicio tienes tres ejercicios según tu fase floja, el viento que peor lees y tu regularidad. Se juegan como partidos normales, sin premios extra, y el resultado comprueba si cumpliste el objetivo.</li>
+        <li><b>Repetición y diario:</b> al acabar, la repetición a cámara lenta va por capítulos (salida, subida, ápice, caída y clavada) y en Perfil tienes tu diario de competición por días y tu riesgo de nulos.</li>
+        <li><b>Evento semanal:</b> rota cada semana (viento, torneo relámpago, diana de oro o semana de final con series completas), paga +50 % y al ganar 3 partidos da monedas y una Leyenda Dorada.</li>
       </ol>
     </div>
     <div class="card">
@@ -238,7 +277,7 @@
         <button id="reset-btn" class="btn btn-danger" type="button">Reiniciar progreso</button>
       </div>
       <p class="muted small" id="install-hint"></p>
-      <p class="version">Javelin Forge v2.9 · 12 dic 2026</p>
+      <p class="version">Javelin Forge v5.5 · 12 dic 2026</p>
     </div>
   </section>
 </main>
@@ -258,10 +297,11 @@
     <div class="match-mid"><b id="match-round">Lanzamiento 1 de 3</b><span id="wind-label">Calma</span></div>
     <div class="score-box"><small id="score-rival-name">Rival</small><b id="score-rival">—</b><span id="throws-rival" class="throws"></span></div>
   </div>
+  <div id="series-strategy" class="series-strategy" role="status" aria-live="polite"></div>
   <div id="vs-splash" class="vs-splash hidden" aria-hidden="true">
-    <div class="vs-side vs-you-side"><canvas id="vs-athlete" width="220" height="220" aria-hidden="true"></canvas><span class="vs-name" id="vs-you">TÚ</span></div>
+    <div class="vs-side vs-you-side"><canvas id="vs-athlete" width="300" height="268" aria-hidden="true"></canvas><span class="vs-name" id="vs-you">TÚ</span></div>
     <div class="vs-badge">VS</div>
-    <div class="vs-side vs-rival-side"><span class="vs-name" id="vs-rival">Rival</span></div>
+    <div class="vs-side vs-rival-side"><canvas id="vs-rival-athlete" width="300" height="268" aria-hidden="true"></canvas><span class="vs-name" id="vs-rival">Rival</span></div>
     <div class="vs-venue" id="vs-venue"></div>
     <div class="vs-info" id="vs-info"></div>
   </div>
@@ -270,14 +310,27 @@
   <button id="fs-btn" class="match-fs-btn" type="button" aria-label="Pantalla completa">⛶</button>
   <div id="match-tutorial" class="match-tutorial hidden" aria-live="polite"></div>
   <div id="match-message" class="match-message" aria-live="polite"></div>
-  <div id="tech-steps" class="tech-steps" aria-label="Fases del lanzamiento">
-    <span data-tech="frente">1 · Frente</span><span data-tech="cruce">2 · Cruzando</span><span data-tech="bloqueo">3 · Bloqueo</span><span data-tech="apunta">4 · Altura</span><span data-tech="suelta">5 · Suelta</span>
+  <!-- Lanzamiento por secciones separadas (v3.0): una sola cosa cada
+       vez. Cada sección tiene su título grande, una instrucción de una
+       línea, su medidor y su único control, en un panel propio abajo.
+       La escena y el muñeco quedan libres arriba, sin solapes. -->
+  <div id="section-panel" class="section-panel">
+    <div id="tech-steps" class="tech-steps" aria-label="Fases del lanzamiento">
+      <span data-tech="frente">1 · Frente</span><span data-tech="cruce">2 · Cruzando</span><span data-tech="bloqueo">3 · Bloqueo</span><span data-tech="apunta">4 · Altura</span><span data-tech="suelta">5 · Suelta</span>
+    </div>
+    <div class="section-head">
+      <div class="section-text">
+        <h2 id="section-title">1 · Carrera de frente</h2>
+        <p id="section-instruction">Toca rápido y con ritmo.</p>
+      </div>
+      <div id="section-quality" class="section-quality hidden" aria-live="polite"></div>
+    </div>
+    <div class="meter-wrap">
+      <div class="meter-label"><span id="meter-title">Potencia</span><b id="meter-value"></b></div>
+      <div class="meter" id="meter" role="progressbar" aria-label="Medidor de la sección" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="meter-zone" id="meter-zone"></div><div class="meter-fill" id="meter-fill"></div><div class="meter-needle" id="meter-needle"></div></div>
+    </div>
+    <button id="throw-btn" class="btn btn-big throw-btn" type="button" aria-describedby="section-instruction meter-value">¡Corre! Toca, toca</button>
   </div>
-  <div class="meter-wrap">
-    <div class="meter-label"><span id="meter-title">Potencia</span><b id="meter-value"></b></div>
-    <div class="meter" id="meter"><div class="meter-zone" id="meter-zone"></div><div class="meter-fill" id="meter-fill"></div><div class="meter-needle" id="meter-needle"></div></div>
-  </div>
-  <button id="throw-btn" class="btn btn-big throw-btn" type="button">¡Corre! Toca, toca</button>
   <button id="quit-match" class="btn btn-ghost small-btn" type="button">Abandonar</button>
 
   <!-- Confirmación de abandono: dentro del partido, porque en pantalla
@@ -313,6 +366,7 @@
   <div class="modal-box" id="modal-box"></div>
 </div>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<div id="sr-announcer" class="sr-only" role="status" aria-live="polite"></div>
 <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
 <script src="./game.js"></script>

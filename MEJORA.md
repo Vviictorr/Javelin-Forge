@@ -938,3 +938,693 @@ su pitch). Equipar o mejorar se nota en el personaje.
   de Víctor. Pendiente su juicio de lanzador: si la carrera cruzando
   y el viento según altura se sienten como en la pista (Perfil debe
   decir v2.9 tras fusionar y reabrir).
+
+## v3.0 · Secciones separadas, muñeco grande, gráficos y viento corregido
+
+Víctor: lanzar estaba muy lioso, que fuera por secciones separadas; que
+se viera más al muñeco; con viento en contra mejor lanzar bajita; y lo
+realista era sobre todo los gráficos, mucho mejores.
+
+### Viento corregido (tenía razón Víctor)
+
+Confirmado con fuentes de aerodinámica de la jabalina: un viento en
+contra moderado da sustentación empujando bajo la jabalina y el ángulo
+de ataque óptimo en contra es algo más hacia abajo; el viento a favor
+perjudica empujando sobre la superficie superior. La v2.9 lo tenía al
+revés en el consejo y la zona verde. Ahora física, consejo, zona verde
+y entrenador dicen lo mismo: **en contra, bajita y plana (ideal 34-38°
+según fuerza) y que el viento la suba; a favor, más altura (42-44°);
+en calma, unos 39,5°**. Números en Node (stats medias): viento -4,
+bajita 34° = 54,59 m gana a alta 44° = 53,25 m; viento +4, alta 44° =
+61,84 m gana a baja 34° = 59,34 m. Techo con equipo máximo y viento
++6: 96,31 m, bajo el récord real de 98,48 m. Equipo inicial en calma:
+44,20 m. Curva larga y guardado intactos.
+
+### Secciones separadas
+
+Cada fase es su propia sección en un panel inferior: progreso de las 5
+secciones, título grande, una instrucción de una línea, su medidor, un
+único botón evidente y la calidad de la sección anterior
+(«¡Perfecta! 94%», «Bien», «Regular», «Floja») al cambiar. Fuera el
+cartel flotante de tutorial y los mensajes duplicados que tapaban la
+escena. En vuelo el panel se queda solo con el título. Abandonar pasa
+arriba a la derecha, sin pisar nada.
+
+### Muñeco mucho más visible
+
+La cámara sigue lateralmente al atleta de cerca en carrera, cruce,
+bloqueo, altura y suelta: el personaje ocupa buena parte de la
+pantalla, con torso y pantalón con volumen, manga, dorsal, cara,
+zapatillas y guante del equipamiento, y polvo bajo los pies. En vuelo
+la cámara sigue a la jabalina, ahora con segmentos visibles
+(cola, encordado, asta y punta dorada).
+
+### Gráficos
+
+Mismo motor canvas 3D sin dependencias (WebGL a mano era mucho riesgo
+para el watchdog y la reserva; se exprimió el motor actual):
+cielo con nubes a la deriva, halo de sol, pájaros y silueta lejana con
+niebla; césped con franjas de siega en dos direcciones y briznas;
+pasillo con textura y arco de salida; gradas con techo, pancarta
+«JAVELIN FORGE» y público con cuerpo y brazos al animar; vallas
+publicitarias y árboles; viñeta cinematográfica. VS con el atleta
+grande y marcador centrado en ordenador.
+
+### Pruebas v3.0
+
+`node --check` limpio; servidor local 200; lógica pura en Node 15/15
+(viento corregido, fases, guardado viejo compatible, 112 cartas,
+techo); partidos completos en Chromium móvil (390x844) y ordenador
+(1280x800) sin errores de consola, saliendo por Volver a Inicio y con
+resultado visible; capturas reales revisadas de cada sección, vuelo,
+resultado, VS e inicio en `~/workspace/javelin-forge-capturas-v3-0/`.
+Marca «Javelin Forge v3.0 · 12 dic 2026» y caché `javelin-forge-v3-0`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+## v3.1 · Continuación nocturna: volumen, luz y acabado
+
+Víctor ordenó no parar de mejorar hasta que por la mañana diga que
+vaya terminando. Iteraciones 5-7 sobre la v3.0, sin tocar equilibrio,
+curva larga, viento corregido ni guardado:
+
+- **Atleta con volumen**: extremidades cónicas con luz muscular y
+  articulaciones redondas, cuello/trapecio, sombra del pecho y franja
+  de camiseta, cara con ceja/ojo/nariz/oreja/mandíbula, zapatillas con
+  forma, suela, cordones y clavos, calcetines y sombra direccional
+  suave con contacto bajo cada pie.
+- **Estadio vivo**: filas de asientos, estructura del techo, banderas
+  ondeando, público más denso con pelo/gorras, brazos y linternas de
+  noche, ola mexicana con la emoción, haces de focos nocturnos,
+  manchas de desgaste en la hierba y desgaste/marcas en el pasillo.
+- **Vuelo**: cinta de estela con grosor, brillo metálico en la punta,
+  flexión de la jabalina tras la suelta, cámara con balanceo de
+  retransmisión, empuje focal en vuelo y sacudida breve al clavar.
+- **Inicio y cartas**: atleta protagonista grande en el héroe, público
+  con cuerpo en el estadio 2D, brillo que recorre ¡JUGAR!, cartas con
+  luz cenital y resplandor cuando están listas para mejorar.
+- **Tacto por sección**: vibración/sonido según la calidad de cada
+  sección del lanzamiento.
+- **Rendimiento**: detalle adaptativo (hierba, público y grano del
+  pasillo) según el tamaño del lienzo para sostener 60 FPS razonables.
+
+Marca «Javelin Forge v3.1 · 12 dic 2026» y caché `javelin-forge-v3-1`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+## v3.2 · Continuación nocturna: encuadre, VS cara a cara y volumen
+
+Sobre la v3.1, atacando sus flojeras honestas, sin tocar equilibrio,
+curva larga, viento corregido ni guardado:
+
+- **Encuadre móvil**: en vertical la cámara se abre y desplaza al
+  atleta a la derecha; el brazo de lanzar y la cola de la jabalina ya
+  no se salen por el borde izquierdo en cruzando, bloqueo y altura.
+- **Apaisado**: cámara más alta y panel más bajo (las piernas quedan
+  por encima) y resultado en dos columnas que cabe sin desplazar.
+- **VS cara a cara**: tú y el rival grandes, cada uno con su jabalina
+  y mirándose; el rival ya no es solo una placa de nombre.
+- **Cartas con volumen**: degradado de rareza, resplandor, rayos,
+  sombra en el suelo y brillo superior en el arte de cada pieza.
+- **Público con cuerpo**: torso con sombra lateral, bufandas y más
+  brazos en alto; deja de ser puntitos.
+- **Músculo con luz**: sombra inferior y vientre muscular en brazos
+  y piernas, menos tubo cilíndrico.
+- **Luz de retransmisión**: calor del sol, suelo con profundidad,
+  sombra larga de las vallas; sobres, pase e inicio con más presencia.
+
+Marca «Javelin Forge v3.2 · 12 dic 2026» y caché `javelin-forge-v3-2`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+## v3.3 · Continuación nocturna: el rival lanza de verdad
+
+Sobre la v3.2, sin tocar equilibrio, curva larga, viento corregido ni
+guardado:
+
+- **Rival en pantalla**: su turno ya no es una jabalina que aparece de
+  la nada. Tiene su propia sección («Turno del rival», sin medidor ni
+  botón) y hace su carrera completa delante de ti: frente, pasos
+  cruzados y bloqueo con pisada seca, y luego el vuelo con su
+  personaje en la línea. La grada murmura creciendo durante su
+  carrera. Todo con temporizadores del partido y watchdog: si
+  abandonas no resucita y nunca se queda pillado.
+- **Sector de tele**: cuñas alternas con brillo de siega y la zona de
+  80+ teñida de dorado; línea de falta blanca con borde rojo y marcas
+  amarillas a los lados, como las de verdad.
+- **Luz y ambiente**: luz de borde del sol sobre brazos y piernas,
+  flashes de cámaras en la grada cuando la emoción es alta y ondas
+  doradas en la hierba donde clava la jabalina.
+- **Acabado**: marcador con cristal esmerilado, cada sección con su
+  color en el panel (frente verde, cruzando azul, bloqueo amarillo,
+  altura morado, suelta rosa, rival rojo), zona verde del medidor
+  latiendo, brillo recorriendo el resultado y foco visible para
+  teclado. Todo respeta `prefers-reduced-motion`.
+
+Marca «Javelin Forge v3.3 · 12 dic 2026» y caché `javelin-forge-v3-3`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+## v3.4 · Continuación nocturna: ambiente, medición y nota técnica
+
+Sobre la v3.3, sin tocar equilibrio, curva larga, viento corregido ni
+guardado:
+
+- **Ambiente por estadio**: mar con olas, espuma y velero en la costa;
+  pebetero con llama viva en el olímpico; casas bajas en el barrio;
+  edificios del campus en la universitaria; torre de retransmisión en
+  el nacional. Charcos de luz de focos de noche y rayos de sol de día.
+- **Viento que se ve**: las briznas de hierba se mecen con el viento y
+  hojas cruzan el campo en su dirección, además de las cintas.
+- **Medición oficial al clavar**: cinta métrica desde la marca con
+  divisiones y placa con la distancia junto a la bandera.
+- **Nota técnica S/A/B/C/D** por tiro y resumen en el resultado: media
+  técnica, fase fuerte y fase a entrenar (`techniqueGrade` y
+  `techniqueSummary` en `core.js`, comprobables en Node).
+- **VS con aviso táctico**: estilo del rival y qué significa, además de
+  su frase. Ambiente sonoro propio al entrar a cada estadio (mar,
+  grillos de noche, grada grande, barrio).
+- **Cartas foil**: brillo que recorre las épicas, legendarias, míticas
+  y Leyendas Doradas, con resplandor según rareza.
+- **Rendimiento adaptativo**: resolución interna del partido según
+  pantalla/núcleos y bajada automática si los fotogramas se resienten.
+
+Marca «Javelin Forge v3.4 · 12 dic 2026» y caché `javelin-forge-v3-4`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+## v3.5 · Continuación nocturna: avisos en cola, forma y grado de tele
+
+Sobre la v3.4, sin tocar equilibrio, curva larga, viento corregido ni
+guardado:
+
+- **Avisos en cola**: ningún toast (racha diaria incluida) tapa el VS
+  ni el partido; si hay partido abierto se guarda y sale al volver a
+  Inicio, uno tras otro sin pisarse.
+- **Guía de forma en Inicio**: últimos 5 partidos (V/E/D), mejor marca
+  reciente y consejo, desde el historial ya guardado (`formGuide` en
+  `core.js`, sin campos ni premios nuevos).
+- **Grado de retransmisión**: contraste cálido/frío y motas de polvo
+  en la luz sobre la escena 3D, barato y con `prefers-reduced-motion`
+  respetado; cartas con respuesta al tacto y resultado con cristal.
+
+Marca «Javelin Forge v3.5 · 12 dic 2026» y caché `javelin-forge-v3-5`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v3.6 · Continuación nocturna: plan táctico, ruta y modo tranquilo
+
+Sobre la v3.5, sin tocar equilibrio, curva larga, viento corregido ni
+guardado (campos nuevos opcionales con defecto):
+
+- **Plan táctico en Inicio** (`matchPlan` en `core.js`): favorito,
+  igualado o difícil según potencia de equipo, objetivo orientativo
+  desde la habilidad del rival y consejos según su estilo, el viento
+  del estadio, el modo y las cartas listas para mejorar. Solo lectura:
+  no cambia probabilidades ni premios.
+- **Hoja de ruta** (`progressRoadmap`): liga, estadios, colección,
+  pase y conjunto más cercano con porcentaje y detalle, en Próximos
+  objetivos, con barras accesibles.
+- **Técnica en el historial**: cada partido guarda nota y media
+  técnica opcionales; Perfil enseña técnica media y mejor técnica, y
+  el historial muestra la nota S/A/B/C/D. Copias e historiales viejos
+  siguen valiendo.
+- **Modo tranquilo** en Perfil (opcional, guardado): sin destellos de
+  grada, sacudida de cámara, motas, confeti ni conteos animados, y
+  héroe fijo; se suma a `prefers-reduced-motion` del sistema.
+- **Profundidad gráfica**: hierba desenfocada en primer plano en las
+  esquinas del partido (se mece con el viento, quieta en modo
+  tranquilo) y resplandor dorado bajo la trayectoria del héroe.
+- Foco visible reforzado para teclado.
+
+Marca «Javelin Forge v3.6 · 12 dic 2026» y caché `javelin-forge-v3-6`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+## v3.7 · Continuación nocturna: foco por fases, manga de viento y accesibilidad
+
+Sobre la v3.6, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Campos nuevos
+opcionales con defecto: historiales y copias viejos siguen valiendo.
+
+- **Foco de entrenamiento**: cada partido guarda la calidad media de
+  frente, cruce y bloqueo (`techPhases` opcional en el historial).
+  `trainingFocus` en `core.js` agrega los últimos 10 partidos y dice
+  qué fase entrenar con un consejo concreto; se ve en Inicio
+  (objetivos) y en Perfil con barras por fase.
+- **Cara a cara**: `headToHead` resume tu historial contra el próximo
+  rival (V-E-D y quién debe la revancha) en la tarjeta del rival.
+- **Manga de viento** junto a la línea de falta: apunta a favor del
+  viento, se levanta con su fuerza y rotula EN CONTRA/A FAVOR con los
+  m/s, para leer el viento antes de elegir altura. Carteles de
+  distancia de pie (40/60/80, dorado el de 80) en el sector.
+- **Accesibilidad**: trampa de foco con Tab en modal, abandono y
+  resultado; `aria-selected` en modos/estadios/filtros,
+  `aria-current` en la navegación y medidor de sección como
+  `progressbar` con valor sincronizado. Arreglo encontrado en
+  revisión: recursión en el helper del medidor, corregida.
+
+Marca «Javelin Forge v3.7 · 12 dic 2026» y caché `javelin-forge-v3-7`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+## v3.8 · Continuación nocturna: regularidad, ápice y accesibilidad
+
+Sobre la v3.7, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos:
+todo se deriva del historial ya guardado.
+
+- **Regularidad** (`consistencyReport` en `core.js`): nota 0-100 de
+  tus últimos 10 partidos según horquilla de marcas y tiros nulos,
+  con consejo; se ve en Perfil con media y horquilla.
+- **Récords por estadio** (`venueBests`): tu mejor marca y victorias
+  en cada zona, en Perfil.
+- **Ápice marcado** en vuelo con su altura, como el gráfico de la
+  tele, y **estelas de viento** junto a la jabalina (verdes a favor,
+  rosas en contra).
+- **Lector de pantalla**: cada sección del lanzamiento y el
+  resultado se anuncian (`aria-live`); **latido** grave en el tiro
+  decisivo.
+- **Arreglo de caza de fallos**: un historial corrupto (no-array en
+  una copia) rompía las lecturas de Perfil; ahora todas aguantan.
+
+Marca «Javelin Forge v3.8 · 12 dic 2026» y caché `javelin-forge-v3-8`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+## v3.9 · Continuación nocturna: viento que se ve y se oye, siguiente hito
+
+Sobre la v3.8, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos:
+todo se deriva del récord y del historial ya guardados.
+
+- **Lectura del viento** (`windRead` en `core.js`): una sola fuente
+  para manga, estelas, consejo y rótulos, con tipo, fuerza, ángulo
+  ideal, dirección e intensidad.
+- **Estelas reforzadas en vuelo**: nueve líneas de aire con punta de
+  flecha, largo y opacidad según la fuerza (verdes a favor, rosas en
+  contra) y rótulo «EN CONTRA/A FAVOR x m/s · ideal y°» bajo la
+  distancia en vivo, para verificar el viento de un vistazo.
+- **Viento audible**: en vuelo, en contra silba agudo y presente; a
+  favor empuja grave. Respeta el ajuste de sonido.
+- **Sombra de vuelo según altura** (más alta, más pequeña, clara y
+  desplazada) y **ápice con línea de caída** a tierra.
+- **Siguiente hito** (`milestoneChase`): tu club de metros (40, 45,
+  50…) según tu récord, con lo que te falta y porcentaje del tramo,
+  en Inicio (objetivos) y Perfil. Solo información.
+- **Contraste reforzado** con `prefers-contrast` y `forced-colors`.
+- Caza de fallos con fuzz de estados/copias corruptos: sin fallos.
+
+Marca «Javelin Forge v3.9 · 12 dic 2026» y caché `javelin-forge-v3-9`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+## v4.0 · Continuación nocturna: plan de hoy y ventana de altura
+
+Sobre la v3.9, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos:
+todo se deriva de lo ya guardado.
+
+- **Plan de hoy** (`sessionPlan` en `core.js`): tres focos de sesión
+  en Inicio derivados de técnica por fases, regularidad, cartas
+  listas, pase por cobrar y siguiente hito. Solo orienta: no paga
+  premios ni acorta la curva.
+- **Ventana de altura** (`releaseWindow`): la sección 4 ya no pide
+  un grado exacto, enseña la ventana jugable según el viento —en
+  contra ventana baja y que el viento la suba; a favor ventana alta
+  para generar sustentación— en instrucción, medidor y zona verde.
+- **Salpicadura de hierba** al clavar la jabalina, respetando modo
+  tranquilo y `prefers-reduced-motion`.
+
+Marca «Javelin Forge v4.0 · 12 dic 2026» y caché `javelin-forge-v4-0`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v4.1 · Continuación nocturna: estrategia de serie y fantasma
+
+Sobre la v4.0, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos:
+la estrategia se deriva del marcador del partido y el fantasma vive
+solo en memoria durante el partido.
+
+- **Estrategia de serie** (`seriesStrategy` en `core.js`): lectura del
+  entrenador bajo el marcador según tiros que quedan y marcador —
+  asegura la marca, construye con ventaja, defiende, a por él o
+  todo o nada en el último tiro; en Diana pide precisión sobre el
+  objetivo. Color según riesgo y anuncio para lector de pantalla
+  solo cuando cambia. Solo información: no cambia la física.
+- **Fantasma de tu mejor tiro**: la trayectoria de tu mejor
+  lanzamiento del partido se dibuja como arco discontinuo verde en
+  los vuelos siguientes (3D y reserva 2D) para comparar de un
+  vistazo si vas por encima o por debajo.
+- **Rendimiento**: la trayectoria prevista al apuntar se cachea por
+  ángulo/potencia/viento/equipo en vez de resimularse cada fotograma.
+- **Caza de fallos**: `matchPlan`, `progressRoadmap` y
+  `personalStats` aguantan estados e historiales corruptos sin romper
+  Inicio ni Perfil.
+
+Marca «Javelin Forge v4.1 · 12 dic 2026» y caché `javelin-forge-v4-1`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v4.2 · Continuación nocturna: luz real, estéreo y texto grande
+
+Sobre la v4.1, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Campo nuevo opcional
+`largeText` con defecto: guardados y copias viejos siguen valiendo.
+
+- **Luz según la hora real** (`daylightPhase` en `core.js`, cacheada
+  por minuto en `game.js`): amanecer y atardecer tiñen el estadio de
+  cálido con el sol bajo, de noche bajan las luces, salen luna y
+  estrellas y se encienden los focos. Se ve en el héroe de Inicio, en
+  la escena 3D del partido y en la reserva 2D; el estadio nocturno
+  conserva su noche propia.
+- **Sonido estéreo**: el vuelo de la jabalina y el viento cruzan de
+  izquierda a derecha con `StereoPanner` cuando el navegador lo
+  permite; si no, mono como antes. Respeta el ajuste de sonido.
+- **Texto grande** en Perfil: ajuste opcional guardado que sube el
+  tamaño base y los objetivos táctiles sin tapar el partido.
+- **Caza de fallos**: fuzz acotado de la lógica pura con datos
+  corruptos. Arreglado un cuelgue real si la rareza del pool de
+  sobres llegaba infinita, y blindadas lecturas de equipo, colección,
+  fechas, rival, viento, pase y entrenador ante objetos rotos.
+
+Marca «Javelin Forge v4.2 · 12 dic 2026» y caché `javelin-forge-v4-2`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v4.3 · Continuación nocturna: momento, mejoras y parte previo
+
+Sobre la v4.2, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos:
+todo se deriva del historial y del equipo ya guardados.
+
+- **Momento competitivo** (`momentumReport`): puntos y racha de los
+  últimos 10 partidos en Inicio, con consejo según la racha.
+- **Plan de mejoras** (`upgradePlan`): en Cartas, las tres mejoras
+  prioritarias (listas, equipadas, ganancia y copias) con barrita;
+  tocar una abre su ficha. No cambia costes ni economía.
+- **Parte previo al tiro** (`preThrowBrief`): VS y sección de altura
+  unen viento, ventana y riesgo de serie en una frase clara.
+- **Inicio de tele**: ápice marcado y bandera/onda de caída en el
+  héroe animado, respetando modo tranquilo.
+
+Marca «Javelin Forge v4.3 · 12 dic 2026» y caché `javelin-forge-v4-3`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v4.4 · Continuación nocturna: revisión, colección y juez
+
+Sobre la v4.3, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos:
+todo se deriva de la técnica del tiro y de la colección ya guardada.
+
+- **Revisión de tiro** (`throwReview`): tras cada lanzamiento, una
+  sola corrección prioritaria — falta de línea/cola primero, luego la
+  fase más floja y después la lectura del viento — junto al comentario
+  del entrenador. En contra recuerda bajarla y dejar que el viento la
+  suba; a favor, buscar altura.
+- **Plan de colección** (`collectionPlan`): en Cartas, conjunto más
+  cercano, cartas que faltan ya desbloqueadas, siguiente fabricación y
+  coste total en fragmentos. Lo de estadios futuros se nombra como
+  objetivo, nunca como fabricable ahora: el gating por estadio manda.
+- **Juez de sector**: al clavar aparece junto a la marca con bandera
+  blanca si el tiro vale y roja si es falta, como en competición.
+
+Marca «Javelin Forge v4.4 · 12 dic 2026» y caché `javelin-forge-v4-4`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v4.5 · Continuación nocturna: resumen del partido
+
+Sobre la v4.4, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos:
+todo se deriva de los tiros del partido ya jugado.
+
+- **Resumen del partido** (`matchRecap` en `core.js`): titular de
+  tele (remontada, foto finish, victoria por un suspiro…), tiro
+  decisivo, margen, horquilla, nulos y consejo siguiente. En el
+  resultado se ve como tarjeta con línea de tiros numerada: verde si
+  ibas por delante, rosa si por detrás y anillo dorado en el decisivo.
+  Respeta el desenlace real de Diana y aguanta datos corruptos.
+- **Desenlace que se siente**: empate y derrota tienen su vibración
+  y sonido propios, además de la celebración de victoria existente;
+  todo respeta ajustes de sonido/vibración.
+- **Rendimiento**: el héroe animado de Inicio se pausa con la
+  pestaña oculta y se reanuda al volver, sin gastar batería detrás.
+
+Marca «Javelin Forge v4.5 · 12 dic 2026» y caché `javelin-forge-v4-5`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v4.6 · Continuación nocturna: equipaciones guardadas
+
+Sobre la v4.5, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Campo nuevo opcional
+`loadouts` (tres huecos o nulos): guardados y copias viejos siguen
+valiendo y las copias nuevas lo conservan.
+
+- **Equipaciones guardadas** (`loadoutSummary`, `saveLoadout`,
+  `applyLoadout` en `core.js`): Competición, Control y Viento en
+  Cartas, con piezas, potencia, sinergia y estado «puesta». Guardar
+  captura el equipo actual; aplicar cambia solo cartas que ya tienes
+  y deja intacto cualquier hueco cuya carta falte. No dan potencia
+  extra ni acortan la curva: es comodidad de competición.
+- **Consejo de equipo según viento** (`windEquipmentTip`): el VS une
+  parte previo y equipo — en contra mandan Viento/Aero y suelta
+  bajita; a favor, Potencia y altura; en calma, Precisión/Control.
+- Saneado y fuzz: huecos corruptos, cartas ajenas a su parte o no
+  poseídas se descartan sin tumbar Cartas ni la copia.
+
+Marca «Javelin Forge v4.6 · 12 dic 2026» y caché `javelin-forge-v4-6`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v4.7 · Continuación nocturna: laboratorio de viento
+
+Sobre la v4.6, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Campo opcional nuevo
+en el historial, `wind`: los partidos viejos quedan en `null` y no se
+inventan al analizarlos.
+
+- **Laboratorio de viento** (`windLab` en `core.js`): previsión
+  determinista con tu equipo y técnica buena. En Perfil mueves viento
+  (−6 a +6 m/s) y altura (28–50°), ves tu trayectoria dorada contra
+  la ideal verde, ventana buena, ápice, tiempo de vuelo, cuánto suma
+  o resta el viento frente a calma y una mini gráfica por ángulo.
+  Atajos En contra/Calma/A favor e «Ir al ideal». No paga premios.
+- **Rendimiento según viento** (`windPerformance`): media, mejor marca
+  y victorias en contra/calma/a favor desde partidos nuevos, con la
+  tarea técnica de tu viento más flojo. El historial rotula el viento.
+- **Caza de fallos**: `simulateThrow`, `recordMatch`, `autoEquip` y
+  `checkAchievements` ya no rompen con entradas nulas o corruptas.
+- Accesibilidad: controles con etiquetas y salida `aria-live`, canvas
+  descrito, texto grande y contraste reforzado tenidos en cuenta.
+
+Marca «Javelin Forge v4.7 · 12 dic 2026» y caché `javelin-forge-v4-7`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v4.8 · Continuación nocturna: trayectorias, forma y serie de viento
+
+Sobre la v4.7, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Campo opcional nuevo
+en el historial, `winds`: los partidos viejos quedan en `null` y no se
+inventan al analizarlos.
+
+- **Serie de viento por tiro** (`cleanWindSeries` y
+  `windSeriesSummary` en `core.js`): el viento cambia en cada ronda,
+  así que el historial guarda la serie completa y el viento
+  representativo es su media, no el último valor. El resultado y el
+  historial enseñan la serie; el rendimiento según viento usa la
+  media. Arreglo de coherencia encontrado en revisión nocturna.
+- **Gráfico de trayectorias** (`trajectoryChartData`): el resultado
+  dibuja todas las curvas del partido —tus tiros y los del rival— con
+  sector, zona dorada de 80+, banderas, faltas en discontinuo y mejor
+  tiro destacado. El rival guarda su trayectoria real y en Diana su
+  ajuste se hace antes de animar, para que la jabalina clave donde
+  luego dice el marcador.
+- **Tendencia de forma** (`formTrend`): Perfil dibuja tus últimos 12
+  partidos en orden cronológico, con media, mejor marca, técnica y
+  si tu marca sube, se mantiene o baja.
+- **Lectura en directo** (`liveChaseLabel`): durante el vuelo, una
+  píldora dice cuánto falta para la marca a batir (o para el objetivo
+  en Diana) y la grada se levanta si vas a superarla. Aterrizaje con
+  más cuerpo en tiros grandes. Todo respeta sonido, vibración, modo
+  tranquilo y `prefers-reduced-motion`.
+
+Marca «Javelin Forge v4.8 · 12 dic 2026» y caché `javelin-forge-v4-8`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v4.9 · Continuación nocturna: clima del estadio y colores seguros
+
+Sobre la v4.8, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Campo opcional nuevo
+`colorSafe`: guardados y copias viejos siguen valiendo.
+
+- **Clima del estadio** (`venueWeather` en `core.js`): cada zona y
+  cada día tienen su cielo determinista —despejado, nublado/brisa o
+  lluvia ligera— anunciado en el VS con su consejo de viento. En la
+  escena 3D se ve: lluvia inclinada por el viento, sombras de nube
+  cruzando el campo, charcos con reflejo y salpicaduras. Es ambiente:
+  la física la sigue mandando el viento sorteado, sin premios nuevos.
+- **Colores seguros** (`colorSafePalette`): ajuste en Perfil que cambia
+  verde/rojo por azul/naranja en viento, estrategia, trayectorias y
+  resumen, pensado para daltonismo. Guardado como campo opcional.
+- **Celebración según desenlace** (`celebrationPlan`): una sola fuente
+  para confeti, vibración y sonido de victoria, empate y derrota,
+  respetando modo tranquilo y ajustes.
+
+Marca «Javelin Forge v4.9 · 12 dic 2026» y caché `javelin-forge-v4-9`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v5.0 · Continuación nocturna: perfil de lanzador y maestría
+
+Sobre la v4.9, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos en
+el guardado: todo se deriva del historial ya guardado, y las copias
+antiguas siguen importando.
+
+- **Perfil de lanzador** (`throwerProfile` en `core.js`): arquetipo
+  de competición (reloj de competición, domador del viento en contra,
+  cazador de altura, muro de bloqueo, motor de pasillo…) desde tus
+  fases fuertes, el viento que mejor lees y tu regularidad, con el
+  siguiente salto a entrenar. Se ve en Perfil.
+- **Maestría por estadio** (`venueMastery`): nivel de dominio de
+  cada zona jugada (conocido, cómodo, dominado, leyenda local) con
+  porcentaje y objetivo siguiente en partidos y victorias.
+- **Ritmo semanal** (`weeklyRhythm`): barras de partidos de los
+  últimos 7 días y lectura de constancia, sin inventar datos.
+- **Club de metros**: al clavar un tiro de 40 m o más, cartel de
+  tele «CLUB DE LOS 45/50/55…» sobre la marca, con pulso suave que
+  respeta el modo tranquilo.
+
+Marca «Javelin Forge v5.0 · 12 dic 2026» y caché `javelin-forge-v5-0`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v5.1 · Continuación nocturna: serie completa de final
+
+Sobre la v5.0, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos en
+el guardado: el modo nuevo usa el historial y las copias de siempre,
+y las copias antiguas siguen importando.
+
+- **Serie completa** (nuevo modo en `MODES`): final de verdad con
+  **6 lanzamientos, 3 + 3 con corte de mejora**, premio ×1,7 por el
+  partido más largo (trofeos iguales: la curva no se acorta).
+  Tras el tercer tiro de cada uno, el corte (`serieCut` en
+  `core.js`) lee quién manda y por cuánto, la grada se levanta y el
+  marcador rotula Primera ronda / Mejora. El rival Finalista guarda
+  su mejor tiro para el sexto, no para el tercero.
+- **Semana de final**: nuevo evento semanal rotativo con series
+  completas y premio +50 %, como el resto de eventos.
+- **Estelas de velocidad** tras el atleta en carrera (frente y
+  cruzando, también el rival), fuera en modo tranquilo.
+- Tras capturas: botón «¡JUGAR LA SERIE!» legible en móvil y tabla
+  del resultado compacta con 6 tiros.
+
+Marca «Javelin Forge v5.1 · 12 dic 2026» y caché `javelin-forge-v5-1`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v5.2 · Continuación nocturna: sesión del entrenador
+
+Sobre la v5.1, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos en
+el guardado: los ejercicios se derivan del historial ya guardado y
+las copias antiguas siguen importando.
+
+- **Sesión del entrenador** (`trainingDrills` y `drillCheck` en
+  `core.js`): Inicio ofrece tres ejercicios jugables —pule tu fase
+  floja, domina el viento que peor lees y serie sin nulos— según tu
+  foco técnico, tu rendimiento por viento y tu regularidad. Cada uno
+  abre el modo que mejor lo entrena (liga, viento extremo o serie
+  completa), el VS y el rótulo de retransmisión recuerdan el objetivo
+  y el resultado lo comprueba con barra de progreso y sonido propio.
+  No pagan premios extra ni acortan la curva: son partidos normales
+  con una tarea técnica encima.
+- **Historial completo de la serie**: la final de 6 tiros ya guarda
+  los 6 lanzamientos y los 6 vientos. Antes el historial recortaba
+  ambas series a 3, así que la regularidad y el viento medio de una
+  serie completa contaban solo media final. Arreglo encontrado en la
+  caza de fallos nocturna.
+- **Trofeos con una sola cuenta** (`trophyResult`): ganar, empatar y
+  perder pasan por la misma función saneada; perder resta de verdad
+  y el total nunca baja de cero.
+- **Profundidad de cámara**: siluetas de público en las esquinas
+  inferiores de la escena 3D, sin tapar al muñeco ni el panel.
+
+Marca «Javelin Forge v5.2 · 12 dic 2026» y caché `javelin-forge-v5-2`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v5.3 · Continuación nocturna: parte de competición
+
+Sobre la v5.2, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos en
+el guardado: todo se deriva del estadio, el modo, el día y el
+historial ya guardado, y las copias antiguas siguen importando.
+
+- **Parte de competición** (`competitionBrief` en `core.js`): Inicio
+  une cielo del estadio y día, rango de viento posible según estadio
+  y modo, superficie y ventanas de altura si sale en contra o a
+  favor. No predice el viento sorteado ni cambia física ni premios:
+  prepara la lectura antes de pulsar ¡JUGAR!.
+- **Peligro del rival** (`rivalDangerReport`): nota 0–100 según su
+  nivel frente a tu récord, su estilo y vuestro cara a cara, con el
+  consejo de dónde puede hacerte daño (finalista, arriesgado,
+  constante, veterano o campeón).
+- **Acabado de cámara**: destello anamórfico y bokeh de focos en las
+  esquinas de la escena 3D, fuera en modo tranquilo y sin tapar al
+  muñeco, la jabalina ni el panel de sección.
+- Ayuda reabrible, README y copia de seguridad v5.3 actualizados.
+
+Marca «Javelin Forge v5.3 · 12 dic 2026» y caché `javelin-forge-v5-3`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v5.4 · Continuación nocturna: repetición de tele y diario
+
+Sobre la v5.3, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos en
+el guardado: todo se deriva del partido y del historial ya guardado,
+y las copias antiguas siguen importando.
+
+- **Repetición de tele por capítulos** (`replayPlan` y
+  `replayChapterAt` en `core.js`): la repetición a cámara lenta elige
+  tu mejor tiro válido, dice si fue el decisivo y parte el vuelo en
+  salida, subida, ápice, caída y clavada, con rótulo según el viento
+  (en contra: «sale bajita y plana, que el viento la suba»). La
+  velocidad de la repetición depende de la marca. El progreso del
+  vuelo llega por un callback nuevo de `animateFlight`, también en
+  la reserva por temporizador y con movimiento reducido.
+- **Diario de competición** (`competitionDiary`): Perfil agrupa el
+  historial por días —partidos, V/E/D, mejor marca, media, técnica y
+  viento medio— con titular de crónica por día. Lo que no consta en
+  historiales viejos no se inventa.
+- **Riesgo de nulos** (`foulRiskReport`): porcentaje de tiros nulos
+  en tus últimos partidos, con consejo de serie (asegura primero si
+  el riesgo es alto).
+- **Clavada con tiza**: polvo de tiza y destellos dorados en el
+  impacto, fuera en modo tranquilo.
+- **Caza de fallos con fuzz completo**: todas las funciones puras
+  exportadas probadas con entradas corruptas (nulos, infinitos,
+  textos, arrays, objetos rotos). Aparecieron guardas que faltaban
+  en racha diaria, evento semanal, venta de copias y pase de
+  temporada con estado no-objeto; ahora ninguna función pura rompe.
+
+Marca «Javelin Forge v5.4 · 12 dic 2026» y caché `javelin-forge-v5-4`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.
+
+
+## v5.5 · Continuación nocturna: mapa de caída e hitos de vuelo
+
+Sobre la v5.4, sin tocar equilibrio, curva larga ni viento corregido
+(en contra bajita y plana; a favor, más altura). Sin campos nuevos en
+el guardado: todo se deriva del historial ya guardado, y las copias
+antiguas siguen importando.
+
+- **Mapa de caída** (`throwMapReport` en `core.js`): Perfil enseña en
+  qué bandas caen tus tiros recientes (menos de 40, 40–49, 50–59,
+  60–69, 70–79 y 80 o más), tu zona de caída y la siguiente banda a
+  conquistar con los metros que faltan sobre tu mejor tiro reciente.
+- **Hitos de vuelo** (`flightMilestones`): al cruzar 40, 60 y 80 m en
+  vuelo suena un tic y vibra breve (doble en 80), sin tapar el
+  mensaje del partido; no en repetición ni en tiros nulos.
+
+Marca «Javelin Forge v5.5 · 12 dic 2026» y caché `javelin-forge-v5-5`.
+Rama local `mejora-v3.0`, sin subir ni fusionar: decide Víctor.

@@ -2114,3 +2114,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 body.calm-mode *,body.calm-mode *::before,body.calm-mode *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
 body.color-safe .height-roulette.in-green .roulette-track{box-shadow:0 0 0 3px #7fc4ff,0 0 26px rgba(47,127,224,.85)}
+
+/* v7.0: feedback de ritmo toque a toque con pop y combo */
+.section-quality.pop{animation:tapPop .22s ease both}
+@keyframes tapPop{0%{transform:scale(1.22)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){.section-quality.pop{animation:none}}
+
+/* v7.0: metrónomo visual de la carrera y cruce */
+#section-panel[data-stage="frente"] .meter-zone{animation:beatPulse .46s ease-in-out infinite alternate}
+#section-panel[data-stage="cruce"] .meter-zone{animation:beatPulse .56s ease-in-out infinite alternate}
+@keyframes beatPulse{from{filter:brightness(.82)}to{filter:brightness(1.35)}}
+@media (prefers-reduced-motion: reduce){
+  #section-panel[data-stage="frente"] .meter-zone,
+  #section-panel[data-stage="cruce"] .meter-zone{animation:none}
+}

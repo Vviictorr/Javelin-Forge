@@ -1,4 +1,4 @@
-/* Javelin Forge v6.6 · lógica pura del juego (sin DOM).
+/* Javelin Forge v7.0 · lógica pura del juego (sin DOM).
    Se carga como script clásico en el navegador (window.JF) y en Node para
    las pruebas (module.exports). Sin dependencias: funciona en GitHub Pages,
    en el ZIP file:// y sin conexión. */
@@ -2236,7 +2236,7 @@
      el watchdog recupera: completa el vuelo, fuerza el turno del rival o
      rearma el botón. Los estados de habilidad (power/angle/stability)
      nunca caducan: el jugador puede pensar lo que quiera. */
-  var THROW_DEADLINES = { flight: 6000, rival: 6000 };
+  var THROW_DEADLINES = { flight: 9500, rival: 12000 }; /* v7.0: vuelo largo */
   function throwWatchdog(flow, nowMs) {
     if (!flow || flow.finished) return 'none';
     var phase = flow.phase;
@@ -2521,6 +2521,170 @@
       facing: cos > 0.72 ? 'frente' : cos < -0.72 ? 'espaldas' :
         sin > 0 ? 'perfil derecho' : 'perfil izquierdo'
     };
+  }
+  /* Cuerpo con volumen 360° (v7.0): Víctor no quiere hojas de papel.
+     Geometría pura del cuerpo como sólido: el ancho en pantalla sale
+     de mezclar anchura de hombros/cadera y profundidad de pecho/muslo
+     según el giro, así de perfil sigue habiendo cuerpo (pecho, vientre,
+     glúteo, muslo) y nunca una lámina. La interfaz pinta cilindros y
+     anillos con estos radios; aquí se comprueba que ningún ángulo
+     aplasta el cuerpo y qué se ve (cara, dorsal, perfil). */
+  function bodyVolume(angleDeg, build) {
+    var a = isFinite(angleDeg) ? angleDeg : 0;
+    var rad = a * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    var bw = isFinite(build) ? Math.max(0.8, Math.min(1.3, build)) : 1;
+    /* Semiejes reales (m): hombros anchos de frente, pecho profundo
+       de perfil; la cadera y el muslo igual. */
+    var shoulder = { wide: 0.235 * bw, deep: 0.125 * bw };
+    var chest = { wide: 0.205 * bw, deep: 0.135 * bw };
+    var waist = { wide: 0.155 * bw, deep: 0.115 * bw };
+    var hip = { wide: 0.185 * bw, deep: 0.14 * bw };
+    var thigh = { wide: 0.095 * bw, deep: 0.105 * bw };
+    function extent(part) {
+      return Math.round(Math.sqrt(
+        Math.pow(part.wide * cos, 2) + Math.pow(part.deep * sin, 2)) * 1000) / 1000;
+    }
+    var deg = ((Math.round(a) % 360) + 360) % 360;
+    return {
+      deg: deg, cos: cos, sin: sin, build: bw,
+      shoulder: shoulder, chest: chest, waist: waist, hip: hip, thigh: thigh,
+      extents: { shoulder: extent(shoulder), chest: extent(chest),
+        waist: extent(waist), hip: extent(hip), thigh: extent(thigh) },
+      /* Lo más estrecho que se ve el torso: de perfil manda la
+         profundidad del pecho, nunca cerca de cero. */
+      minTorsoExtent: Math.round(Math.min(chest.wide, chest.deep) * 1000) / 1000,
+      faceVisible: cos > 0.18, backVisible: cos < -0.18,
+      profile: Math.abs(sin) > 0.72,
+      facing: cos > 0.72 ? 'frente' : cos < -0.72 ? 'espaldas' :
+        sin > 0 ? 'perfil derecho' : 'perfil izquierdo'
+    };
+  }
+  /* Ritmo toque a toque (v7.0): cada apoyo se juzga contra la
+     cadencia objetivo en el momento, como un juego de ritmo.
+     Perfecto suma combo; pronto/tarde lo rompe. Solo feedback y
+     lectura: la calidad de la sección sigue saliendo de
+     frontRunQuality/crossoverQuality, equilibrio intacto. */
+  function tapBeat(intervalMs, targetMs) {
+    var target = isFinite(targetMs) && targetMs > 0 ? targetMs : CADENCE_TARGET_MS.frente;
+    if (!isFinite(intervalMs) || intervalMs <= 0) {
+      return { rating: 'salida', label: '¡Vamos!', score: 0.6, combo: false };
+    }
+    var ratio = intervalMs / target;
+    if (ratio >= 0.86 && ratio <= 1.16) {
+      return { rating: 'perfecto', label: '¡Perfecto!', score: 1, combo: true };
+    }
+    if (ratio >= 0.72 && ratio <= 1.34) {
+      return { rating: 'bien', label: 'Bien', score: 0.78, combo: true };
+    }
+    if (ratio < 0.72) {
+      return { rating: 'pronto', label: '¡Demasiado rápido!', score: 0.42, combo: false };
+    }
+    return { rating: 'tarde', label: '¡Te frenas!', score: 0.42, combo: false };
+  }
+  /* Bloqueo con riesgo/recompensa legible (v7.0): el centro clava,
+     el borde tardío es «al límite» (más transferencia, roza la
+     falta) y pronto es seguro pero frena. La calidad numérica sigue
+     siendo blockQuality; esto es la lectura para el jugador. */
+  function blockFeedback(timing) {
+    var b = blockQuality(timing);
+    var t = b.timing;
+    if (t >= 0.68 && t <= 0.76) return { id: 'clavado', label: '¡CLAVADO!', risk: 'justo', quality: b.quality };
+    if (t > 0.76 && t <= 0.82) return { id: 'limite', label: '¡AL LÍMITE!', risk: 'alto', quality: b.quality };
+    if (t >= 0.62 && t < 0.68) return { id: 'seguro', label: 'Seguro', risk: 'bajo', quality: b.quality };
+    if (t < 0.62) return { id: 'pronto', label: 'Pronto: frenaste', risk: 'bajo', quality: b.quality };
+    return { id: 'tarde', label: 'Tarde: casi falta', risk: 'muy alto', quality: b.quality };
+  }
+  /* Suelta por trayectoria (v7.0): ya no vale solo «deslizar rápido».
+     Se lee el camino del dedo: velocidad punta, rectitud real
+     (desviación lateral del camino), latigazo (aceleración al final
+     del gesto, como el brazo de verdad) y dirección. Calibrada en el
+     mismo rango que swipeStability: gesto bueno ~0,9, perfecto ~0,98,
+     torcido o flojo baja sin regalar ni hundir. points: [{x,y,t}]. */
+  function releaseQuality(points) {
+    var pts = (Array.isArray(points) ? points : []).filter(function (p) {
+      return p && isFinite(p.x) && isFinite(p.y) && isFinite(p.t);
+    });
+    if (pts.length < 2) return { stability: 0.62, label: 'Toque flojo', speed: 0, straight: 0, whip: 0 };
+    var first = pts[0], last = pts[pts.length - 1];
+    var dx = last.x - first.x, dy = first.y - last.y; /* dy>0: hacia arriba */
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var dt = Math.max(30, last.t - first.t);
+    if (dy <= 0 && dist >= 24) {
+      return { stability: 0.45, label: 'Hacia abajo no suelta', speed: 0, straight: 0, whip: 0 };
+    }
+    if (dist < 24) return { stability: 0.62, label: 'Toque flojo', speed: 0, straight: 0, whip: 0 };
+    /* Velocidad punta y latigazo: último tercio contra primer tercio. */
+    var peak = 0, early = [], late = [];
+    for (var i = 1; i < pts.length; i++) {
+      var segDt = Math.max(1, pts[i].t - pts[i - 1].t);
+      var segD = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      var v = segD / segDt;
+      if (v > peak) peak = v;
+      var frac = (pts[i].t - first.t) / dt;
+      if (frac < 0.4) early.push(v); else if (frac > 0.6) late.push(v);
+    }
+    function avg(list) {
+      return list.length ? list.reduce(function (a, v) { return a + v; }, 0) / list.length : 0;
+    }
+    var whipRaw = avg(early) > 0.05 ? avg(late) / avg(early) : 1;
+    var whip = clamp01((whipRaw - 0.7) / 1.1); /* acelerar al final = latigazo */
+    /* Rectitud: desviación máxima del camino respecto a la recta. */
+    var ux = dx / dist, uy = (last.y - first.y) / dist, maxDev = 0;
+    pts.forEach(function (p) {
+      var dev = Math.abs((p.x - first.x) * uy - (p.y - first.y) * ux);
+      if (dev > maxDev) maxDev = dev;
+    });
+    var straight = clamp01(1 - maxDev / Math.max(18, dist * 0.3));
+    var direction = clamp01(dy / dist); /* 1 = recto hacia arriba */
+    var speed = clamp01((peak - 0.35) / 1.9);
+    var stability = clamp01(0.3 + speed * 0.28 + straight * 0.22 +
+      direction * 0.1 + whip * 0.06);
+    return {
+      stability: Math.round(stability * 1000) / 1000,
+      label: stability >= 0.92 ? '¡Latigazo perfecto!'
+        : stability >= 0.8 ? 'Suelta limpia'
+        : stability >= 0.66 ? 'Suelta correcta'
+        : straight < 0.55 ? 'Torcido: la punta se desvía'
+        : 'Flojo: desliza más rápido y recto',
+      speed: Math.round(speed * 100) / 100,
+      straight: Math.round(straight * 100) / 100,
+      whip: Math.round(whip * 100) / 100,
+      peakVelocity: Math.round(peak * 100) / 100
+    };
+  }
+  /* Vuelo largo e impresionante (v7.0): la presentación dura mucho
+     más que antes (~1,6 s): un tiro de 45 m se ve ~3,5 s y uno de
+     85 m ~4,5 s, con la cámara yendo con la jabalina. El rival va
+     un pelín más rápido para no alargar el partido y el modo
+     tranquilo recorta. Siempre por debajo del watchdog (9,5 s). */
+  function flightPresentation(result, opts) {
+    opts = opts || {};
+    var dist = result && isFinite(result.rawDistance) ? Math.max(0, result.rawDistance)
+      : result && isFinite(result.distance) ? Math.max(0, result.distance) : 40;
+    var ms = 2300 + dist * 26;
+    if (opts.rival) ms *= 0.88;
+    if (opts.calm) ms *= 0.78;
+    ms = Math.max(1900, Math.min(4800, ms));
+    if (opts.slowFactor) ms = Math.min(11000, ms * Math.max(1, opts.slowFactor));
+    return { durationMs: Math.round(ms), distance: Math.round(dist * 100) / 100,
+      big: dist >= 65, epic: dist >= 80 };
+  }
+  /* Reloj del vuelo (v7.0): salida explosiva, crucero que se
+     suspende en el ápice y caída que acelera con frenada de
+     clavada en tiros grandes. Monótono 0..1, sin saltos. */
+  function flightTimeWarp(raw, big) {
+    var p = clamp01(raw);
+    /* Suave en los extremos, rápido al principio y al caer. */
+    var eased = p * p * (3 - 2 * p);
+    var hang = Math.sin(p * Math.PI) * 0.045; /* suspensión en el ápice */
+    var warped = p * 0.72 + eased * 0.28 - hang * (p < 0.5 ? 1 : -0.6);
+    if (big && p > 0.8) {
+      /* Cámara lenta de clavada: el último tramo se estira. */
+      var base = 0.8 * 0.72 + (0.8 * 0.8 * (3 - 1.6)) * 0.28 + Math.sin(0.8 * Math.PI) * 0.045 * 0.6;
+      warped = base + (p - 0.8) / 0.2 * (1 - base) * 0.82;
+      if (p >= 1) warped = 1;
+    }
+    return Math.round(Math.max(0, Math.min(1, warped)) * 10000) / 10000;
   }
   /* Reacción de la grada (v6.5): la emoción no depende solo de los
      metros absolutos; un 52 que bate tu récord en el decisivo se
@@ -2917,7 +3081,7 @@
     var open = smooth(0, 1, p / 0.3);            /* apertura lateral */
     var land = smooth(0, 1, (p - 0.68) / 0.32);  /* zoom de clavada */
     var back = smooth(13.5, 8.5, open) - land * 1.5;
-    var side = smooth(6.5, 16.5, open) - land * 4.5;
+    var side = smooth(6.0, 13.8, open) - land * 3.6; /* v7.0: crucero más cerca */
     var height = Math.max(2.6, y * smooth(0.34, 0.62, open) + smooth(2.0, 3.1, open) - land * 0.7);
     if (landed) { back = 9.5; side = 11.5; height = 4.4; }
     if (input.portrait) { back *= 0.8; side *= 0.78; height *= 0.92; }
@@ -4363,7 +4527,7 @@
 
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '6.6', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '7.0', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;
@@ -4437,7 +4601,10 @@
     TECH_PHASES: TECH_PHASES, rhythmQuality: rhythmQuality,
     frontRunQuality: frontRunQuality, crossoverQuality: crossoverQuality,
     cadenceQuality: cadenceQuality, CADENCE_TARGET_MS: CADENCE_TARGET_MS,
-    gaitPose: gaitPose, spinPose: spinPose, crowdReaction: crowdReaction,
+    gaitPose: gaitPose, spinPose: spinPose, bodyVolume: bodyVolume,
+    tapBeat: tapBeat, blockFeedback: blockFeedback, releaseQuality: releaseQuality,
+    flightPresentation: flightPresentation, flightTimeWarp: flightTimeWarp,
+    crowdReaction: crowdReaction,
     blockQuality: blockQuality, techniqueThrow: techniqueThrow,
     windIdealAngle: windIdealAngle, windAdvice: windAdvice,
     coachFeedback: coachFeedback, athleteLook: athleteLook,

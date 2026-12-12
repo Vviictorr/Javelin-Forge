@@ -189,3 +189,17 @@ persigue la jabalina en vuelo hasta la clavada.
 
 
 v6.5: proporciones de atleta de verdad, jabalina 360° con perspectiva real e inercia al girar, personaje 360° de perfil sin aplastarse, Inicio con ¡JUGAR! visible sin scroll, cartas con objeto protagonista y ficha escaparate, grada que reacciona al contexto (récord/decisivo) y música con percusión suave.
+
+v7.0: cuerpo sólido 360° con volumen de verdad (torso y cadera con
+anchura y profundidad, muslos y brazos cilíndricos con luz, cabeza con
+cara y pelo que giran, equipación con forma y dorsal delante y detrás;
+nada de hojas de papel) y jabalina cilíndrica con secciones, punta
+cónica y aletas en dos planos, también en el VS y la tarjeta de
+jugador. Mecánicas con habilidad legible: cada apoyo se juzga al ritmo
+(perfecto/bien/pronto/tarde con combo y tono creciente), el bloqueo
+dice su riesgo (seguro, clavado o al límite rozando la falta) y la
+suelta lee la trayectoria del dedo (velocidad punta, rectitud real y
+latigazo al final; con teclado, carga de Espacio con punto dulce). El
+vuelo dura mucho más (unos 3,5 s en un tiro de 45 m y 4,5 s en uno de
+85 m) con salida explosiva, suspensión en el ápice, contador en vivo,
+hitos de sector y clavada en cámara lenta en tiros grandes.

@@ -2053,3 +2053,43 @@ partido, modo tranquilo apaga animaciones CSS y ruleta en azul/
 naranja con colores seguros. Marca «Javelin Forge v6.6 · 12 dic
 2026», caché `javelin-forge-v6-6`, copia v6.6 importable con las
 antiguas.
+
+
+## v7.0 · Cuerpo sólido, mecánicas con ritmo y vuelo largo (12 dic 2026)
+
+Víctor: los objetos no pueden ser hojas de papel, la persona debe
+parecer real con cuerpo por los 360°, las mecánicas de lanzamiento
+eran «bastante meh» y el vuelo debe durar más para impresionar.
+
+- **Cuerpo sólido 360°** (`drawBody360` + `JF.bodyVolume`): torso y
+  cadera como anillos elípticos con anchura y profundidad reales,
+  muslos/gemelos/brazos/cuello como cilindros cónicos con luz,
+  cabeza esférica con cara, orejas, nariz y pelo (corto, cresta en
+  plano sagital, coleta, rapado) que giran con el cuerpo, dorsal
+  delante y detrás, faja con hebilla, codera, guante, pantalón con
+  perneras y zapatillas con suela. Todo ordenado por profundidad:
+  de perfil hay pecho, vientre, glúteo y muslo. También en VS y
+  tarjeta de jugador en tres cuartos.
+- **Jabalina cilíndrica 360°**: tubos cónicos con luz cilíndrica,
+  sección circular en el extremo cercano, encordado como anillos,
+  punta cónica con facetas y aletas en dos planos. Al apuntar a
+  cámara se ve la sección, no un globo.
+- **Mecánicas**: ritmo toque a toque (`JF.tapBeat`) con
+  perfecto/bien/pronto/tarde, combo, tono creciente y metrónomo
+  visual; mismo lado en el cruce rompe el combo con aviso; bloqueo
+  con riesgo legible (`JF.blockFeedback`: seguro/clavado/al límite)
+  y tensión en el medidor; suelta por trayectoria
+  (`JF.releaseQuality`: velocidad punta, rectitud real del camino y
+  latigazo al final) con lectura en vivo del gesto y carga de
+  Espacio con punto dulce en teclado. Calidad numérica y equilibrio
+  intactos: buen tiro inicial y techo como antes.
+- **Vuelo largo** (`JF.flightPresentation` + `JF.flightTimeWarp`):
+  unos 3,5 s a 45 m y 4,5 s a 85 m (antes ~1,6 s), salida
+  explosiva, suspensión en el ápice, contador en vivo, hitos con
+  mensaje, jabalina protagonista con estela larga, cámara de crucero
+  más cerca y clavada en cámara lenta en tiros grandes. Watchdog y
+  red del rival ajustados al nuevo reloj.
+
+Marca «Javelin Forge v7.0 · 12 dic 2026», caché `javelin-forge-v7-0`,
+copia v7.0 con copias antiguas importables. Guardado compatible,
+curva larga y viento corregido intactos.

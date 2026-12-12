@@ -1,4 +1,4 @@
-/* Javelin Forge v6.6 · interfaz y partido. La lógica pura vive en core.js. */
+/* Javelin Forge v7.0 · interfaz y partido. La lógica pura vive en core.js. */
 (function () {
   'use strict';
   var JF = window.JF;
@@ -295,6 +295,11 @@
     /* v6.0: ruleta de altura: tic al entrar en el verde y golpe
        según la banda donde la paras (verde celebra, rojo duele). */
     rouletteGreen: function () { beep(1320, 0.07, 'triangle', 0.05); },
+    /* v7.0: cada apoyo suena según el ritmo; el combo sube el tono. */
+    tapBeat: function (rating, combo) {
+      var base = rating === 'perfecto' ? 880 : rating === 'bien' ? 660 : 330;
+      beep(base + Math.min(8, combo || 0) * 55, 0.07, 'triangle', 0.055);
+    },
     rouletteHit: function (zone) {
       if (zone === 'verde') [880, 1175, 1568].forEach(function (f, i) {
         setTimeout(function () { beep(f, 0.18, 'triangle', 0.1); }, i * 70);
@@ -337,8 +342,8 @@
       var w = isFinite(wind) ? wind : 0;
       if (Math.abs(w) < 0.8) return;
       var strong = Math.min(1, Math.abs(w) / 6);
-      if (w < 0) noise(1.5, 0.05 + strong * 0.09, 1500 + strong * 900, 700, 'sweep');
-      else noise(1.5, 0.04 + strong * 0.07, 520, 980 + strong * 500, 'sweep');
+      if (w < 0) noise(3.2, 0.05 + strong * 0.09, 1500 + strong * 900, 700, 'sweep');
+      else noise(3.2, 0.04 + strong * 0.07, 520, 980 + strong * 500, 'sweep');
     },
     grade: function (g) {
       if (g === 'S' || g === 'A') { sfx.rare(); }
@@ -918,6 +923,318 @@
     ctx.fillText('1', (hipX + shX) / 2, (hipY + shoulderY) / 2 + 4);
     return { hand: handT, head: [headX, headY] };
   }
+  /* Cuerpo sólido 360° (v7.0): Víctor no quiere hojas de papel.
+     El personaje es un sólido pseudo-3D de verdad: torso y cadera
+     como anillos con anchura Y profundidad (JF.bodyVolume), muslos,
+     brazos y cuello como cilindros cónicos con luz, cabeza esférica
+     con cara, orejas y pelo que giran con el cuerpo, y la equipación
+     con forma en todos los ángulos (camiseta con dorsal delante y
+     detrás, faja con hebilla, codera, guante, pantalón, zapatillas
+     con suela y la jabalina agarrada sobre el hombro). Todo se ordena
+     por profundidad: de perfil se ve pecho, vientre, glúteo y muslo,
+     nunca una lámina que se estrecha. Sin dependencias, solo canvas. */
+  function shadeColor(hex, f) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return hex || '#888';
+    var n = parseInt(m[1], 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    function ch(v) {
+      v = f >= 0 ? v + (255 - v) * f : v * (1 + f);
+      return Math.max(0, Math.min(255, Math.round(v)));
+    }
+    return 'rgb(' + ch(r) + ',' + ch(g) + ',' + ch(b) + ')';
+  }
+  function drawBody360(ctx, cx, groundY, heightPx, angleDeg, lookOverride, opts) {
+    opts = opts || {};
+    var look = lookOverride || JF.athleteLook(state);
+    var ap = look.appearance || {};
+    var bw = ap.width || 1;
+    var vol = JF.bodyVolume(angleDeg, bw);
+    var cosA = vol.cos, sinA = vol.sin;
+    var scale = heightPx / 1.9;
+    var skin = ap.skin || '#c98a5e', skinDark = ap.skinDark || '#b57a50';
+    var jersey = look.jersey || '#1f6feb';
+    var hair = ap.hairColor || '#2b2118';
+    var parts = [];
+    function proj(p) {
+      var sx = p.x * cosA + p.z * sinA;
+      var depth = -p.x * sinA + p.z * cosA;
+      var persp = 4.4 / (4.4 - depth * 0.6);
+      return { x: cx + sx * scale * persp, y: groundY - p.y * scale * persp,
+        s: scale * persp, depth: depth };
+    }
+    function add(z, fn) { parts.push({ z: z, fn: fn }); }
+    /* Cilindro cónico entre articulaciones, con luz lateral. */
+    function cylinder(a, b, rA, rB, color, zBias) {
+      var pa = proj(a), pb = proj(b);
+      add((pa.depth + pb.depth) / 2 + (zBias || 0), function () {
+        var dx = pb.x - pa.x, dy = pb.y - pa.y;
+        var len = Math.hypot(dx, dy) || 1;
+        var nx = -dy / len, ny = dx / len;
+        var ra = rA * pa.s, rb = rB * pb.s;
+        var grad = ctx.createLinearGradient(
+          (pa.x + pb.x) / 2 - nx * ra, (pa.y + pb.y) / 2 - ny * ra,
+          (pa.x + pb.x) / 2 + nx * ra, (pa.y + pb.y) / 2 + ny * ra);
+        grad.addColorStop(0, shadeColor(color, -0.42));
+        grad.addColorStop(0.3, shadeColor(color, 0.3));
+        grad.addColorStop(0.58, color);
+        grad.addColorStop(1, shadeColor(color, -0.5));
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(pa.x - nx * ra, pa.y - ny * ra);
+        ctx.quadraticCurveTo((pa.x + pb.x) / 2 - nx * (ra + rb) * 0.58,
+          (pa.y + pb.y) / 2 - ny * (ra + rb) * 0.58, pb.x - nx * rb, pb.y - ny * rb);
+        ctx.lineTo(pb.x + nx * rb, pb.y + ny * rb);
+        ctx.quadraticCurveTo((pa.x + pb.x) / 2 + nx * (ra + rb) * 0.58,
+          (pa.y + pb.y) / 2 + ny * (ra + rb) * 0.58, pa.x + nx * ra, pa.y + ny * ra);
+        ctx.closePath(); ctx.fill();
+      });
+    }
+    function sphere(c, r, color, zBias, squashY) {
+      var pc = proj(c);
+      add(pc.depth + (zBias || 0), function () {
+        var rr = r * pc.s;
+        var grad = ctx.createRadialGradient(
+          pc.x - rr * 0.38, pc.y - rr * 0.42, rr * 0.12, pc.x, pc.y, rr * 1.08);
+        grad.addColorStop(0, shadeColor(color, 0.42));
+        grad.addColorStop(0.55, color);
+        grad.addColorStop(1, shadeColor(color, -0.45));
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(pc.x, pc.y, rr, rr * (squashY || 1), 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+    /* Anillos de un sólido de revolución elíptico (torso, cadera,
+       faja, pantalón): cada cara se sombrea según su normal y la luz,
+       y se ordena por profundidad con el resto del cuerpo. */
+    function lathe(rings, colorFn) {
+      var SEG = 18;
+      for (var ri = 0; ri < rings.length - 1; ri++) {
+        for (var si = 0; si < SEG; si++) {
+          (function (r0, r1, s0) {
+            var phi0 = s0 / SEG * Math.PI * 2, phi1 = (s0 + 1) / SEG * Math.PI * 2;
+            function pt(ring, phi) {
+              return { x: Math.cos(phi) * ring.rx, y: ring.y,
+                z: (ring.cz || 0) + Math.sin(phi) * ring.rz };
+            }
+            var quad = [pt(r0, phi0), pt(r0, phi1), pt(r1, phi1), pt(r1, phi0)];
+            var projQ = quad.map(proj);
+            var zAvg = projQ.reduce(function (a, q) { return a + q.depth; }, 0) / 4;
+            var phiM = (phi0 + phi1) / 2;
+            var nx = Math.cos(phiM), nz = Math.sin(phiM);
+            var wnx = nx * cosA + nz * sinA, wnz = -nx * sinA + nz * cosA;
+            var light = Math.max(-1, Math.min(1, wnx * -0.42 + wnz * 0.78 + 0.18));
+            var base = colorFn((r0.y + r1.y) / 2, phiM);
+            add(zAvg, function () {
+              ctx.fillStyle = shadeColor(base, light * 0.34 - 0.06);
+              ctx.beginPath();
+              projQ.forEach(function (q, i) {
+                if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
+              });
+              ctx.closePath(); ctx.fill();
+            });
+          })(rings[ri], rings[ri + 1], si);
+        }
+      }
+    }
+    function lerpPt(a, b, t) {
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t,
+        z: a.z + (b.z - a.z) * t };
+    }
+    /* Pose de atleta con la jabalina sobre el hombro, peso repartido. */
+    var hipL = { x: -0.105 * bw, y: 0.97, z: 0.01 }, hipR = { x: 0.105 * bw, y: 0.97, z: -0.01 };
+    var kneeL = { x: -0.145 * bw, y: 0.53, z: 0.07 }, kneeR = { x: 0.155 * bw, y: 0.53, z: -0.05 };
+    var ankleL = { x: -0.155 * bw, y: 0.1, z: 0.11 }, ankleR = { x: 0.175 * bw, y: 0.1, z: -0.09 };
+    var shL = { x: -0.215 * bw, y: 1.5, z: 0.01 }, shR = { x: 0.215 * bw, y: 1.5, z: -0.01 };
+    var elbowL = { x: -0.335 * bw, y: 1.23, z: 0.09 }, handL = { x: -0.285 * bw, y: 1.0, z: 0.17 };
+    var elbowR = { x: 0.38 * bw, y: 1.29, z: -0.06 }, handR = { x: 0.325 * bw, y: 1.56, z: 0.06 };
+    var headC = { x: 0, y: 1.72, z: 0.015 };
+    /* Piernas: muslo grueso, gemelo con vientre, calcetín. */
+    [[hipL, kneeL, ankleL, skin], [hipR, kneeR, ankleR, skinDark]].forEach(function (leg) {
+      cylinder(leg[0], leg[1], 0.098 * bw, 0.066 * bw, leg[3]);
+      sphere(leg[1], 0.064 * bw, leg[3]);
+      cylinder(leg[1], leg[2], 0.066 * bw, 0.04 * bw, leg[3]);
+      var calf = lerpPt(leg[1], leg[2], 0.24); calf.z -= 0.028;
+      sphere(calf, 0.062 * bw, leg[3], -0.01, 1.25);
+      cylinder(lerpPt(leg[1], leg[2], 0.78), leg[2], 0.045 * bw, 0.04 * bw, '#f4f7ff');
+      /* pernera del pantalón sobre el muslo */
+      cylinder(lerpPt(leg[0], leg[1], -0.04), lerpPt(leg[0], leg[1], 0.52),
+        0.112 * bw, 0.088 * bw, '#17204a', 0.012);
+    });
+    /* Zapatillas con volumen: caja con puntera, talón y suela. */
+    function shoe(ankle, color) {
+      var heel = { x: ankle.x, y: 0.055, z: ankle.z - 0.085 };
+      var toe = { x: ankle.x, y: 0.04, z: ankle.z + 0.19 };
+      var top = { x: ankle.x, y: 0.13, z: ankle.z + 0.02 };
+      var w = 0.052 * bw;
+      [[-w, -0.25], [w, 0.1]].forEach(function (side) {
+        var quad = [
+          { x: heel.x + side[0], y: 0.015, z: heel.z },
+          { x: toe.x + side[0] * 0.82, y: 0.015, z: toe.z },
+          { x: toe.x + side[0] * 0.82, y: toe.y + 0.035, z: toe.z - 0.03 },
+          { x: top.x + side[0], y: top.y, z: top.z },
+          { x: heel.x + side[0], y: 0.11, z: heel.z + 0.01 }
+        ];
+        var pq = quad.map(proj);
+        add(pq.reduce(function (a, q) { return a + q.depth; }, 0) / pq.length, function () {
+          ctx.fillStyle = shadeColor(color, side[1]);
+          ctx.beginPath();
+          pq.forEach(function (q, i) { if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); });
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = Math.max(1.6, scale * 0.012);
+          ctx.beginPath(); ctx.moveTo(pq[0].x, pq[0].y); ctx.lineTo(pq[1].x, pq[1].y); ctx.stroke();
+        });
+      });
+      cylinder(ankle, top, 0.045 * bw, 0.055 * bw, color, 0.02);
+    }
+    shoe(ankleL, look.zapatillas ? look.zapatillas.color : '#f4f6f7');
+    shoe(ankleR, look.botas ? look.botas.color : '#f4f6f7');
+    /* Cadera/pantalón y torso/camiseta como sólidos con profundidad. */
+    lathe([
+      { y: 0.8, rx: 0.175 * bw, rz: 0.132 * bw, cz: 0 },
+      { y: 0.92, rx: 0.19 * bw, rz: 0.142 * bw, cz: 0 },
+      { y: 1.0, rx: 0.175 * bw, rz: 0.132 * bw, cz: 0.005 }
+    ], function () { return '#17204a'; });
+    lathe([
+      { y: 0.97, rx: 0.168 * bw, rz: 0.126 * bw, cz: 0.005 },
+      { y: 1.1, rx: 0.152 * bw, rz: 0.114 * bw, cz: 0.012 },
+      { y: 1.24, rx: 0.172 * bw, rz: 0.126 * bw, cz: 0.014 },
+      { y: 1.38, rx: 0.205 * bw, rz: 0.136 * bw, cz: 0.008 },
+      { y: 1.48, rx: 0.222 * bw, rz: 0.128 * bw, cz: 0 },
+      { y: 1.545, rx: 0.155 * bw, rz: 0.105 * bw, cz: -0.004 },
+      { y: 1.575, rx: 0.075 * bw, rz: 0.07 * bw, cz: 0 }
+    ], function (y, phi) {
+      if (y > 1.25 && y < 1.31) return '#ffffff'; /* franja del pecho */
+      if (Math.abs(Math.sin(phi)) < 0.16 && y < 1.3) return shadeColor(jersey, -0.18);
+      return jersey;
+    });
+    /* Faja con hebilla delante. */
+    if (look.faja) {
+      lathe([
+        { y: 1.035, rx: 0.172 * bw, rz: 0.132 * bw, cz: 0.01 },
+        { y: 1.125, rx: 0.166 * bw, rz: 0.128 * bw, cz: 0.012 }
+      ], function () { return look.faja.color; });
+      var buckleP = proj({ x: 0, y: 1.08, z: 0.145 * bw });
+      if (vol.faceVisible) add(buckleP.depth + 0.03, function () {
+        ctx.fillStyle = '#ffd24a';
+        var bs = scale * 0.045 * Math.max(0.25, cosA);
+        ctx.fillRect(buckleP.x - bs / 2, buckleP.y - bs * 0.38, bs, bs * 0.76);
+      });
+    }
+    /* Dorsal delante y detrás, pegado a la superficie del torso. */
+    [[1, vol.faceVisible], [-1, vol.backVisible]].forEach(function (side) {
+      if (!side[1]) return;
+      var np = proj({ x: 0, y: 1.425, z: side[0] * 0.142 * bw });
+      add(np.depth + 0.04, function () {
+        ctx.save();
+        ctx.translate(np.x, np.y);
+        ctx.scale(Math.max(0.18, Math.abs(cosA)), 1);
+        ctx.fillStyle = 'rgba(255,255,255,.95)';
+        ctx.font = '900 ' + Math.round(scale * 0.17) + 'px system-ui';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(opts.number || '1', 0, 0);
+        ctx.restore();
+      });
+    });
+    /* Brazos: manga, bíceps, antebrazo; codera y guante equipados. */
+    [[shL, elbowL, handL, skin], [shR, elbowR, handR, skin]].forEach(function (arm, idx) {
+      sphere(arm[0], 0.082 * bw, jersey, 0.01);
+      cylinder(arm[0], lerpPt(arm[0], arm[1], 0.42), 0.074 * bw, 0.064 * bw, jersey, 0.008);
+      cylinder(lerpPt(arm[0], arm[1], 0.3), arm[1], 0.066 * bw, 0.052 * bw, arm[3]);
+      sphere(arm[1], 0.052 * bw, arm[3]);
+      cylinder(arm[1], arm[2], 0.054 * bw, 0.04 * bw, arm[3]);
+      if (idx === 1 && look.codera) {
+        cylinder(lerpPt(arm[1], arm[2], -0.08), lerpPt(arm[1], arm[2], 0.3),
+          0.062 * bw, 0.058 * bw, look.codera.color, 0.02);
+      }
+      sphere(arm[2], 0.048 * bw, idx === 1 && look.guante ? look.guante.color : arm[3], 0.02, 1.15);
+    });
+    /* Cuello y cabeza esférica con cara y pelo en 3D. */
+    cylinder({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 1.65, z: 0.008 }, 0.062 * bw, 0.052 * bw, skinDark, -0.01);
+    var hairStyle = ap.hairStyle || 'corto';
+    if (hairStyle === 'coleta') {
+      cylinder({ x: 0, y: 1.8, z: -0.1 }, { x: 0.02, y: 1.48, z: -0.17 },
+        0.042, 0.028, hair, -0.02);
+    }
+    /* Pelo como esfera trasera/superior y cara como esfera frontal:
+       al girar, la cara se esconde y manda la nuca, como una persona. */
+    var hairOff = hairStyle === 'rapado' ? 0.02 : 0.048;
+    sphere({ x: headC.x, y: headC.y + hairOff, z: headC.z - hairOff * 0.9 },
+      0.112, hair, -0.015, 1.02);
+    sphere({ x: headC.x, y: headC.y - 0.016, z: headC.z + 0.032 }, 0.109, skin, 0.012, 1.12);
+    if (hairStyle === 'cresta') {
+      var fin = [
+        { x: 0, y: 1.78, z: -0.1 }, { x: 0, y: 1.97, z: -0.045 },
+        { x: 0, y: 1.99, z: 0.035 }, { x: 0, y: 1.79, z: 0.1 }
+      ].map(proj);
+      add(fin.reduce(function (a, q) { return a + q.depth; }, 0) / 4 + 0.01, function () {
+        ctx.fillStyle = shadeColor(hair, 0.08);
+        ctx.beginPath();
+        fin.forEach(function (q, i) { if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); });
+        ctx.closePath(); ctx.fill();
+      });
+    }
+    /* Orejas, nariz, ojos, cejas y boca sobre la superficie. */
+    [-1, 1].forEach(function (side) {
+      sphere({ x: side * 0.112, y: 1.71, z: 0.005 }, 0.03, skinDark, 0, 1.25);
+    });
+    sphere({ x: 0, y: 1.7, z: 0.132 }, 0.026, skin, 0.03, 1.2);
+    if (vol.faceVisible) {
+      [-1, 1].forEach(function (side) {
+        var eye = proj({ x: side * 0.043, y: 1.735, z: 0.122 });
+        var browA = proj({ x: side * 0.02, y: 1.772, z: 0.118 });
+        var browB = proj({ x: side * 0.068, y: 1.765, z: 0.105 });
+        add(eye.depth + 0.05, function () {
+          ctx.globalAlpha = Math.max(0.15, Math.min(1, cosA + 0.35));
+          ctx.fillStyle = '#1c140e';
+          ctx.beginPath();
+          ctx.ellipse(eye.x, eye.y, Math.max(1.4, scale * 0.011), Math.max(1.8, scale * 0.014), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = hair; ctx.lineWidth = Math.max(1.6, scale * 0.01); ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(browA.x, browA.y); ctx.lineTo(browB.x, browB.y); ctx.stroke();
+          ctx.globalAlpha = 1;
+        });
+      });
+      var mouth = [{ x: -0.032, y: 1.645, z: 0.118 }, { x: 0, y: 1.632, z: 0.128 },
+        { x: 0.032, y: 1.645, z: 0.118 }].map(proj);
+      add(mouth[1].depth + 0.05, function () {
+        ctx.globalAlpha = Math.max(0.15, Math.min(1, cosA + 0.35));
+        ctx.strokeStyle = 'rgba(96,42,32,.9)';
+        ctx.lineWidth = Math.max(1.6, scale * 0.009); ctx.lineCap = 'round';
+        ctx.beginPath();
+        mouth.forEach(function (q, i) { if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); });
+        ctx.stroke(); ctx.globalAlpha = 1;
+      });
+    }
+    /* Jabalina agarrada: cilindro por partes que gira con el cuerpo. */
+    if (opts.javelin !== false) {
+      var dir = { x: 0.05, y: 0.11, z: 1 };
+      var dl = Math.hypot(dir.x, dir.y, dir.z);
+      dir = { x: dir.x / dl, y: dir.y / dl, z: dir.z / dl };
+      function along(t) {
+        return { x: handR.x + dir.x * t, y: handR.y + dir.y * t, z: handR.z + dir.z * t };
+      }
+      var segs = [
+        [-1.18, -0.78, look.cola, 0.016, 0.024],
+        [-0.78, -0.1, look.asta, 0.026, 0.028],
+        [-0.1, 0.14, look.encordado, 0.034, 0.034],
+        [0.14, 0.92, look.asta, 0.027, 0.02],
+        [0.92, 1.34, look.punta, 0.02, 0.002]
+      ];
+      segs.forEach(function (sg) {
+        cylinder(along(sg[0]), along(sg[1]), sg[3], sg[4],
+          sg[2] ? sg[2].color : '#d5d8dc', 0.015);
+      });
+      for (var gi = 0; gi < 6; gi++) {
+        sphere(along(-0.07 + gi * 0.038), 0.036,
+          look.encordado ? look.encordado.color : '#5a3a1e', 0.02, 0.55);
+      }
+    }
+    parts.sort(function (a, b) { return a.z - b.z; });
+    parts.forEach(function (part) { part.fn(); });
+    return vol;
+  }
   var heroAnim = null;
   function drawHero() {
     var c = $('hero-canvas'), ctx = c.getContext('2d');
@@ -1070,60 +1387,110 @@
       return [cx + X * sc, cy + u * L * tilt * (0.22 + 0.78 * Math.abs(cos)) * sc, sc];
     }
     var dx = cos >= 0 ? 1 : -1;
+    /* Cilindro con volumen (v7.0): cada parte es un tubo cónico con
+       luz cilíndrica y su sección circular en el extremo cercano;
+       al apuntar a cámara se ve la sección, no un globo ni una línea. */
+    function axisDir(a, b) {
+      var ddx = b[0] - a[0], ddy = b[1] - a[1];
+      var len = Math.hypot(ddx, ddy) || 1;
+      return { x: ddx / len, y: ddy / len, nx: -ddy / len, ny: ddx / len, len: len };
+    }
+    function sectionEllipse(p, r, dir, color) {
+      ctx.fillStyle = shadeColor(color, 0.12);
+      ctx.strokeStyle = 'rgba(8,14,48,.55)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(p[0], p[1], Math.max(1.6, r * p[2] * Math.abs(sin)),
+        Math.max(2.2, r * p[2]), Math.atan2(dir.y, dir.x), 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.beginPath();
+      ctx.ellipse(p[0] - r * p[2] * 0.3, p[1] - r * p[2] * 0.38,
+        Math.max(1, r * p[2] * 0.2), Math.max(1.2, r * p[2] * 0.3), -0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     function seg(u0, u1, slotId, w0, w1) {
       var card = JF.CARD_BY_ID[state.equipped[slotId]];
       var col = look[slotId] ? look[slotId].color : JF.RARITIES[card.rarity].color;
       var a = pt(u0), b = pt(u1);
-      var depth = (a[2] + b[2]) / 2;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(8,14,48,.55)';
-      ctx.lineWidth = Math.max(w0, w1) * depth + 5;
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-      var grad = ctx.createLinearGradient(a[0], a[1] - 12, a[0], a[1] + 12);
-      grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.35, col); grad.addColorStop(1, col);
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = ((w0 + w1) / 2) * depth;
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.65)';
-      ctx.lineWidth = Math.max(2, w0 * 0.28 * depth);
-      ctx.beginPath(); ctx.moveTo(a[0], a[1] - w0 * 0.24 * a[2]); ctx.lineTo(b[0], b[1] - w1 * 0.24 * b[2]); ctx.stroke();
+      var dir = axisDir(a, b);
+      var r0 = w0 / 2 * a[2], r1 = w1 / 2 * b[2];
+      var grad = ctx.createLinearGradient(
+        (a[0] + b[0]) / 2 - dir.nx * r0, (a[1] + b[1]) / 2 - dir.ny * r0,
+        (a[0] + b[0]) / 2 + dir.nx * r0, (a[1] + b[1]) / 2 + dir.ny * r0);
+      grad.addColorStop(0, shadeColor(col, -0.45));
+      grad.addColorStop(0.3, shadeColor(col, 0.38));
+      grad.addColorStop(0.58, col);
+      grad.addColorStop(1, shadeColor(col, -0.52));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(a[0] - dir.nx * r0, a[1] - dir.ny * r0);
+      ctx.lineTo(b[0] - dir.nx * r1, b[1] - dir.ny * r1);
+      ctx.lineTo(b[0] + dir.nx * r1, b[1] + dir.ny * r1);
+      ctx.lineTo(a[0] + dir.nx * r0, a[1] + dir.ny * r0);
+      ctx.closePath(); ctx.fill();
+      /* sección del extremo que mira a cámara */
+      if (Math.abs(sin) > 0.3) {
+        if (b[2] > a[2]) sectionEllipse(b, w1 / 2, dir, col);
+        else sectionEllipse(a, w0 / 2, dir, col);
+      }
     }
-    seg(-0.50, -0.34, 'cola', 9, 13);
-    seg(-0.34, 0.30, 'asta', 15, 11);
-    seg(0.02, 0.20, 'encordado', 20, 18);
-    /* encordado: vueltas visibles */
-    ctx.strokeStyle = 'rgba(8,14,48,.7)'; ctx.lineWidth = 3;
+    /* De lejos a cerca para que lo cercano tape a lo lejano. */
+    if (sin >= 0) {
+      seg(-0.50, -0.34, 'cola', 10, 14);
+      seg(-0.34, 0.30, 'asta', 16, 12);
+      seg(0.02, 0.20, 'encordado', 21, 19);
+    } else {
+      seg(0.14, 0.30, 'asta', 13, 12);
+      seg(0.02, 0.20, 'encordado', 21, 19);
+      seg(-0.34, 0.02, 'asta', 16, 15);
+      seg(-0.50, -0.34, 'cola', 10, 14);
+    }
+    /* encordado: vueltas como anillos alrededor del tubo */
     for (var i = 0; i < 7; i++) {
-      var p0 = pt(0.03 + i * 0.024);
-      ctx.beginPath(); ctx.moveTo(p0[0] - 4 * p0[2], p0[1] + 9 * p0[2]); ctx.lineTo(p0[0] + 4 * p0[2], p0[1] - 9 * p0[2]); ctx.stroke();
+      var pu = 0.035 + i * 0.023;
+      var p0 = pt(pu), p1 = pt(pu + 0.012);
+      var gdir = axisDir(p0, p1);
+      ctx.strokeStyle = 'rgba(8,14,48,.65)'; ctx.lineWidth = Math.max(1.6, 2.4 * p0[2]);
+      ctx.beginPath();
+      ctx.ellipse(p0[0], p0[1], Math.max(1.4, 9.5 * p0[2] * Math.abs(sin)),
+        9.5 * p0[2], Math.atan2(gdir.y, gdir.x), 0, Math.PI * 2);
+      ctx.stroke();
     }
-    /* punta triangular, grande cuando apunta hacia ti */
+    /* Punta cónica con facetas y base circular. */
     var tipBase = pt(0.30), tip = pt(0.52);
     var tipCard = JF.CARD_BY_ID[state.equipped.punta];
-    ctx.fillStyle = look.punta ? look.punta.color : JF.RARITIES[tipCard.rarity].color;
-    ctx.strokeStyle = 'rgba(8,14,48,.6)'; ctx.lineWidth = 3;
-    var tw = 15 * tipBase[2];
-    ctx.beginPath();
-    ctx.moveTo(tipBase[0], tipBase[1] - tw);
-    ctx.lineTo(tip[0], tip[1]);
-    ctx.lineTo(tipBase[0], tipBase[1] + tw);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    if (Math.abs(sin) > 0.55) { /* punta mirando a cámara: disco con brillo */
-      var nearTip = sin > 0 ? tip : tailPt0();
-      function tailPt0() { return pt(-0.5); }
-      ctx.fillStyle = look.punta ? look.punta.color : '#d8dee9';
-      ctx.beginPath(); ctx.ellipse(nearTip[0], nearTip[1], 9 * nearTip[2], 13 * nearTip[2], 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,.85)';
-      ctx.beginPath(); ctx.ellipse(nearTip[0] - 3 * nearTip[2], nearTip[1] - 4 * nearTip[2], 3 * nearTip[2], 4.5 * nearTip[2], -0.4, 0, Math.PI * 2); ctx.fill();
+    var tipCol = look.punta ? look.punta.color : JF.RARITIES[tipCard.rarity].color;
+    var tdir = axisDir(tipBase, tip);
+    var tw = 8 * tipBase[2];
+    [[-1, 0.28], [1, -0.38]].forEach(function (facet) {
+      ctx.fillStyle = shadeColor(tipCol, facet[1]);
+      ctx.beginPath();
+      ctx.moveTo(tipBase[0] + tdir.nx * tw * facet[0], tipBase[1] + tdir.ny * tw * facet[0]);
+      ctx.lineTo(tip[0], tip[1]);
+      ctx.lineTo(tipBase[0], tipBase[1]);
+      ctx.closePath(); ctx.fill();
+    });
+    if (Math.abs(sin) > 0.3 && tipBase[2] >= tip[2]) {
+      sectionEllipse(tipBase, 8, tdir, tipCol);
     }
-    /* aletas de la cola */
-    var tail = pt(-0.50);
-    ctx.fillStyle = look.cola ? look.cola.color : '#9fb3c8';
+    /* Aletas de la cola en dos planos que se cruzan al girar. */
+    var tail = pt(-0.50), tailIn = pt(-0.40);
+    var tailCol = look.cola ? look.cola.color : '#9fb3c8';
+    var finV = 30 * tail[2] * (0.3 + 0.7 * Math.abs(cos));
+    ctx.fillStyle = shadeColor(tailCol, 0.1);
+    ctx.strokeStyle = 'rgba(8,14,48,.55)'; ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(tail[0], tail[1]);
-    ctx.lineTo(tail[0] - dx * 34 * tail[2], tail[1] - 30 * tail[2]);
-    ctx.lineTo(tail[0] - dx * 12 * tail[2], tail[1]);
-    ctx.lineTo(tail[0] - dx * 34 * tail[2], tail[1] + 30 * tail[2]);
+    ctx.moveTo(tailIn[0], tailIn[1]);
+    ctx.lineTo(tail[0] - dx * 16 * tail[2] * Math.abs(cos), tail[1] - finV);
+    ctx.lineTo(tail[0], tail[1]);
+    ctx.lineTo(tail[0] - dx * 16 * tail[2] * Math.abs(cos), tail[1] + finV);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = shadeColor(tailCol, -0.28);
+    ctx.beginPath();
+    ctx.moveTo(tailIn[0], tailIn[1]);
+    ctx.lineTo(tail[0] + 30 * tail[2] * sin, tail[1] + 13 * tail[2] * Math.abs(sin));
+    ctx.lineTo(tail[0], tail[1]);
+    ctx.lineTo(tail[0] - 30 * tail[2] * sin, tail[1] - 13 * tail[2] * Math.abs(sin));
     ctx.closePath(); ctx.fill(); ctx.stroke();
     /* Brillo de rareza que viaja por el asta al girar (v6.5). */
     var glowR = JF.equippedRarity(state);
@@ -1821,51 +2188,26 @@
     ctx.fillRect(120, c.height - 26, 640, 7);
     ctx.fillStyle = 'rgba(10,30,15,.35)';
     ctx.beginPath(); ctx.ellipse(450, c.height - 18, 120, 15, 0, 0, Math.PI * 2); ctx.fill();
-    /* Personaje 360° (v6.4): al girar se escorza, se espeja y de
-       espaldas se le ve el dorsal; la jabalina gira con él. */
+    /* Personaje 360° (v7.0): cuerpo sólido con volumen en todos los
+       ángulos (drawBody360), nada de escalar un dibujo plano. La
+       jabalina va agarrada sobre el hombro y gira con él. */
     var spinA = JF.spinPose(athleteAngle);
-    var cosA = spinA.cos, sinA = spinA.sin;
-    var widthScale = spinA.widthScale;
-    var flip = spinA.flip;
-    var backView = spinA.back;
     /* Plataforma y rótulo de vista (v6.5). */
     ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3;
     [0.45, 0.68, 0.9].forEach(function (k) {
       ctx.beginPath(); ctx.ellipse(450, c.height - 24, 300 * k, 30 * k, 0, 0, Math.PI * 2); ctx.stroke();
     });
+    ctx.fillStyle = '#ffd24a';
+    for (var ti2 = 0; ti2 < 12; ti2++) {
+      var ta2 = (ti2 / 12) * Math.PI * 2 + athleteAngle * Math.PI / 180;
+      ctx.beginPath();
+      ctx.arc(450 + Math.cos(ta2) * 252, c.height - 24 + Math.sin(ta2) * 26, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = 'rgba(13,20,64,.88)';
     ctx.font = '900 25px system-ui'; ctx.textAlign = 'left';
     ctx.fillText('360° · ' + spinA.facing, 28, 42);
-    ctx.save();
-    ctx.translate(470, c.height - 30);
-    ctx.scale(flip * widthScale * 2.75, 2.75);
-    ctx.translate(-470, -(c.height - 30));
-    drawAthlete(ctx, 470, c.height - 30, spinA.profile ? 'cruce' : 'bloqueo', 0.35);
-    ctx.restore();
-    if (backView) {
-      /* Espaldas: camiseta con dorsal grande y pelo tapando la cara. */
-      ctx.fillStyle = look.jersey || '#1f6feb';
-      ctx.strokeStyle = 'rgba(8,14,48,.6)'; ctx.lineWidth = 3;
-      var bw2 = 74 * widthScale;
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(470 - bw2 / 2, c.height - 238, bw2, 104, 18);
-      else ctx.rect(470 - bw2 / 2, c.height - 238, bw2, 104);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,.95)';
-      ctx.font = '900 54px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('1', 470, c.height - 168);
-      ctx.fillStyle = ap.hairColor || '#2b2118';
-      ctx.beginPath(); ctx.arc(470, c.height - 272, 34 * widthScale + 8, 0, Math.PI * 2); ctx.fill();
-    }
-    /* Sombra lateral según profundidad: el giro se lee en volumen. */
-    if (spinA.profile) {
-      var shade = ctx.createRadialGradient(470 + (sinA > 0 ? 46 : -46), 210, 10, 470, 230, 190);
-      shade.addColorStop(0, 'rgba(8,14,48,.20)');
-      shade.addColorStop(1, 'rgba(8,14,48,0)');
-      ctx.fillStyle = shade;
-      ctx.beginPath(); ctx.ellipse(470, 230, 105 * widthScale, 165, 0, 0, Math.PI * 2); ctx.fill();
-    }
-    drawJavelin(ctx, 470 + sinA * 85, 118, 0.16 + sinA * 0.35, 300 * spinA.lengthScale, JF.equippedRarity(state));
+    drawBody360(ctx, 450, c.height - 16, c.height - 30, athleteAngle, look, { number: '1' });
     var degA = spinA.deg;
     if ($('athlete-spin-deg')) $('athlete-spin-deg').textContent = degA + '°';
     var rangeA = $('athlete-spin');
@@ -2813,10 +3155,7 @@
       var gy = drawStadium(pctx, pc.width, pc.height, -4, 5, 0, 0.4, JF.currentVenue(state));
       pctx.fillStyle = 'rgba(10,30,15,.35)';
       pctx.beginPath(); pctx.ellipse(180, gy + 8, 74, 12, 0, 0, Math.PI * 2); pctx.fill();
-      pctx.save(); pctx.translate(180, gy); pctx.scale(2.3, 2.3); pctx.translate(-180, -gy);
-      drawAthlete(pctx, 180, gy, 'bloqueo', 0);
-      pctx.restore();
-      drawJavelin(pctx, 268, gy - 196, 0.42, 118, JF.equippedRarity(state));
+      drawBody360(pctx, 168, gy + 6, 234, 32, null, { number: '1' });
     }
     var ownedCount = Object.keys(state.owned).length;
     var ps = JF.personalStats(state);
@@ -3409,10 +3748,7 @@
     if (vsCanvas) {
       var vctx = vsCanvas.getContext('2d');
       vctx.clearRect(0, 0, vsCanvas.width, vsCanvas.height);
-      vctx.save(); vctx.translate(150, 238); vctx.scale(2.0, 2.0); vctx.translate(-150, -238);
-      var vHand = drawAthlete(vctx, 150, 238, 'cruce', 0.35);
-      vctx.restore();
-      drawJavelin(vctx, 96, 92, 0.14, 210, JF.equippedRarity(state));
+      drawBody360(vctx, 150, 242, 238, 38, null, { number: '1' });
       var lookVs = JF.athleteLook(state);
       vctx.fillStyle = 'rgba(255,255,255,.95)';
       vctx.font = '800 15px system-ui'; vctx.textAlign = 'center';
@@ -3423,13 +3759,8 @@
       var rctx = vsRivalCanvas.getContext('2d');
       rctx.clearRect(0, 0, vsRivalCanvas.width, vsRivalCanvas.height);
       /* Rival espejado, con su color y su jabalina de rareza. */
-      rctx.save(); rctx.translate(vsRivalCanvas.width, 0); rctx.scale(-1, 1);
-      rctx.translate(150, 238); rctx.scale(2.0, 2.0); rctx.translate(-150, -238);
-      drawAthlete(rctx, 150, 238, 'bloqueo', 0.2, JF.rivalLook(match.rival));
-      rctx.restore();
-      /* rival con identidad propia (v6.1): sin tinte */
-      drawJavelin(rctx, vsRivalCanvas.width - 96, 92, Math.PI - 0.14, 210,
-        match.rival.equipRarity || 0);
+      /* rival con identidad propia (v6.1) y cuerpo sólido (v7.0) */
+      drawBody360(rctx, 150, 242, 238, -38, JF.rivalLook(match.rival), { number: '7' });
       rctx.fillStyle = 'rgba(255,255,255,.95)';
       rctx.font = '800 15px system-ui'; rctx.textAlign = 'center';
       rctx.fillText('Jabalina ' + JF.RARITIES[match.rival.equipRarity || 0].name, 150, 258);
@@ -3552,11 +3883,11 @@
     $('meter').setAttribute('aria-valuenow', String(Math.round(v)));
   }
   var SECTION_INFO = {
-    frente:  { title: '1 · Carrera de frente', instruction: 'Toca rápido y con ritmo, jabalina junto a la oreja.' },
-    cruce:   { title: '2 · Pasos cruzados', instruction: 'Alterna izquierda y derecha, cuerpo de lado y jabalina atrás.' },
-    bloqueo: { title: '3 · Bloqueo', instruction: 'Toca cuando la aguja esté en la ventana verde.' },
+    frente:  { title: '1 · Carrera de frente', instruction: 'Toca al ritmo del metrónomo: perfecto a perfecto, sin machacar.' },
+    cruce:   { title: '2 · Pasos cruzados', instruction: 'Alterna izquierda y derecha al ritmo, sin perder velocidad.' },
+    bloqueo: { title: '3 · Bloqueo', instruction: 'Clava en el centro verde; el borde tardío arriesga la falta.' },
     apunta:  { title: '4 · Altura', instruction: 'La aguja oscila: toca y suelta cuando pase por el verde.' },
-    suelta:  { title: '5 · Suelta', instruction: 'Desliza hacia arriba, rápido y recto: latigazo final.' },
+    suelta:  { title: '5 · Suelta', instruction: 'Desliza hacia arriba acelerando al final: latigazo recto.' },
     vuelo:   { title: '¡Vuela!', instruction: 'Mira dónde clava la jabalina.' },
     rival:   { title: 'Turno del rival', instruction: 'A ver qué marca pone.' }
   };
@@ -3606,6 +3937,17 @@
       : pct >= 65 ? 'Bien · ' + pct + '%'
       : pct >= 45 ? 'Regular · ' + pct + '%' : 'Floja · ' + pct + '%';
     el.className = 'section-quality ' + (pct >= 85 ? 'q-great' : pct >= 65 ? 'q-good' : pct >= 45 ? 'q-mid' : 'q-bad');
+  }
+  /* Feedback toque a toque (v7.0): perfecto/bien/pronto/tarde y combo
+     en el momento, como un juego de ritmo. La calidad numérica de la
+     sección no cambia: esto es lectura inmediata para corregir. */
+  function showTapFeedback(beat, combo) {
+    var el = $('section-quality');
+    if (!el || !beat) return;
+    el.textContent = beat.label + (combo >= 3 ? ' · Combo ×' + combo : '');
+    el.className = 'section-quality ' + (beat.rating === 'perfecto' ? 'q-great'
+      : beat.rating === 'bien' ? 'q-good' : 'q-bad');
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   }
   function hideSectionQuality() {
     var el = $('section-quality');
@@ -3716,6 +4058,7 @@
     match.tech.stageStart = now + guardMs;
     match.tech.deadline = match.tech.stageStart + (TECH_DUR[stage] || 1500);
     match.inputGuardUntil = now + guardMs;
+    match.combo = 0; match.lastTapAt = 0; match._blockBuzzed = false;
     markHeldStale();
     match.runDeadline = match.tech.deadline;
     var zone = $('meter-zone'), btn = $('throw-btn');
@@ -3851,6 +4194,7 @@
         : Math.max(0, 1 - Math.abs(match.angle - JF.windIdealAngle(match.wind)) / 14);
       setSection('suelta', idealQ);
       $('meter-value').textContent = '';
+      $('match-message').textContent = '';
       zone.style.left = '44%'; zone.style.width = '12%';
       setMeterFill(0);
       $('meter-needle').style.left = '50%';
@@ -3910,20 +4254,28 @@
           var bt = Math.max(0, Math.min(1, (now - match.tech.stageStart) / TECH_DUR.bloqueo));
           setMeterFill(bt * 100);
           $('meter-needle').style.left = (bt * 100) + '%';
-          $('meter-value').textContent = bt >= 0.62 && bt <= 0.82 ? '¡AHORA!' : 'Espera la verde…';
+          $('meter-value').textContent = bt > 0.82 ? '¡TARDE!'
+            : bt >= 0.76 ? '¡AL LÍMITE!'
+            : bt >= 0.62 ? '¡AHORA! ¡CLAVA!'
+            : bt >= 0.48 ? 'Prepárate…' : 'Espera la verde…';
+          if (bt >= 0.62 && !match._blockBuzzed) {
+            match._blockBuzzed = true; buzz(14); sfx.rouletteGreen();
+          }
         } else if (match.tech.stage === 'cruce') {
           var cross = JF.crossoverQuality(
             match.tech.crossTaps.map(function (t) { return t - base; }), match.tech.crossSides);
           setMeterFill(cross.quality * 100);
           $('meter-needle').style.left = (cross.quality * 100) + '%';
           $('meter-value').textContent = cross.taps + ' cruces · alternancia ' +
-            Math.round(cross.alternation * 100) + '% · ' + cross.cadenceLabel;
+            Math.round(cross.alternation * 100) + '% · ' + cross.cadenceLabel +
+            (match.combo >= 3 ? ' · Combo ×' + match.combo : '');
         } else {
           var front = JF.frontRunQuality(match.tech.frontTaps.map(function (t) { return t - base; }));
           setMeterFill(front.quality * 100);
           $('meter-needle').style.left = (front.quality * 100) + '%';
           $('meter-value').textContent = front.taps + ' toques · ritmo ' +
-            Math.round(front.rhythm * 100) + '% · ' + front.cadenceLabel;
+            Math.round(front.rhythm * 100) + '% · ' + front.cadenceLabel +
+            (match.combo >= 3 ? ' · Combo ×' + match.combo : '');
         }
         drawMatchScene(null, now / 1000);
         if (left <= 0) { advanceTechStage(); if (!match || match.phase !== 'power') return; }
@@ -3953,7 +4305,10 @@
       if (match.activePointerId != null && match.activePointerId !== e.pointerId) return;
       match.activePointerId = e.pointerId;
     }
-    if (e && e.code === 'Space') match.spaceDownPhase = match.phase;
+    if (e && e.code === 'Space') {
+      match.spaceDownPhase = match.phase;
+      match.spaceDownAt = performance.now();
+    }
     if (e && e.preventDefault) e.preventDefault();
     var now = performance.now();
     var x = e && e.clientX != null ? e.clientX : 0;
@@ -3981,10 +4336,24 @@
         match.tech.blockTiming = bt2;
         sfx.blockHit();
         buzz(bt2 >= 0.62 && bt2 <= 0.82 ? [25, 30, 25] : 40);
+        var bf = JF.blockFeedback(bt2);
+        $('match-message').textContent = bf.label +
+          (bf.id === 'limite' ? ' Transferencia máxima, rozando la línea.'
+            : bf.id === 'clavado' ? ' Transferencia perfecta.'
+            : bf.id === 'seguro' ? ' Sin riesgo, un pelín pronto.' : '');
         finishRun(bt2);
         return;
       }
       match.runTaps.push(now);
+      /* Ritmo en vivo (v7.0): cada apoyo se juzga contra la cadencia. */
+      var beatTarget = match.tech.stage === 'cruce'
+        ? JF.CADENCE_TARGET_MS.cruce : JF.CADENCE_TARGET_MS.frente;
+      var beat = JF.tapBeat(match.lastTapAt ? now - match.lastTapAt : 0, beatTarget);
+      match.lastTapAt = now;
+      match.combo = beat.combo ? (match.combo || 0) + 1 : 0;
+      showTapFeedback(beat, match.combo);
+      sfx.tapBeat(beat.rating, match.combo);
+      if (match.combo === 6) { sfx.crowdSwell(); buzz([14, 30, 14]); }
       /* El toque se siente en la zancada (v5.9): impulso breve que
          sube cadencia y velocidad; repetir lado cruzando, tropiezo. */
       if (match._runAnim) match._runAnim.impulse = 1;
@@ -4002,9 +4371,12 @@
           var rect = $('match').getBoundingClientRect();
           side = x < rect.left + rect.width / 2 ? -1 : 1;
         }
-        if (match._runAnim && match.tech.crossSides.length &&
+        if (match.tech.crossSides.length &&
             match.tech.crossSides[match.tech.crossSides.length - 1] === side) {
-          match._runAnim.stumble = 1;
+          if (match._runAnim) match._runAnim.stumble = 1;
+          match.combo = 0;
+          showTapFeedback({ rating: 'pronto', label: '¡Mismo lado! Alterna' }, 0);
+          buzz(30);
         }
         match.tech.crossTaps.push(now);
         match.tech.crossSides.push(side);
@@ -4043,6 +4415,14 @@
       if (e && e.preventDefault) e.preventDefault();
       match.swipe.lastX = x; match.swipe.lastY = y;
       match.swipe.points.push({ x: x, y: y, t: performance.now() });
+      /* El gesto se lee mientras lo haces: recorrido y rectitud. */
+      var swDy = match.swipe.y - y, swDx = x - match.swipe.x;
+      setMeterFill(Math.max(0, Math.min(100, swDy / 2.2)));
+      $('meter-needle').style.left = Math.max(0, Math.min(100,
+        50 + swDx / 2.4)) + '%';
+      $('meter-value').textContent = swDy < 24 ? 'Desliza hacia arriba…'
+        : Math.abs(swDx) > swDy * 0.45 ? '¡Recto, que se desvía!'
+        : swDy > 150 ? '¡Latigazo! Suelta ya' : 'Sigue acelerando…';
     }
   }
   /* Fijar la altura (v5.6): idempotente y sin condiciones de distancia.
@@ -4124,22 +4504,24 @@
       match.activePointerId = null;
       match.spaceDownPhase = null;
       if (sw && !(e && e.code === 'Space') && (e.clientY != null)) {
-        var dy = sw.y - y, dx = x - sw.x;
-        var dt = Math.max(30, now - sw.t);
-        var dist = Math.sqrt(dx * dx + dy * dy);
-        if (dy <= 0 && dist >= 24) {
-          /* Deslizar hacia abajo no es soltar (v6.2): peor que tocar. */
-          match.stability = 0.45;
-        } else if (dist < 24) {
-          /* Toque sin deslizar: suelta floja pero válida, nunca atasco. */
-          match.stability = 0.62;
-        } else {
-          var velocity = dist / dt;
-          var straight = Math.max(0, Math.min(1, dy / dist));
-          match.stability = JF.swipeStability(velocity, straight, match.aimOffset);
-        }
+        /* Suelta por trayectoria (v7.0): velocidad punta, rectitud
+           real del camino y latigazo al final del gesto. */
+        var relPts = (sw.points || []).concat([{ x: x, y: y, t: now }]);
+        var rel = JF.releaseQuality(relPts);
+        match.stability = rel.stability;
+        match.releaseLabel = rel.label;
+        $('match-message').textContent = rel.label;
+        showTapFeedback({ rating: rel.stability >= 0.88 ? 'perfecto'
+          : rel.stability >= 0.72 ? 'bien' : 'pronto', label: rel.label }, 0);
       } else {
-        match.stability = 0.82; /* teclado */
+        /* Teclado con carga (v7.0): mantén Espacio un instante y
+           suelta en el punto dulce; ni toque seco ni carga eterna. */
+        var heldMs = match.spaceDownAt ? now - match.spaceDownAt : 260;
+        var charge = Math.exp(-Math.pow(Math.log(Math.max(40, heldMs) / 300), 2) / 0.72);
+        match.stability = Math.round((0.62 + charge * 0.32) * 1000) / 1000;
+        match.releaseLabel = charge >= 0.85 ? '¡Latigazo perfecto!'
+          : charge >= 0.55 ? 'Suelta limpia' : 'Carga fuera de punto';
+        $('match-message').textContent = match.releaseLabel;
       }
       if (!state.tutorial3dDone) {
         state.tutorial3dDone = true; save(); tutorialHint(null);
@@ -4327,7 +4709,8 @@
           function () { matchTimeout(match.rivalDone, 250); }, 0, 'rival');
         /* Red de seguridad extra: si la animación no volviera, el
            watchdog (complete-rival) y este temporizador fuerzan el turno. */
-        matchTimeout(match.rivalDone, 4200);
+        matchTimeout(match.rivalDone,
+          JF.flightPresentation(preview, { rival: true }).durationMs + 1600);
       } else {
         matchTimeout(match.rivalDone, 500);
       }
@@ -6085,17 +6468,19 @@
         });
       }
       var ja = flight.pitch != null ? flight.pitch : (flight.angle || 0);
-      var tailJ = { x: flight.x - Math.cos(ja) * 1.3, y: Math.max(0.05, flight.y - Math.sin(ja) * 1.3), z: jz };
-      var tipJ = { x: flight.x + Math.cos(ja) * 1.35, y: Math.max(0.02, flight.y + Math.sin(ja) * 1.35), z: jz };
+      /* v7.0: jabalina protagonista en vuelo, algo mayor que la real
+         para que se lea desde la cámara de persecución. */
+      var tailJ = { x: flight.x - Math.cos(ja) * 1.68, y: Math.max(0.05, flight.y - Math.sin(ja) * 1.68), z: jz };
+      var tipJ = { x: flight.x + Math.cos(ja) * 1.78, y: Math.max(0.02, flight.y + Math.sin(ja) * 1.78), z: jz };
       var midJ1 = { x: flight.x - Math.cos(ja) * 0.16, y: flight.y - Math.sin(ja) * 0.16, z: jz };
       var midJ2 = { x: flight.x + Math.cos(ja) * 0.2, y: flight.y + Math.sin(ja) * 0.2, z: jz };
       /* La jabalina flexa en vuelo, como la de verdad tras la suelta */
       var flex = flight.landed ? 0 : Math.sin(time * 26) * 0.045 * (1 - (flight.p || 0));
       var flexPt = { x: flight.x - Math.sin(ja) * flex, y: flight.y + Math.cos(ja) * flex, z: jz };
-      line3(tailJ, flexPt, rarityColor(JF.equippedRarity(state)), 0.085);
-      line3(flexPt, midJ2, '#dfe8f2', 0.075);
-      line3(midJ1, midJ2, '#5a3a1e', 0.13);
-      line3({ x: tipJ.x - Math.cos(ja) * 0.3, y: tipJ.y - Math.sin(ja) * 0.3, z: jz }, tipJ, '#ffd24a', 0.11);
+      line3(tailJ, flexPt, rarityColor(JF.equippedRarity(state)), 0.11);
+      line3(flexPt, midJ2, '#dfe8f2', 0.098);
+      line3(midJ1, midJ2, '#5a3a1e', 0.16);
+      line3({ x: tipJ.x - Math.cos(ja) * 0.42, y: tipJ.y - Math.sin(ja) * 0.42, z: jz }, tipJ, '#ffd24a', 0.14);
       /* Brillo metálico en la punta */
       var glint = proj(tipJ);
       if (glint && !flight.landed) {
@@ -6674,7 +7059,11 @@
       clearTimeout(fallbackId);
       done();
     }
-    var duration = Math.max(900, (result.flightTime || 2) * 620) * (slowFactor || 1);
+    /* Vuelo largo (v7.0): presentación por distancia, ~3,5 s en un
+       tiro de 45 m y ~4,5 s en uno de 85 m; la repetición estira más. */
+    var presentation = JF.flightPresentation(result, {
+      rival: who === 'rival', calm: calmVisuals(), slowFactor: slowFactor || 0 });
+    var duration = presentation.durationMs;
     /* Red de seguridad: si requestAnimationFrame se pausa (pantalla
        apagada, cambio de app, notificación), el vuelo termina igual por
        temporizador. Antes esto dejaba el juego pillado en la suelta. */
@@ -6717,10 +7106,11 @@
       (isDecisiveThrow() || projectedDist > (state.record || 0) ||
        projectedDist > bestOf(who === 'rival' ? match.you : match.rivalThrows));
     function warpP(raw) {
-      if (!slowLanding) return raw;
-      if (raw < 0.78) return raw * 1.09;
-      return 0.85 + (raw - 0.78) / 0.22 * 0.15;
+      /* Reloj del vuelo (v7.0): salida explosiva, suspensión en el
+         ápice y clavada en cámara lenta si el tiro es grande. */
+      return JF.flightTimeWarp(raw, slowLanding || presentation.big);
     }
+    var lastShownMeter = -1;
     function frame(now) {
       if (settled) return;
       if (staleFlight()) { settled = true; clearTimeout(fallbackId); return; }
@@ -6747,7 +7137,7 @@
       try {
         drawMatchScene({
           x: pt.x, y: pt.y, angle: angle, pitch: pt.pitch, landed: p >= 1, p: p,
-          trail: pts.slice(Math.max(0, idx - 16), idx), foul: result && result.foul
+          trail: pts.slice(Math.max(0, idx - 30), idx), foul: result && result.foul
         }, now / 1000, who);
         if (onProgress) onProgress(p);
         /* Hitos de sector (v5.5): tic y vibración breve al cruzar
@@ -6757,8 +7147,19 @@
             if (!crossedMarks[m]) {
               crossedMarks[m] = true;
               sfx.tick(); buzz(m >= 80 ? [18, 40, 18] : 10);
+              $('match-message').textContent = '¡' + m + ' metros y sigue volando!';
             }
           });
+          /* Contador en vivo: la distancia subiendo crea la tensión. */
+          var shownMeter = Math.floor(pt.x);
+          if (shownMeter !== lastShownMeter && pt.x > 8 && p < 0.97) {
+            lastShownMeter = shownMeter;
+            if (!Object.keys(crossedMarks).length ||
+                shownMeter % 10 !== 0) {
+              $('match-message').textContent = shownMeter + ' m · ' +
+                (pt.y > 9 ? '¡qué altura lleva!' : p > 0.62 ? 'Cayendo… ¿dónde clava?' : 'Volando…');
+            }
+          }
         }
       } catch (err) { settle(); return; }
       if (pRaw < 1) requestAnimationFrame(frame);
@@ -6771,7 +7172,7 @@
     showModal('<h2>Cómo se juega</h2>' +
       '<ol class="howto" style="text-align:left">' +
       '<li><b>Partido 3D a pantalla completa:</b> al pulsar ¡JUGAR! el partido ocupa toda la pantalla (botón ⛶ para volver a ella si sales).</li>' +
-       '<li><b>Lanzar por secciones separadas:</b> una cada vez en el panel de abajo: 1) carrera de frente tocando con ritmo; 2) pasos cruzados alternando lados; 3) bloqueo en la ventana verde; 4) altura con la ruleta de colores: la aguja oscila de arriba a abajo y sueltas en el verde, que se mueve según el viento (en contra abajo, a favor arriba); 5) suelta deslizando hacia arriba.</li>' +
+       '<li><b>Lanzar por secciones separadas:</b> una cada vez en el panel de abajo: 1) carrera de frente tocando al ritmo del metrónomo (cada apoyo se juzga: perfecto, bien, pronto o tarde, con combo); 2) pasos cruzados alternando lados al ritmo; 3) bloqueo en la ventana verde (el centro clava, el borde tardío arriesga la falta); 4) altura con la ruleta de colores: la aguja oscila de arriba a abajo y sueltas en el verde, que se mueve según el viento (en contra abajo, a favor arriba); 5) suelta deslizando hacia arriba acelerando al final, recta: se lee tu trayectoria. El vuelo dura unos segundos con contador en vivo: disfruta la cámara.</li>' +
       '<li><b>Viento y altura:</b> con viento en contra lánzala más bajita y plana (unos 35°) y deja que el viento la suba; lanzarla alta en contra solo la frena. Con viento a favor busca más altura (unos 42°), porque el aire no la sostiene. Tras cada tiro, tu entrenador te dice qué fase salió bien y cuánto sumó o restó el viento.</li>' +
       '<li><b>Mapa de caída:</b> en Perfil ves en qué bandas caen tus tiros recientes y cuál es la siguiente banda a conquistar. En vuelo, un tic te avisa al cruzar 40, 60 y 80 metros.</li>' +
       '<li><b>Parte de competición:</b> en Inicio, antes de jugar, ves el cielo del estadio, el viento posible, la superficie, las ventanas si sale en contra o a favor y el peligro del rival según su estilo y vuestro cara a cara.</li>' +

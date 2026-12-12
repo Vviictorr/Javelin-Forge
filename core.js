@@ -1,4 +1,4 @@
-/* Javelin Forge v7.0 · lógica pura del juego (sin DOM).
+/* Javelin Forge v7.3 · lógica pura del juego (sin DOM).
    Se carga como script clásico en el navegador (window.JF) y en Node para
    las pruebas (module.exports). Sin dependencias: funciona en GitHub Pages,
    en el ZIP file:// y sin conexión. */
@@ -2554,10 +2554,535 @@
          profundidad del pecho, nunca cerca de cero. */
       minTorsoExtent: Math.round(Math.min(chest.wide, chest.deep) * 1000) / 1000,
       faceVisible: cos > 0.18, backVisible: cos < -0.18,
+      /* v7.1: visibilidad continua (skin de videojuego): cara, dorsal
+         y hebilla se desvanecen al girar, nunca aparecen/desaparecen
+         de golpe en un ángulo umbral. */
+      faceAlpha: Math.round(clamp01((cos + 0.35) / 0.85) * 1000) / 1000,
+      backAlpha: Math.round(clamp01((-cos + 0.35) / 0.85) * 1000) / 1000,
       profile: Math.abs(sin) > 0.72,
       facing: cos > 0.72 ? 'frente' : cos < -0.72 ? 'espaldas' :
         sin > 0 ? 'perfil derecho' : 'perfil izquierdo'
     };
+  }
+
+  /* Cuerpo UNO (v7.3): Víctor, viendo la v7.2: «le sigue
+     desapareciendo la ropa y sigue yendo por secciones, quiero que
+     el cuerpo sea uno». Antes el personaje eran piezas separadas
+     (esferas en articulaciones, cilindros con contorno, ropa como
+     cilindros encima de la piel) ordenadas por profundidad media:
+     al girar, unas tapaban a otras y la ropa «desaparecía».
+     Ahora es UNA sola malla pseudo-3D: vértices compartidos entre
+     anillos vecinos, caras pequeñas con normal propia y la ropa
+     PINTADA sobre la superficie del propio cuerpo (camiseta,
+     pantalón, calcetines, zapatillas, faja, codera, guante, pelo,
+     dorsal y cara son zonas de color de la malla, no piezas).
+     Tronco y cabeza son un único tubo continuo (cadera → cintura →
+     pecho → cuello → cabeza); brazos y piernas son tubos que nacen
+     dentro del tronco y comparten la misma lista de vértices y
+     caras, y la jabalina entra en la misma pasada de pintado.
+     Como ninguna zona es una pieza, ninguna puede desaparecer al
+     girar: solo se escorza y se oculta tras el cuerpo, como en una
+     skin de Fortnite o un jugador de FIFA. Lógica pura: la interfaz
+     solo proyecta, ordena caras por profundidad y rellena. */
+  function bodyMesh(build, hairStyle, number) {
+    var bw = isFinite(build) ? Math.max(0.8, Math.min(1.3, build)) : 1;
+    var hair = ['corto', 'cresta', 'coleta', 'rapado'].indexOf(hairStyle) >= 0
+      ? hairStyle : 'corto';
+    var digit = String(number == null ? '1' : number).replace(/[^0-9]/g, '') || '1';
+    var vertices = [], faces = [];
+    function V(x, y, z) { vertices.push([x, y, z]); return vertices.length - 1; }
+    function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+    function cross(a, b) {
+      return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]];
+    }
+    function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function norm(a) {
+      var l = Math.hypot(a[0], a[1], a[2]) || 1;
+      return [a[0] / l, a[1] / l, a[2] / l];
+    }
+    /* Cara con orientación garantizada hacia fuera: hint es un punto
+       del esqueleto interior; si la normal apunta hacia él, se gira. */
+    function quad(a, b, c, d, zone, hint) {
+      var pa = vertices[a], pb = vertices[b], pc = vertices[c], pd = vertices[d];
+      var center = [(pa[0] + pb[0] + pc[0] + pd[0]) / 4,
+        (pa[1] + pb[1] + pc[1] + pd[1]) / 4,
+        (pa[2] + pb[2] + pc[2] + pd[2]) / 4];
+      var n = norm(cross(sub(pb, pa), sub(pd, pa)));
+      var idx = [a, b, c, d];
+      if (dot(n, sub(center, hint)) < 0) { idx = [a, d, c, b]; n = [-n[0], -n[1], -n[2]]; }
+      faces.push({ v: idx, zone: zone, n: n, c: center });
+    }
+    function smooth(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+    function gauss(x) { return Math.exp(-x * x); }
+    function angDiff(a, b) {
+      var d = a - b;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+
+    /* ---------- Tronco + cabeza: un solo tubo continuo ---------- */
+    /* Perfil [y, semiancho, semiprofundidad, centroZ]: cadera,
+       cintura, pecho, hombros, cuello y cabeza sin cortes. La faja
+       y el cuello de la camiseta son pequeños bultos del propio
+       perfil, pintados después: ropa con grosor pero sin pieza. */
+    var profile = [
+      [0.795, 0.105, 0.088, 0.000], [0.850, 0.168, 0.128, 0.000],
+      [0.920, 0.192, 0.142, 0.000], [0.980, 0.186, 0.138, 0.004],
+      [1.015, 0.178, 0.133, 0.008], [1.045, 0.172, 0.129, 0.010],
+      [1.060, 0.178, 0.134, 0.011], [1.100, 0.176, 0.133, 0.012],
+      [1.120, 0.168, 0.127, 0.013], [1.180, 0.174, 0.130, 0.015],
+      [1.255, 0.192, 0.137, 0.016], [1.320, 0.212, 0.144, 0.015],
+      [1.400, 0.234, 0.148, 0.012], [1.460, 0.244, 0.144, 0.008],
+      [1.520, 0.232, 0.130, 0.004], [1.570, 0.192, 0.112, 0.002],
+      [1.605, 0.128, 0.096, 0.002], [1.630, 0.070, 0.064, 0.004],
+      [1.665, 0.060, 0.056, 0.006], [1.695, 0.072, 0.068, 0.010],
+      [1.720, 0.086, 0.080, 0.013], [1.755, 0.094, 0.088, 0.015],
+      [1.795, 0.097, 0.092, 0.014], [1.835, 0.092, 0.090, 0.010],
+      [1.875, 0.078, 0.079, 0.005], [1.905, 0.056, 0.058, 0.002],
+      [1.925, 0.030, 0.032, 0.000], [1.938, 0.006, 0.007, 0.000]
+    ];
+    function profileAt(y) {
+      if (y <= profile[0][0]) return profile[0].slice(1);
+      for (var i = 1; i < profile.length; i++) {
+        if (y <= profile[i][0]) {
+          var a = profile[i - 1], b = profile[i];
+          var t = smooth((y - a[0]) / (b[0] - a[0]));
+          return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t,
+            a[3] + (b[3] - a[3]) * t];
+        }
+      }
+      return profile[profile.length - 1].slice(1);
+    }
+    function hairlineAt(phi) {
+      var s = Math.sin(phi); /* 1 = frente, -1 = nuca */
+      if (hair === 'rapado') return 1.825 + 0.030 * s;
+      if (hair === 'cresta') return 1.835 + 0.020 * s;
+      return 1.805 + 0.045 * s;
+    }
+    /* Dorsal pintado en la malla: mapa de bits 5x7 sobre el pecho
+       y la espalda. Al girar se escorza con la superficie. */
+    var DIGITS = {
+      '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+      '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+      '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+      '3': ['11111', '00010', '00100', '00010', '00001', '10001', '01110'],
+      '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+      '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+      '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+      '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+      '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+      '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100']
+    };
+    function digitZone(x, y, front) {
+      var rows = DIGITS[digit[0]] || DIGITS['1'];
+      var y0 = front ? 1.330 : 1.345, y1 = front ? 1.495 : 1.515;
+      if (y < y0 || y > y1 || Math.abs(x) > 0.066 * bw) return null;
+      var col = Math.floor((x + 0.066 * bw) / (0.132 * bw) * 5);
+      var row = Math.floor((y1 - y) / (y1 - y0) * 7);
+      if (!front) col = 4 - col; /* dorsal legible desde detrás */
+      if (col < 0 || col > 4 || row < 0 || row > 6) return null;
+      return rows[row].charAt(col) === '1' ? 'number' : null;
+    }
+    function centralZone(x, y, z, phi) {
+      var front = Math.sin(phi) > 0.25, back = Math.sin(phi) < -0.25;
+      var side = Math.abs(Math.cos(phi));
+      if (y < 1.048) { /* pantalón pintado sobre la cadera */
+        if (side > 0.965 && y > 0.84) return 'shortsStripe';
+        return 'shorts';
+      }
+      if (y < 1.62) { /* camiseta + faja, todo superficie */
+        if (y >= 1.048 && y <= 1.112) {
+          if (front && Math.abs(x) < 0.034 && y > 1.062 && y < 1.098) return 'buckle';
+          return 'faja';
+        }
+        if (front || back) {
+          var dz = digitZone(x, y, front);
+          if (dz) return dz;
+        }
+        if (y > 1.258 && y < 1.288) return 'stripe';
+        if (y >= 1.288 && y < 1.302) return 'jerseyDark';
+        if (front && y > 1.415 && y < 1.470 && x > -0.162 && x < -0.108) return 'crest';
+        if (y > 1.585 && front && Math.abs(x) < 0.055) return 'stripe';
+        if (side > 0.94 && y < 1.34) return 'jerseyDark';
+        return 'jersey';
+      }
+      if (y < 1.685) return 'skinDark'; /* cuello */
+      /* Cabeza: pelo, cara y rasgos pintados en la misma malla. */
+      if (hair === 'cresta' && y > 1.815 && Math.abs(x) < 0.030 &&
+          z > -0.115 && z < 0.105) return 'hair';
+      if (y > hairlineAt(phi)) return 'hair';
+      if (front) {
+        var ax = Math.abs(x);
+        if (y > 1.793 && y < 1.803 && ax > 0.016 && ax < 0.068) return 'hair';
+        if (y > 1.753 && y < 1.777 && Math.abs(ax - 0.040) < 0.014) {
+          return (Math.abs(ax - 0.040) < 0.0075 && y > 1.756 && y < 1.774)
+            ? 'eye' : 'eyeWhite';
+        }
+        if (y > 1.686 && y < 1.700 && ax < 0.029) return 'lip';
+        if (y > 1.700 && y < 1.716 && ax > 0.038 && ax < 0.072) return 'cheek';
+      }
+      return 'skin';
+    }
+    var SEG = 64, rings = [];
+    for (var yy = 0.795; yy <= 1.939; yy += yy > 1.60 ? 0.0085 : 0.016) {
+      rings.push(Math.min(yy, 1.938));
+    }
+    if (rings[rings.length - 1] < 1.938) rings.push(1.938);
+    var ringIdx = rings.map(function (y) {
+      var pr = profileAt(y), rx = pr[0] * bw, rz = pr[1] * bw, cz = pr[2];
+      /* Sección redondeada-rectangular en el torso, ovalada en la
+         cabeza: hombros y pecho con forma, no un cilindro. */
+      var p = y < 1.60 ? 0.97 : 0.97 + 0.03 * smooth((y - 1.60) / 0.12);
+      var idx = [];
+      for (var j = 0; j < SEG; j++) {
+        var phi = j / SEG * Math.PI * 2;
+        var c = Math.cos(phi), s = Math.sin(phi);
+        var x = rx * Math.sign(c) * Math.pow(Math.abs(c), p);
+        var z = cz + rz * Math.sign(s) * Math.pow(Math.abs(s), p);
+        /* Volumen esculpido en los propios vértices: pectorales,
+           glúteos, nariz, orejas y pelo con grosor. Nada se añade
+           encima: la superficie misma se abulta, sin costuras. */
+        var bump = 0;
+        bump += 0.016 * gauss(angDiff(phi, Math.PI / 2 - 0.52) / 0.42) *
+          gauss((y - 1.405) / 0.075);
+        bump += 0.016 * gauss(angDiff(phi, Math.PI / 2 + 0.52) / 0.42) *
+          gauss((y - 1.405) / 0.075);
+        bump += 0.020 * gauss(angDiff(phi, -Math.PI / 2 - 0.50) / 0.45) *
+          gauss((y - 0.945) / 0.080);
+        bump += 0.020 * gauss(angDiff(phi, -Math.PI / 2 + 0.50) / 0.45) *
+          gauss((y - 0.945) / 0.080);
+        bump += 0.024 * gauss(angDiff(phi, Math.PI / 2) / 0.16) *
+          gauss((y - 1.722) / 0.030); /* nariz */
+        bump += 0.011 * gauss(angDiff(phi, 0) / 0.20) * gauss((y - 1.752) / 0.035);
+        bump += 0.011 * gauss(angDiff(phi, Math.PI) / 0.20) *
+          gauss((y - 1.752) / 0.035); /* orejas */
+        var hl = hairlineAt(phi);
+        if (y > hl) {
+          var thick = hair === 'rapado' ? 0.0035 : hair === 'cresta' ? 0.005 : 0.011;
+          bump += thick * smooth((y - hl) / 0.055);
+        }
+        if (hair === 'corto') { /* tupé: la superficie sube delante */
+          bump += 0.013 * gauss(angDiff(phi, Math.PI / 2) / 0.55) *
+            gauss((y - 1.862) / 0.045);
+        }
+        x += Math.cos(phi) * bump;
+        z += Math.sin(phi) * bump;
+        var vy = y;
+        if (hair === 'cresta' && y > 1.80) { /* cresta esculpida */
+          vy += 0.085 * gauss(x / 0.030) * smooth((y - 1.80) / 0.07) *
+            (z > -0.12 && z < 0.11 ? 1 : 0.25);
+        }
+        idx.push(V(x, vy, z));
+      }
+      return idx;
+    });
+    for (var ri = 0; ri < rings.length - 1; ri++) {
+      for (var sj = 0; sj < SEG; sj++) {
+        var sj1 = (sj + 1) % SEG;
+        var phiM = (sj + 0.5) / SEG * Math.PI * 2;
+        var yM = (rings[ri] + rings[ri + 1]) / 2;
+        var cIdx = [ringIdx[ri][sj], ringIdx[ri][sj1],
+          ringIdx[ri + 1][sj1], ringIdx[ri + 1][sj]];
+        var cx = 0, cz2 = 0;
+        cIdx.forEach(function (vi) { cx += vertices[vi][0] / 4; cz2 += vertices[vi][2] / 4; });
+        quad(cIdx[0], cIdx[1], cIdx[2], cIdx[3],
+          centralZone(cx, yM, cz2, phiM), [0, yM, profileAt(yM)[2]]);
+      }
+    }
+    /* Tapa inferior de la cadera (entre las piernas). */
+    var capC = V(0, 0.782, 0);
+    for (var cj = 0; cj < SEG; cj++) {
+      quad(capC, ringIdx[0][cj], ringIdx[0][(cj + 1) % SEG],
+        ringIdx[0][(cj + 1) % SEG], 'shorts', [0, 0.90, 0]);
+    }
+
+    /* ---------- Tubos de miembros, misma malla ---------- */
+    /* Camino suave (Catmull-Rom) con radio por punto de control:
+       el músculo es el radio del tubo, la ropa es su color. */
+    function samplePath(controls, perSeg) {
+      var pts = [];
+      function cr(p0, p1, p2, p3, t) {
+        var t2 = t * t, t3 = t2 * t;
+        return [0, 1, 2].map(function (k) {
+          return 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t +
+            (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 +
+            (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3);
+        });
+      }
+      for (var i = 0; i < controls.length - 1; i++) {
+        var c0 = controls[Math.max(0, i - 1)], c1 = controls[i];
+        var c2 = controls[i + 1], c3 = controls[Math.min(controls.length - 1, i + 2)];
+        for (var k = 0; k < perSeg; k++) {
+          var t = k / perSeg, ts = smooth(t);
+          pts.push({ p: cr(c0.p, c1.p, c2.p, c3.p, t),
+            r: (c1.r + (c2.r - c1.r) * ts) * bw,
+            flat: (c1.flat || 1) + ((c2.flat || 1) - (c1.flat || 1)) * ts });
+        }
+      }
+      var last = controls[controls.length - 1];
+      pts.push({ p: last.p.slice(), r: last.r * bw, flat: last.flat || 1 });
+      var s = 0;
+      pts.forEach(function (pt, i2) {
+        if (i2) s += Math.hypot(pt.p[0] - pts[i2 - 1].p[0],
+          pt.p[1] - pts[i2 - 1].p[1], pt.p[2] - pts[i2 - 1].p[2]);
+        pt.s = s;
+      });
+      return pts;
+    }
+    function tube(samples, seg, zoneFn) {
+      var idx = [], normal = [1, 0, 0];
+      samples.forEach(function (sm, i) {
+        var a = samples[Math.max(0, i - 1)].p;
+        var b = samples[Math.min(samples.length - 1, i + 1)].p;
+        var tan = norm(sub(b, a));
+        /* Transporte paralelo: la sección no gira de golpe en el
+           codo/rodilla/tobillo, así la ropa pintada no se retuerce. */
+        normal = norm(sub(normal, tan.map(function (v) { return v * dot(normal, tan); })));
+        if (!isFinite(normal[0]) || Math.hypot(normal[0], normal[1], normal[2]) < 0.1) {
+          normal = Math.abs(tan[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+          normal = norm(sub(normal, tan.map(function (v) { return v * dot(normal, tan); })));
+        }
+        var bin = norm(cross(tan, normal));
+        var ring = [];
+        for (var j = 0; j < seg; j++) {
+          var th = j / seg * Math.PI * 2;
+          var off = [0, 1, 2].map(function (k2) {
+            return (normal[k2] * Math.cos(th) + bin[k2] * Math.sin(th)) * sm.r;
+          });
+          off[1] *= sm.flat; /* pie/mano aplanados en vertical */
+          ring.push(V(sm.p[0] + off[0], sm.p[1] + off[1], sm.p[2] + off[2]));
+        }
+        idx.push(ring);
+      });
+      for (var i2 = 0; i2 < samples.length - 1; i2++) {
+        for (var j2 = 0; j2 < seg; j2++) {
+          var j3 = (j2 + 1) % seg;
+          var quadIdx = [idx[i2][j2], idx[i2][j3], idx[i2 + 1][j3], idx[i2 + 1][j2]];
+          var cen = [0, 0, 0];
+          quadIdx.forEach(function (vi) {
+            cen[0] += vertices[vi][0] / 4; cen[1] += vertices[vi][1] / 4;
+            cen[2] += vertices[vi][2] / 4;
+          });
+          var axis = [(samples[i2].p[0] + samples[i2 + 1].p[0]) / 2,
+            (samples[i2].p[1] + samples[i2 + 1].p[1]) / 2,
+            (samples[i2].p[2] + samples[i2 + 1].p[2]) / 2];
+          var thM = (j2 + 0.5) / seg * Math.PI * 2;
+          quad(quadIdx[0], quadIdx[1], quadIdx[2], quadIdx[3],
+            zoneFn(samples[i2], samples[i2 + 1], thM, cen, sub(cen, axis)), axis);
+        }
+      }
+      return idx;
+    }
+    function C(x, y, z, r, flat) { return { p: [x, y, z], r: r, flat: flat || 1 }; }
+
+    /* Brazos: manga, puño, codera y guante pintados por distancia
+       recorrida sobre el propio brazo. Nacen dentro del tronco. */
+    function arm(side, raised) {
+      var sh = [side * 0.255 * bw, 1.515, side < 0 ? 0.012 : -0.012];
+      var el = raised ? [0.405 * bw, 1.320, -0.020] : [-0.375 * bw, 1.260, 0.070];
+      var wr = raised ? [0.352 * bw, 1.575, 0.082] : [-0.318 * bw, 1.065, 0.148];
+      var hd = raised ? [0.346 * bw, 1.655, 0.102] : [-0.302 * bw, 0.995, 0.168];
+      var samples = samplePath([
+        C(side * 0.150 * bw, 1.500, 0, 0.088),
+        C(sh[0], sh[1], sh[2], 0.100),
+        C((sh[0] + el[0]) / 2, (sh[1] + el[1]) / 2, (sh[2] + el[2]) / 2, 0.080),
+        C(el[0], el[1], el[2], 0.060),
+        C((el[0] + wr[0]) / 2, (el[1] + wr[1]) / 2, (el[2] + wr[2]) / 2, 0.069),
+        C(wr[0], wr[1], wr[2], 0.045),
+        C(hd[0], hd[1], hd[2], 0.053, 0.82),
+        C(hd[0] + (hd[0] - wr[0]) * 0.55, hd[1] + (hd[1] - wr[1]) * 0.55,
+          hd[2] + (hd[2] - wr[2]) * 0.55, 0.020, 0.8)
+      ], 8);
+      tube(samples, 26, function (a, b) {
+        var s = (a.s + b.s) / 2;
+        if (s < 0.255) return 'jersey';           /* manga */
+        if (s < 0.295) return 'stripe';           /* puño de la manga */
+        if (raised && s > 0.440 && s < 0.505) return 'codera';
+        if (raised && s > 0.615) return 'glove';  /* guante */
+        return 'skin';
+      });
+      return hd;
+    }
+    arm(-1, false);
+    var handR = arm(1, true);
+
+    /* Piernas: pernera, dobladillo, calcetín y zapatilla pintados
+       sobre la pierna; el pie es el final del mismo tubo. */
+    function leg(side, shoeZone) {
+      var hip = [side * 0.125 * bw, 0.945, side < 0 ? 0.015 : -0.015];
+      var knee = [side * 0.188 * bw, 0.552, side < 0 ? 0.072 : -0.028];
+      var ank = [side * 0.182 * bw, 0.128, side < 0 ? 0.105 : -0.078];
+      var samples = samplePath([
+        C(side * 0.095 * bw, 1.020, 0, 0.126),
+        C(hip[0], hip[1], hip[2], 0.132),
+        C(side * 0.158 * bw, 0.765, (hip[2] + knee[2]) / 2, 0.126),
+        C(side * 0.172 * bw, 0.700, (hip[2] + knee[2]) / 2 + 0.008, 0.108),
+        C(knee[0], knee[1], knee[2], 0.073),
+        C(side * 0.190 * bw, 0.415, knee[2] - 0.018, 0.086),
+        C(side * 0.186 * bw, 0.265, (knee[2] + ank[2]) / 2, 0.058),
+        C(ank[0], ank[1], ank[2], 0.046),
+        C(ank[0], 0.052, ank[2] - 0.048, 0.050, 0.70),
+        C(ank[0], 0.044, ank[2] + 0.055, 0.049, 0.66),
+        C(ank[0], 0.040, ank[2] + 0.135, 0.041, 0.64),
+        C(ank[0], 0.036, ank[2] + 0.185, 0.016, 0.7)
+      ], 9);
+      tube(samples, 26, function (a, b, th, cen, off) {
+        var s = (a.s + b.s) / 2, y = cen[1];
+        if (s > 0.945) { /* zapatilla: suela abajo, cordones arriba */
+          if (off[1] < -0.020) return 'sole';
+          if (Math.abs(off[0]) > 0.034 && s > 1.00) return 'stripe';
+          if (off[1] > 0.018 && s > 1.04 && s < 1.16 &&
+              Math.floor((s - 1.04) / 0.032) % 2 === 0) return 'stripe';
+          return shoeZone;
+        }
+        if (s < 0.340) return s > 0.298 ? 'shortsHem' : 'shorts';
+        if (s > 0.800) return s < 0.845 ? 'jersey' : 'sock'; /* calcetín */
+        return 'skin';
+      });
+    }
+    leg(-1, 'shoeL');
+    leg(1, 'shoeR');
+
+    /* Coleta: tubo que nace dentro de la cabeza, misma malla. */
+    if (hair === 'coleta') {
+      tube(samplePath([
+        C(0, 1.845, -0.055, 0.040), C(0.004, 1.800, -0.125, 0.043),
+        C(0.016, 1.660, -0.168, 0.036), C(0.024, 1.520, -0.178, 0.027),
+        C(0.026, 1.455, -0.172, 0.012)
+      ], 6), 20, function () { return 'hair'; });
+    }
+
+    /* Jabalina agarrada: tubo en la misma malla y la misma pasada,
+       así la mano la tapa y la destapa como un objeto de verdad. */
+    var dir = norm([0.34, 0.88, 0.38]);
+    function along(t) {
+      return [handR[0] + dir[0] * t, handR[1] + dir[1] * t, handR[2] + dir[2] * t];
+    }
+    var javSamples = [];
+    [[-0.84, 0.011], [-0.78, 0.015], [-0.55, 0.019], [-0.14, 0.021],
+     [-0.12, 0.028], [0.16, 0.028], [0.20, 0.020], [0.74, 0.015],
+     [0.86, 0.011], [1.04, 0.0015]].forEach(function (pt) {
+      var p = along(pt[0]);
+      javSamples.push({ p: p, r: pt[1], flat: 1, s: pt[0] + 0.84 });
+    });
+    tube(javSamples, 20, function (a, b) {
+      var t = (a.s + b.s) / 2 - 0.84;
+      if (t < -0.55) return 'javCola';
+      if (t < -0.13) return 'javAsta';
+      if (t < 0.18) return Math.floor((t + 0.13) / 0.045) % 2 ? 'javGrip' : 'javGripDark';
+      if (t < 0.80) return 'javAsta';
+      return 'javPunta';
+    });
+
+    /* Resumen por zona: la verificación comprueba que ninguna zona
+       de ropa falta y que el recuento no depende del ángulo. */
+    var zoneCounts = {};
+    faces.forEach(function (f) { zoneCounts[f.zone] = (zoneCounts[f.zone] || 0) + 1; });
+    var minY = 99, maxY = -99, maxX = 0;
+    vertices.forEach(function (v) {
+      minY = Math.min(minY, v[1]); maxY = Math.max(maxY, v[1]);
+      maxX = Math.max(maxX, Math.abs(v[0]));
+    });
+    return { vertices: vertices, faces: faces, zoneCounts: zoneCounts,
+      height: Math.round((maxY - minY) * 1000) / 1000,
+      width: Math.round(maxX * 2 * 1000) / 1000, handR: handR };
+  }
+
+  /* Jabalina en vuelo sin huecos (v7.1): la lista de tramos cubre el
+     eje entero de cola a punta con solapes, así ningún cacho puede
+     desaparecer en pleno vuelo (antes faltaba el tramo entre el
+     encordado y la punta). t: posición sobre el eje en metros desde
+     el centro; cada tramo solapa con el siguiente. */
+  function flightJavelinSegments() {
+    return [
+      { id: 'cola', from: -1.72, to: -1.05, width: 0.105 },
+      { id: 'astaTrasera', from: -1.12, to: -0.1, width: 0.098 },
+      { id: 'encordado', from: -0.2, to: 0.24, width: 0.155 },
+      { id: 'astaDelantera', from: 0.16, to: 1.42, width: 0.094 },
+      { id: 'punta', from: 1.34, to: 1.84, width: 0.13 }
+    ];
+  }
+  /* Recorte de un segmento contra el plano cercano (v7.1): si un
+     extremo cruza detrás de la cámara se recorta en el plano, no se
+     borra el segmento entero. a/b en espacio de cámara {x,y,z}. */
+  function nearClipSegment(a, b, near) {
+    var n = isFinite(near) && near > 0 ? near : 0.8;
+    if (!a || !b || !isFinite(a.z) || !isFinite(b.z)) return null;
+    var aIn = a.z >= n, bIn = b.z >= n;
+    if (!aIn && !bIn) return null;
+    if (aIn && bIn) return { a: a, b: b, clipped: false };
+    var t = (n - a.z) / (b.z - a.z);
+    var mid = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: n };
+    return aIn ? { a: a, b: mid, clipped: true } : { a: mid, b: b, clipped: true };
+  }
+  /* Rejilla de ritmo (v7.1, como Rhythm Heaven/Guitar Hero): el toque
+     se juzga contra el pulso más cercano de la rejilla anclada al
+     inicio de la sección, no solo contra el toque anterior; así un
+     apoyo bueno tras uno malo vuelve a entrar en ritmo. Devuelve el
+     desfase en ms y la lectura. Solo feedback: la calidad numérica
+     de la sección no cambia. */
+  function beatGrid(elapsedMs, targetMs) {
+    var target = isFinite(targetMs) && targetMs > 0 ? targetMs : CADENCE_TARGET_MS.frente;
+    if (!isFinite(elapsedMs) || elapsedMs < 0) {
+      return { offsetMs: 0, beat: 0, rating: 'salida', label: '¡Vamos!', score: 0.6 };
+    }
+    var beat = Math.round(elapsedMs / target);
+    var offset = elapsedMs - beat * target;
+    var a = Math.abs(offset);
+    var rating = a <= target * 0.2 ? 'perfecto' : a <= target * 0.36 ? 'bien'
+      : offset < 0 ? 'pronto' : 'tarde';
+    return {
+      offsetMs: Math.round(offset), beat: beat, rating: rating,
+      label: rating === 'perfecto' ? '¡En el pulso!' : rating === 'bien' ? 'Bien'
+        : rating === 'pronto' ? 'Un pelín pronto' : 'Un pelín tarde',
+      score: rating === 'perfecto' ? 1 : rating === 'bien' ? 0.8 : 0.45
+    };
+  }
+  /* Cadena de flujo (v7.1, como el «timed finishing» de FIFA y los
+     medidores de NBA 2K): encadenar secciones buenas sube el flujo
+     y el juego lo celebra (hitstop, grada, tono); fallar lo enfría.
+     Es presentación y lectura: no toca potencia ni curva. */
+  function flowChain(events) {
+    var list = Array.isArray(events) ? events : [];
+    var flow = 0, best = 0, perfects = 0;
+    list.forEach(function (q) {
+      var v = isFinite(q) ? clamp01(q) : 0;
+      if (v >= 0.88) { flow += 2; perfects++; }
+      else if (v >= 0.68) flow += 1;
+      else if (v < 0.45) flow = Math.max(0, flow - 2);
+      best = Math.max(best, flow);
+    });
+    var tier = flow >= 7 ? 'en llamas' : flow >= 5 ? 'caliente'
+      : flow >= 3 ? 'en ritmo' : flow >= 1 ? 'arrancando' : 'frío';
+    return { flow: flow, best: best, perfects: perfects, tier: tier,
+      label: flow >= 7 ? '¡EN LLAMAS!' : flow >= 5 ? '¡Caliente!'
+        : flow >= 3 ? 'En ritmo' : flow >= 1 ? 'Arrancando' : 'A calentar' };
+  }
+  /* Guía de suelta en vivo (v7.1, como la flecha de Wii Sports/Golf
+     Clash): mientras deslizas, el juego lee dirección, recorrido y
+     velocidad y te dice si vas recto, corto o listo para soltar. */
+  function releaseGuide(points) {
+    var pts = (Array.isArray(points) ? points : []).filter(function (p) {
+      return p && isFinite(p.x) && isFinite(p.y) && isFinite(p.t);
+    });
+    if (pts.length < 2) return { state: 'espera', label: 'Desliza hacia arriba…', progress: 0, straight: 1 };
+    var first = pts[0], last = pts[pts.length - 1];
+    var dx = last.x - first.x, dy = first.y - last.y;
+    var progress = clamp01(dy / 170);
+    var straight = dy > 8 ? clamp01(1 - Math.abs(dx) / Math.max(30, dy * 0.75)) : 1;
+    var dt = Math.max(1, last.t - first.t);
+    var speed = Math.hypot(dx, dy) / dt;
+    var state = dy < 18 ? 'espera' : straight < 0.55 ? 'torcido'
+      : progress >= 0.82 && speed > 0.55 ? 'listo'
+      : progress >= 0.45 ? 'acelera' : 'sigue';
+    return { state: state, progress: Math.round(progress * 100) / 100,
+      straight: Math.round(straight * 100) / 100,
+      label: state === 'listo' ? '¡Latigazo! Suelta ya'
+        : state === 'torcido' ? '¡Recto, que se desvía!'
+        : state === 'acelera' ? 'Sigue acelerando…'
+        : state === 'sigue' ? 'Arriba, arriba…' : 'Desliza hacia arriba…' };
   }
   /* Ritmo toque a toque (v7.0): cada apoyo se juzga contra la
      cadencia objetivo en el momento, como un juego de ritmo.
@@ -4527,7 +5052,7 @@
 
   /* ---------------- Copia de seguridad ---------------- */
   function exportBackup(state) {
-    return JSON.stringify({ app: 'javelin-forge', version: '7.0', exportedAt: new Date().toISOString(), data: state }, null, 2);
+    return JSON.stringify({ app: 'javelin-forge', version: '7.3', exportedAt: new Date().toISOString(), data: state }, null, 2);
   }
   function importBackup(text) {
     var parsed;
@@ -4601,8 +5126,10 @@
     TECH_PHASES: TECH_PHASES, rhythmQuality: rhythmQuality,
     frontRunQuality: frontRunQuality, crossoverQuality: crossoverQuality,
     cadenceQuality: cadenceQuality, CADENCE_TARGET_MS: CADENCE_TARGET_MS,
-    gaitPose: gaitPose, spinPose: spinPose, bodyVolume: bodyVolume,
+    gaitPose: gaitPose, spinPose: spinPose, bodyVolume: bodyVolume, bodyMesh: bodyMesh,
     tapBeat: tapBeat, blockFeedback: blockFeedback, releaseQuality: releaseQuality,
+    flightJavelinSegments: flightJavelinSegments, nearClipSegment: nearClipSegment,
+    beatGrid: beatGrid, flowChain: flowChain, releaseGuide: releaseGuide,
     flightPresentation: flightPresentation, flightTimeWarp: flightTimeWarp,
     crowdReaction: crowdReaction,
     blockQuality: blockQuality, techniqueThrow: techniqueThrow,

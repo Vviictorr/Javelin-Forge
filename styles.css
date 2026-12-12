@@ -1954,7 +1954,7 @@ body.large-text #match.finished.replaying .match-message{font-size:1.12rem}
 #hero-canvas{width:100%;height:auto;display:block}
 .play-btn{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:15}
 .player-card{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#3b2a12,#7a5410 45%,#2a1d08);border:3px solid #ffd24a}
-#player-canvas{width:150px;height:125px;flex:none;border-radius:16px;border:3px solid rgba(255,210,74,.65)}
+#player-canvas{width:158px;height:196px;flex:none;border-radius:16px;border:3px solid rgba(255,210,74,.65)}
 .player-rating{font-size:2.1rem;font-weight:1000;color:#ffd24a;line-height:1;text-shadow:0 3px 0 rgba(0,0,0,.45)}
 .player-title{font-weight:900;margin:4px 0 8px}
 .player-lines{display:flex;flex-wrap:wrap;gap:6px 14px}
@@ -1965,7 +1965,7 @@ body.large-text #match.finished.replaying .match-message{font-size:1.12rem}
 .pass-row.next{outline:3px solid var(--gold);outline-offset:2px;border-radius:16px}
 .pass-track-head{display:none}
 .game-card.rarity-3,.game-card.rarity-4{box-shadow:0 0 0 2px var(--rc),0 10px 24px var(--glow)}
-@media (max-width:520px){#player-canvas{width:118px;height:98px}.player-rating{font-size:1.7rem}}
+@media (max-width:520px){#player-canvas{width:132px;height:172px}.player-rating{font-size:1.7rem}}
 
 /* v6.1 · cofres en pedestal y avatar de rival con cuerpo */
 .pack{position:relative;overflow:hidden}
@@ -2128,3 +2128,9 @@ body.color-safe .height-roulette.in-green .roulette-track{box-shadow:0 0 0 3px #
   #section-panel[data-stage="frente"] .meter-zone,
   #section-panel[data-stage="cruce"] .meter-zone{animation:none}
 }
+
+/* v7.1: estela del gesto de suelta y hitstop de momento perfecto */
+#swipe-trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#match-canvas.hitstop{animation:hitstopPulse .18s ease both}
+@keyframes hitstopPulse{0%{transform:scale(1.012);filter:brightness(1.14)}100%{transform:scale(1);filter:none}}
+@media (prefers-reduced-motion: reduce){#match-canvas.hitstop{animation:none}}
